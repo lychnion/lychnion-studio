@@ -79,9 +79,10 @@
   historical outcome.
 - **Sibling models**: `lychnion/lychnion`, the app, accepted
   (`threat-model.md` there, bound to `be565e8`): phones, the desktop app,
-  its publisher key and signing, `packages/lychnion_guide`. Its §1.1 says
-  "Sibling models: none" and its §1.3 puts this repository out of scope;
-  this model takes that part. `lychnion/lychnion-data`, Lychnion's own
+  its publisher key and signing, `packages/lychnion_guide`. Its §1.1 names
+  lychnion-data and lychnion-studio as siblings with accepted models, and
+  its §1.3 still keeps this repository out of its own scope; this model
+  takes that part. `lychnion/lychnion-data`, Lychnion's own
   guides and its signing key, accepted (`threat-model.md` there, merged in
   lychnion/lychnion-data#46).
 
