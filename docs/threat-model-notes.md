@@ -85,7 +85,8 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 ### Break a claimed property
 
 1. **Ids `NUL`, `CON` and ids ending in a dot are accepted** (confirmed by
-   running `draft --id NUL` and `--id x.`; low; `draft-shape-before-build`; filed as #17).
+   running `draft --id NUL` and `--id x.`; low; `draft-shape-before-build`;
+   filed as #17).
    The studio's id rule (`lib/src/draft.dart:16`) is the app's older
    record rule. On Windows, `build` writes `NUL.sqlite`, a device name, and
    an id ending in a dot loses the dot in the file name. The app's record
@@ -198,7 +199,8 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 ### Break a claimed property (after the answers)
 
 19. **The key guide misses recovery steps** (confirmed by reading; medium;
-    `key-guidance-matches-app`, now security-critical, Q18; tracked in #11). Issue #11
+    `key-guidance-matches-app`, now security-critical, Q18; tracked in #11).
+    Issue #11
     lists them: after a theft, republishing the catalog with the
     statements is not a numbered step, so phones can be left with only
     records of the revoked key; a forgotten passphrase; a file and
