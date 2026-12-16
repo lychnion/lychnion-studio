@@ -1,0 +1,1567 @@
+# threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
+schema: threat-model-sidecar/v2
+project: lychnion-studio
+prose_version: threat-model.md@sha256:a704a60c2b427ded97742d72a0153b353273490b8668d836a1efdbe57e80d3c8
+model_status: under-review
+triage_policy: strict
+confidence:
+  documented: 87
+  maintainer: 0
+  inferred: 21
+  assumption: 85
+generation:
+  model: Claude Opus 5.5 (claude-opus-5-5)
+  effort: low
+  plugins:
+  - threat-model
+  - threat-model-recon
+  - threat-model-surface
+  - threat-model-authoring
+  - threat-model-backtest
+  - threat-model-sidecar
+components:
+- name: fetch
+  scope: in
+  reachability_precondition: in model if reachable from a response of a host the studio contacted (status, headers, body,
+    redirects, timing) or from a saved page file
+  provenance:
+    kind: assumption
+    question_id: Q1
+- name: extract
+  scope: in
+  reachability_precondition: in model if reachable from page text or markup
+  provenance:
+    kind: assumption
+    question_id: Q1
+- name: draft
+  scope: in
+  reachability_precondition: in model if reachable from page content, or if the draft the studio writes differs from what
+    the pages and options say
+  provenance:
+    kind: assumption
+    question_id: Q1
+- name: build
+  scope: in
+  reachability_precondition: in model if reachable from a draft or a guide file given to build or check, or if check accepts
+    a guide the app at the pin cannot open
+  provenance:
+    kind: assumption
+    question_id: Q1
+- name: publisher-guide
+  scope: in
+  reachability_precondition: in model if following a step in docs/publishing.md exposes the key, or leaves phones trusting
+    a key the publisher meant to revoke
+  provenance:
+    kind: assumption
+    question_id: Q1
+- name: supply-path
+  scope: in
+  reachability_precondition: in model if code reaches publishers' computers other than through a merge to main and the pinned
+    commit, or if a pull request's CI run gets a secret or write access
+  provenance:
+    kind: assumption
+    question_id: Q1
+- name: tests-and-editor-settings
+  scope: out
+  reason: test/, .serena/, .claude/ are not run by publishers, per §1.3
+  provenance:
+    kind: assumption
+    question_id: Q1
+- name: app-signing-and-phones
+  scope: out
+  reason: signing, publishing, phones, bases and nodes are the app model, per §1.3
+  provenance:
+    kind: documented
+    source: README.md "You then sign and publish the file with the Lychnion desktop app"
+host_side_effects:
+- effect: network-outbound
+  stance: conditional
+  components:
+  - fetch
+  conditions: draft only, one GET per address given, plus the redirects the host sends; user agent lychnion-studio, no cookies
+  provenance:
+    kind: assumption
+    question_id: Q4
+- effect: network-subresource-requests
+  stance: absent
+  components:
+  - fetch
+  - extract
+  conditions: fetch, extract
+  provenance:
+    kind: assumption
+    question_id: Q4
+- effect: code-execution-from-input
+  stance: absent
+  components:
+  - fetch
+  - extract
+  conditions: 'fetch, extract: there is no script engine'
+  provenance:
+    kind: assumption
+    question_id: Q4
+- effect: filesystem-read
+  stance: present
+  components:
+  - fetch
+  - draft
+  - build
+  conditions: page files given to draft, the draft given to build, the guide given to check
+  provenance:
+    kind: assumption
+    question_id: Q4
+- effect: filesystem-write
+  stance: present
+  components:
+  - draft
+  - build
+  conditions: 'draft: the --out file, via <out>.new; build: <dir>/<id>.sqlite, via a .building file in the same folder'
+  provenance:
+    kind: assumption
+    question_id: Q4
+- effect: publisher-key-access
+  stance: absent
+  components:
+  - draft
+  - build
+  - fetch
+  conditions: 'all commands: none is read, written or asked for'
+  provenance:
+    kind: documented
+    source: README.md sign and publish with the Lychnion desktop app
+- effect: child-processes
+  stance: absent
+  components:
+  - fetch
+  - extract
+  - draft
+  - build
+  conditions: all commands
+  provenance:
+    kind: assumption
+    question_id: Q4
+- effect: network-listen
+  stance: absent
+  components:
+  - fetch
+  - extract
+  - draft
+  - build
+  conditions: all commands
+  provenance:
+    kind: assumption
+    question_id: Q4
+- effect: environment-variables
+  stance: conditional
+  components:
+  - fetch
+  - extract
+  - draft
+  - build
+  conditions: 'fetch: HttpClient keeps its default proxy choice (lib/src/fetch.dart:31), which reads http_proxy, https_proxy
+    and no_proxy (also in capitals) and sends requests through the proxy they name; studio code reads no other variable'
+  provenance:
+    kind: inferred
+    question_id: Q4
+- effect: telemetry
+  stance: absent
+  components:
+  - fetch
+  - extract
+  - draft
+  - build
+  conditions: studio code; the Dart SDK's own tool settings are the SDK's
+  provenance:
+    kind: assumption
+    question_id: Q4
+- effect: stdout-stderr
+  stance: present
+  components:
+  - fetch
+  - draft
+  - build
+  conditions: one line per result or problem; addresses and paths as given
+  provenance:
+    kind: inferred
+    question_id: Q13
+entry_points:
+- id: draft command
+  component: draft
+  parameters:
+  - name: PAGE addresses and file paths
+    attacker_controllable: false
+    control_kinds:
+    - resource-name
+    caller_must_enforce: name only pages you mean to publish
+    provenance:
+      kind: assumption
+      question_id: Q2
+    obligation_id: ob-name-own-pages
+  - name: --id, --publisher, --language, --region
+    attacker_controllable: false
+    control_kinds:
+    - data
+    caller_must_enforce: none — draft-shape-before-build
+    provenance:
+      kind: documented
+      source: lib/src/draft.dart _id comment "Ids end up in file names"
+- id: draft, build commands
+  component: draft
+  parameters:
+  - name: --out, --force
+    attacker_controllable: false
+    control_kinds:
+    - resource-name
+    caller_must_enforce: choose where files go
+    provenance:
+      kind: documented
+      source: bin/lychnion_studio.dart usage text
+    obligation_id: ob-choose-output
+- id: readPage
+  component: fetch
+  parameters:
+  - name: response status, Content-Type, charset, Content-Length, body, timing
+    attacker_controllable: true
+    control_kinds:
+    - data
+    - size
+    - rate
+    caller_must_enforce: none — fetch-limits
+    provenance:
+      kind: documented
+      source: lib/src/fetch.dart maxPageBytes comment "At most this many bytes are read from a page"
+  - name: redirect target
+    attacker_controllable: true
+    control_kinds:
+    - resource-name
+    caller_must_enforce: accept any http(s) host the page sends you to
+    provenance:
+      kind: assumption
+      question_id: Q11
+    obligation_id: ob-accept-redirect-hosts
+  - name: bytes on the way over http://, or after a redirect to http://
+    attacker_controllable: true
+    control_kinds:
+    - data
+    caller_must_enforce: review every passage
+    provenance:
+      kind: inferred
+      question_id: Q3
+    obligation_id: ob-review-draft
+  - name: a saved .html, .htm or .txt file
+    attacker_controllable: false
+    control_kinds:
+    - data
+    - size
+    caller_must_enforce: none — fetch-limits
+    provenance:
+      kind: documented
+      source: lib/src/fetch.dart readPage doc comment
+- id: pageText
+  component: extract
+  parameters:
+  - name: visible text, headings, title
+    attacker_controllable: true
+    control_kinds:
+    - data
+    caller_must_enforce: review every passage
+    provenance:
+      kind: assumption
+      question_id: Q8
+    obligation_id: ob-review-draft
+  - name: text hidden by CSS, off screen, in form fields, or by invisible characters
+    attacker_controllable: true
+    control_kinds:
+    - data
+    caller_must_enforce: review every passage
+    provenance:
+      kind: inferred
+      question_id: Q7
+    obligation_id: ob-review-draft
+  - name: elements marked hidden or aria-hidden, scripts, styles, menus, ruby text, struck text
+    attacker_controllable: true
+    control_kinds:
+    - data
+    caller_must_enforce: none — marked-hidden-dropped
+    provenance:
+      kind: documented
+      source: lib/src/extract.dart _skip comment "Never text people read"
+  - name: nesting depth, number of elements, line length
+    attacker_controllable: true
+    control_kinds:
+    - object-topology
+    - size
+    caller_must_enforce: none — deep-pages-no-crash
+    provenance:
+      kind: documented
+      source: lib/src/extract.dart _walk doc comment "deeply nested pages cannot overflow the stack"
+- id: makeDraft
+  component: draft
+  parameters:
+  - name: the page address written as the source
+    attacker_controllable: false
+    control_kinds:
+    - resource-name
+    caller_must_enforce: none — source-url-no-credentials
+    provenance:
+      kind: documented
+      source: lib/src/draft.dart _publicUrl doc comment
+  - name: query string and fragment of the address
+    attacker_controllable: false
+    control_kinds:
+    - resource-name
+    caller_must_enforce: give addresses without secrets in them
+    provenance:
+      kind: assumption
+      question_id: Q12
+    obligation_id: ob-no-secrets-in-addresses
+- id: buildGuide
+  component: build
+  parameters:
+  - name: the draft JSON, all fields
+    attacker_controllable: false
+    control_kinds:
+    - serialized-state
+    caller_must_enforce: review the draft before you build
+    provenance:
+      kind: documented
+      source: docs/publishing.md "Review"
+    obligation_id: ob-review-draft-before-build
+  - name: draft id
+    attacker_controllable: false
+    control_kinds:
+    - resource-name
+    caller_must_enforce: none — draft-shape-before-build
+    provenance:
+      kind: documented
+      source: lib/src/draft.dart _id comment "Ids end up in file names"
+- id: checkGuide
+  component: build
+  parameters:
+  - name: a guide file from the publisher's own build
+    attacker_controllable: false
+    control_kinds:
+    - serialized-state
+    caller_must_enforce: none — check-matches-app
+    provenance:
+      kind: documented
+      source: bin/lychnion_studio.dart usage text "Opens a guide file as the app does"
+  - name: a guide file from someone else
+    attacker_controllable: true
+    control_kinds:
+    - serialized-state
+    caller_must_enforce: check only files you trust; crafted-file safety is sqlite3's
+    provenance:
+      kind: assumption
+      question_id: Q10
+    obligation_id: ob-check-trusted-files
+- id: lychnion_guide at the pin
+  component: supply-path
+  parameters:
+  - name: build and check code
+    attacker_controllable: false
+    control_kinds:
+    - collaborator-implementation
+    caller_must_enforce: move the pin only to a commit on the app's main
+    provenance:
+      kind: documented
+      source: 'README.md "never a PR branch: it may disappear"'
+    obligation_id: ob-pin-on-app-main
+- id: CI on pull_request
+  component: supply-path
+  parameters:
+  - name: the contributor's code and workflow file
+    attacker_controllable: true
+    control_kinds:
+    - callback-code
+    caller_must_enforce: review before merging to main
+    provenance:
+      kind: assumption
+      question_id: Q16
+    obligation_id: ob-review-before-merge
+contract_dimensions:
+- component: fetch
+  dimension: numeric-domain
+  status: claimed
+  conditions: at most 5 MB per page, 30 s in all
+  property_id: fetch-limits
+  provenance:
+    kind: documented
+    source: lib/src/fetch.dart maxPageBytes comment
+- component: fetch
+  dimension: failure-atomicity
+  status: not-applicable
+  conditions: makeDraft reads every page before it returns, and the draft is written only after (bin/lychnion_studio.dart:97),
+    so a refused page stops the run before anything is written
+  provenance:
+    kind: inferred
+    question_id: Q4
+- component: fetch
+  dimension: recursive-cyclic-topology
+  status: not-applicable
+  conditions: redirects are followed by dart:io up to its own limit; no recursion of the studio's
+  provenance:
+    kind: assumption
+    question_id: Q11
+- component: fetch
+  dimension: callback-execution
+  status: unresolved
+  conditions: nothing from a page runs; no resource is requested
+  question_id: Q4
+  provenance:
+    kind: inferred
+    question_id: Q4
+- component: fetch
+  dimension: serialization-reconstruction
+  status: claimed
+  conditions: only HTML, XHTML and plain text in UTF-8 when a type is sent; others refused; no type is read as HTML
+  property_id: fetch-limits
+  provenance:
+    kind: documented
+    source: lib/src/fetch.dart readPage doc comment
+- component: fetch
+  dimension: reference-lifecycle
+  status: not-applicable
+  conditions: one client per page, closed after it
+  provenance:
+    kind: documented
+    source: lib/src/fetch.dart _fetch comment "the client is closed right after"
+- component: fetch
+  dimension: concurrency-reentrancy
+  status: not-applicable
+  conditions: pages are read one after another
+  provenance:
+    kind: assumption
+    question_id: Q4
+- component: fetch
+  dimension: resource-complexity
+  status: claimed
+  conditions: one deadline for the whole page; a byte now and then cannot hold the tool
+  property_id: fetch-limits
+  provenance:
+    kind: documented
+    source: lib/src/fetch.dart readPage comment "One deadline for everything"
+- component: fetch
+  dimension: x-outbound-requests
+  status: unresolved
+  conditions: which hosts are contacted, through which proxy, and whether https certificates are always checked
+  question_id: Q11
+  provenance:
+    kind: inferred
+    question_id: Q11
+- component: extract
+  dimension: numeric-domain
+  status: claimed
+  conditions: passages cut near 420 characters at sentence ends; a short closing piece may be joined
+  property_id: deep-pages-no-crash
+  provenance:
+    kind: documented
+    source: lib/src/extract.dart header comment
+- component: extract
+  dimension: failure-atomicity
+  status: not-applicable
+  conditions: pure functions over a string
+  provenance:
+    kind: assumption
+    question_id: Q1
+- component: extract
+  dimension: recursive-cyclic-topology
+  status: claimed
+  conditions: loops, not recursion, at any depth
+  property_id: deep-pages-no-crash
+  provenance:
+    kind: documented
+    source: lib/src/extract.dart _walk doc comment
+- component: extract
+  dimension: callback-execution
+  status: unresolved
+  conditions: scripts are dropped as text; nothing runs
+  question_id: Q4
+  provenance:
+    kind: inferred
+    question_id: Q4
+- component: extract
+  dimension: serialization-reconstruction
+  status: disclaimed
+  conditions: the text is copied as it is, including instructions and invisible characters
+  property_id: page-content-vetting
+  provenance:
+    kind: assumption
+    question_id: Q8
+- component: extract
+  dimension: reference-lifecycle
+  status: not-applicable
+  conditions: no state kept between pages
+  provenance:
+    kind: assumption
+    question_id: Q1
+- component: extract
+  dimension: concurrency-reentrancy
+  status: not-applicable
+  conditions: no shared state
+  provenance:
+    kind: assumption
+    question_id: Q1
+- component: extract
+  dimension: resource-complexity
+  status: claimed
+  conditions: long lines are cut in one pass; text sizes counted once
+  property_id: deep-pages-no-crash
+  provenance:
+    kind: documented
+    source: lib/src/extract.dart _pieces comment "only the window is read"
+- component: extract
+  dimension: x-untrusted-html
+  status: claimed
+  conditions: elements marked hidden, scripts, menus, ruby and struck text are dropped; other hidden text is kept
+  property_id: marked-hidden-dropped
+  provenance:
+    kind: documented
+    source: lib/src/extract.dart _skip comment "Never text people read"
+- component: draft
+  dimension: numeric-domain
+  status: claimed
+  conditions: ids and versions of a fixed shape
+  property_id: draft-shape-before-build
+  provenance:
+    kind: documented
+    source: lib/src/draft.dart _version comment
+- component: draft
+  dimension: failure-atomicity
+  status: claimed
+  conditions: an existing draft is not replaced; a cut write never leaves half a draft
+  property_id: draft-not-replaced
+  provenance:
+    kind: documented
+    source: bin/lychnion_studio.dart comment "a cut write never leaves half a draft"
+- component: draft
+  dimension: recursive-cyclic-topology
+  status: not-applicable
+  conditions: the draft is flat JSON written by the studio
+  provenance:
+    kind: assumption
+    question_id: Q9
+- component: draft
+  dimension: callback-execution
+  status: not-applicable
+  conditions: no callbacks
+  provenance:
+    kind: assumption
+    question_id: Q1
+- component: draft
+  dimension: serialization-reconstruction
+  status: claimed
+  conditions: sources and notice have fixed defaults; credentials left out of addresses
+  property_id: draft-defaults
+  provenance:
+    kind: documented
+    source: lib/src/draft.dart defaultNotice doc comment
+- component: draft
+  dimension: reference-lifecycle
+  status: not-applicable
+  conditions: no state kept between runs
+  provenance:
+    kind: assumption
+    question_id: Q1
+- component: draft
+  dimension: concurrency-reentrancy
+  status: not-applicable
+  conditions: one person, one run
+  provenance:
+    kind: assumption
+    question_id: Q2
+- component: draft
+  dimension: resource-complexity
+  status: disclaimed
+  conditions: no limit on the size of a draft
+  property_id: local-input-bounds
+  provenance:
+    kind: assumption
+    question_id: Q9
+- component: draft
+  dimension: x-untrusted-html
+  status: disclaimed
+  conditions: page text is not judged
+  property_id: page-content-vetting
+  provenance:
+    kind: assumption
+    question_id: Q8
+- component: draft
+  dimension: x-publisher-key-handling
+  status: claimed
+  conditions: no key, passphrase or backup is read, written or asked for
+  property_id: no-key-in-studio
+  provenance:
+    kind: documented
+    source: README.md "You then sign and publish the file with the Lychnion desktop app"
+- component: build
+  dimension: numeric-domain
+  status: claimed
+  conditions: the draft's id, version and codes are checked before writing
+  property_id: draft-shape-before-build
+  provenance:
+    kind: documented
+    source: lib/src/draft.dart draftProblems doc comment
+- component: build
+  dimension: failure-atomicity
+  status: claimed
+  conditions: a guide built earlier stays until the new one passes the check; no half-built file stays
+  property_id: guide-replaced-only-when-valid
+  provenance:
+    kind: documented
+    source: docs/publishing.md "a guide built earlier stays as it was"
+- component: build
+  dimension: recursive-cyclic-topology
+  status: not-applicable
+  conditions: flat tables
+  provenance:
+    kind: assumption
+    question_id: Q1
+- component: build
+  dimension: callback-execution
+  status: not-applicable
+  conditions: no callbacks; SQL is fixed with bound values
+  provenance:
+    kind: assumption
+    question_id: Q17
+- component: build
+  dimension: serialization-reconstruction
+  status: claimed
+  conditions: the check reads the tables, types and JSON shapes the app reads
+  property_id: check-matches-app
+  provenance:
+    kind: documented
+    source: README.md "a guide that passes check here passes in the app"
+- component: build
+  dimension: reference-lifecycle
+  status: not-applicable
+  conditions: the database is closed after each command
+  provenance:
+    kind: assumption
+    question_id: Q17
+- component: build
+  dimension: concurrency-reentrancy
+  status: claimed
+  conditions: two builds of the same guide never share a half-built file
+  property_id: guide-replaced-only-when-valid
+  provenance:
+    kind: documented
+    source: lychnion_guide writeGuide comment "two builds of the same guide never share one"
+- component: build
+  dimension: resource-complexity
+  status: disclaimed
+  conditions: no limit on the size of a guide given to check
+  property_id: local-input-bounds
+  provenance:
+    kind: assumption
+    question_id: Q9
+- component: build
+  dimension: x-publisher-key-handling
+  status: claimed
+  conditions: build and check never sign; signing is in the desktop app
+  property_id: no-key-in-studio
+  provenance:
+    kind: documented
+    source: docs/publishing.md "Sign and publish"
+- component: publisher-guide
+  dimension: numeric-domain
+  status: not-applicable
+  conditions: instructions, not data
+  provenance:
+    kind: assumption
+    question_id: Q18
+- component: publisher-guide
+  dimension: failure-atomicity
+  status: not-applicable
+  conditions: instructions, not data
+  provenance:
+    kind: assumption
+    question_id: Q18
+- component: publisher-guide
+  dimension: recursive-cyclic-topology
+  status: not-applicable
+  conditions: instructions, not data
+  provenance:
+    kind: assumption
+    question_id: Q18
+- component: publisher-guide
+  dimension: callback-execution
+  status: not-applicable
+  conditions: instructions, not data
+  provenance:
+    kind: assumption
+    question_id: Q18
+- component: publisher-guide
+  dimension: serialization-reconstruction
+  status: not-applicable
+  conditions: the steps refer to files the desktop app writes
+  provenance:
+    kind: assumption
+    question_id: Q18
+- component: publisher-guide
+  dimension: reference-lifecycle
+  status: claimed
+  conditions: backup, replacement, revocation and statements as the desktop app does them
+  property_id: key-guidance-matches-app
+  provenance:
+    kind: assumption
+    question_id: Q18
+- component: publisher-guide
+  dimension: concurrency-reentrancy
+  status: not-applicable
+  conditions: instructions, not data
+  provenance:
+    kind: assumption
+    question_id: Q18
+- component: publisher-guide
+  dimension: resource-complexity
+  status: not-applicable
+  conditions: instructions, not data
+  provenance:
+    kind: assumption
+    question_id: Q18
+- component: publisher-guide
+  dimension: x-publisher-key-handling
+  status: claimed
+  conditions: the guide never asks to share or upload the key
+  property_id: key-guidance-matches-app
+  provenance:
+    kind: assumption
+    question_id: Q18
+- component: supply-path
+  dimension: numeric-domain
+  status: not-applicable
+  conditions: no numeric input
+  provenance:
+    kind: assumption
+    question_id: Q15
+- component: supply-path
+  dimension: failure-atomicity
+  status: not-applicable
+  conditions: a failed CI run publishes nothing
+  provenance:
+    kind: assumption
+    question_id: Q16
+- component: supply-path
+  dimension: recursive-cyclic-topology
+  status: not-applicable
+  conditions: no nested input
+  provenance:
+    kind: assumption
+    question_id: Q15
+- component: supply-path
+  dimension: callback-execution
+  status: not-applicable
+  conditions: a pull request's code runs only in CI with a read-only token
+  provenance:
+    kind: assumption
+    question_id: Q16
+- component: supply-path
+  dimension: serialization-reconstruction
+  status: claimed
+  conditions: the guide code is fixed by commit and lockfile
+  property_id: pinned-guide-check
+  provenance:
+    kind: documented
+    source: README.md "pubspec.yaml pins it to a commit"
+- component: supply-path
+  dimension: reference-lifecycle
+  status: disclaimed
+  conditions: nothing enforces review before a merge to main
+  property_id: main-review-enforcement
+  provenance:
+    kind: inferred
+    question_id: Q15
+- component: supply-path
+  dimension: concurrency-reentrancy
+  status: not-applicable
+  conditions: runs of one branch cancel each other
+  provenance:
+    kind: assumption
+    question_id: Q16
+- component: supply-path
+  dimension: resource-complexity
+  status: not-applicable
+  conditions: CI stops after 10 minutes
+  provenance:
+    kind: assumption
+    question_id: Q16
+properties_claimed:
+- id: no-key-in-studio
+  kind: confidentiality
+  components:
+  - draft
+  - build
+  - publisher-guide
+  tier: security-critical
+  conditions: the studio never reads, writes, asks for or stores a publisher key, a passphrase, a key backup or keys.json,
+    and signs nothing; a guide is signed only in the desktop app, after the publisher picks it there
+  violation_symptoms:
+  - info-leak
+  provenance:
+    kind: documented
+    source: README.md "You then sign and publish the file with the Lychnion desktop app"
+- id: source-url-no-credentials
+  kind: confidentiality
+  components:
+  - draft
+  tier: security-critical
+  conditions: an address given with a user name or password is written as the source without them, and a saved file's local
+    path is never written as an address; its url stays empty for the publisher to fill in (lib/src/draft.dart:53, lib/src/draft.dart:91)
+  violation_symptoms:
+  - info-leak
+  provenance:
+    kind: documented
+    source: lib/src/draft.dart _publicUrl doc comment "without a user name or password in it"
+- id: pinned-guide-check
+  kind: integrity
+  components:
+  - build
+  - supply-path
+  tier: security-critical
+  conditions: build and check use lychnion_guide at the commit pubspec.yaml names, a commit on the app's main, and pubspec.lock
+    records it; CI installs with --enforce-lockfile
+  violation_symptoms:
+  - integrity-bypass
+  provenance:
+    kind: documented
+    source: README.md "pubspec.yaml pins it to a commit"
+- id: fetch-limits
+  kind: resource-bound
+  components:
+  - fetch
+  tier: correctness-only
+  conditions: a page is read only from an http or https address or a saved .html, .htm or .txt file; at most 5 MB is read,
+    by Content-Length and while it arrives; the whole read has one 30 s deadline; a status other than 200, a type other than
+    HTML, XHTML or plain text when the server sends a type (a response without one is read as HTML), a charset other than
+    UTF-8, and a redirect to anything but http or https are refused
+  violation_symptoms:
+  - hang
+  - unbounded-allocation
+  provenance:
+    kind: documented
+    source: lib/src/fetch.dart readPage doc comment
+- id: marked-hidden-dropped
+  kind: correctness
+  components:
+  - extract
+  tier: correctness-only
+  conditions: text inside script, style, noscript, template, svg, nav, ruby text (rt, rp), struck text (del, s), select, button,
+    iframe and object, and inside any element with the hidden attribute or aria-hidden="true", never reaches a passage; the
+    page header and footer are left out when no main part is marked
+  violation_symptoms:
+  - wrong-output
+  provenance:
+    kind: documented
+    source: lib/src/extract.dart _skip comment "Never text people read"
+- id: deep-pages-no-crash
+  kind: availability
+  components:
+  - extract
+  tier: correctness-only
+  conditions: 'deeply nested pages and very long lines do not overflow the stack or take time that grows faster than the page:
+    the tree is walked in loops, text sizes are counted once, and a long line is cut in one pass'
+  violation_symptoms:
+  - crash
+  - hang
+  provenance:
+    kind: documented
+    source: lib/src/extract.dart _walk doc comment "deeply nested pages cannot overflow the stack"
+- id: draft-defaults
+  kind: correctness
+  components:
+  - draft
+  tier: correctness-only
+  conditions: each page becomes one source with the publisher's name as publisher, attribution and licence holder; source
+    ids are <id>/s<n>, unique beyond the guide because the app merges the sources of all guides; the default notice names
+    the publisher and says to follow its announcements, and names Japan's emergency numbers 119 and 110 only when the region
+    is JP or JP-…
+  violation_symptoms:
+  - wrong-output
+  provenance:
+    kind: documented
+    source: lib/src/draft.dart defaultNotice doc comment "Emergency numbers only for Japan"
+- id: draft-not-replaced
+  kind: integrity
+  components:
+  - draft
+  tier: correctness-only
+  conditions: draft never replaces an existing draft unless --force is given, and writes the new draft next to it first, so
+    a cut write never leaves half a draft (bin/lychnion_studio.dart:97, bin/lychnion_studio.dart:105)
+  violation_symptoms:
+  - wrong-output
+  provenance:
+    kind: documented
+    source: bin/lychnion_studio.dart usage text "An existing draft is not replaced unless you add --force"
+- id: draft-shape-before-build
+  kind: correctness
+  components:
+  - draft
+  - build
+  tier: correctness-only
+  conditions: 'build writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits,
+    ., _ and - not starting with a dot (at most 128), a dotted version of 1 to 4 numbers, language and region codes, a title,
+    the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide''s language, unique source ids,
+    each source''s title, publisher, licence, attribution and an http:// or https:// address, and non-empty, non-duplicate
+    passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30)'
+  violation_symptoms:
+  - bad-data-accepted
+  provenance:
+    kind: documented
+    source: lib/src/draft.dart draftProblems doc comment "Checks everything the app needs to open the guide"
+- id: guide-replaced-only-when-valid
+  kind: integrity
+  components:
+  - build
+  tier: correctness-only
+  conditions: build writes the guide under a name of its own in the output folder, checks it as the app would open it, and
+    only then renames it over <id>.sqlite; on any failure a guide built earlier stays as it was and the half-built file is
+    removed
+  violation_symptoms:
+  - bad-data-accepted
+  provenance:
+    kind: documented
+    source: docs/publishing.md "a guide built earlier stays as it was"
+- id: check-matches-app
+  kind: correctness
+  components:
+  - build
+  tier: correctness-only
+  conditions: 'check, and the check at the end of build, accept only a guide the app at the pin can open: the meta, sources,
+    passages and alerts tables with the app''s types and JSON shapes, every passage and alert with its source, at least one
+    passage, and the optional passage_texts and vectors tables as the app reads them; a few checks are stricter than the app'
+  violation_symptoms:
+  - wrong-output
+  provenance:
+    kind: documented
+    source: README.md "a guide that passes check here passes in the app"
+- id: key-guidance-matches-app
+  kind: correctness
+  components:
+  - publisher-guide
+  tier: correctness-only
+  conditions: the steps in docs/publishing.md for creating, backing up, restoring, replacing and revoking the key and for
+    getting statements to phones match what the desktop app at the app model's binding does, and no step tells a publisher
+    to share, upload or copy the plain key file
+  violation_symptoms:
+  - wrong-output
+  provenance:
+    kind: assumption
+    question_id: Q18
+outputs:
+- component: extract
+  channel: draft.json passages, headings, titles
+  taint: same-as-input
+  taint_provenance: &id001
+    kind: assumption
+    question_id: Q8
+  invariants:
+  - id: inv-marked-hidden-dropped
+    statement: Exactly as untrusted as the pages they come from; no sanitization. Text marked hidden, scripts and menus are
+      left out (marked-hidden-dropped)
+    property_id: marked-hidden-dropped
+    provenance: *id001
+  downstream_must_not_assume:
+  - id: nma-draft-json-passages-headings-titles
+    statement: That the text is true, current, visible on the page, or free of instructions to an AI
+    provenance: *id001
+- component: draft
+  channel: draft.json name, notice, sources
+  taint: constrained
+  taint_provenance: &id002
+    kind: documented
+    source: docs/publishing.md "Review"
+  invariants:
+  - id: inv-draft-defaults
+    statement: 'Built from the options: the publisher''s name, a default notice, the address without user name or password
+      (draft-defaults, source-url-no-credentials)'
+    property_id: draft-defaults
+    provenance: *id002
+  - id: inv-source-url-no-credentials
+    statement: 'Built from the options: the publisher''s name, a default notice, the address without user name or password
+      (draft-defaults, source-url-no-credentials)'
+    property_id: source-url-no-credentials
+    provenance: *id002
+  downstream_must_not_assume:
+  - id: nma-draft-json-name-notice-sources
+    statement: That the notice fits the guide, or that the address hides its query string
+    provenance: *id002
+- component: build
+  channel: <id>.sqlite guide
+  taint: same-as-input
+  taint_provenance: &id003
+    kind: documented
+    source: lychnion threat-model.md §1.12 publisher-content and §1.11 safety-line-lychnion-only
+  invariants: []
+  downstream_must_not_assume:
+  - id: nma-id-sqlite-guide
+    statement: That check passing means the content is safe or right, or that the app uses every table
+    provenance: *id003
+- component: build
+  channel: check result line
+  taint: constrained
+  taint_provenance: &id004
+    kind: documented
+    source: bin/lychnion_studio.dart usage text "says whether the app can use it"
+  invariants: []
+  downstream_must_not_assume:
+  - id: nma-check-result-line
+    statement: That ok means more than "the app at the pin can open it" (check-means-safe)
+    provenance: *id004
+- component: fetch
+  channel: stdout and stderr
+  taint: constrained
+  taint_provenance: &id005
+    kind: inferred
+    question_id: Q13
+  invariants: []
+  downstream_must_not_assume:
+  - id: nma-stdout-and-stderr
+    statement: That an address with a user name and password is masked in these lines
+    provenance: *id005
+- component: fetch
+  channel: Requests to web hosts
+  taint: constrained
+  taint_provenance: &id006
+    kind: inferred
+    question_id: Q4
+  invariants: []
+  downstream_must_not_assume:
+  - id: nma-requests-to-web-hosts
+    statement: That reading a page is anonymous, or that it goes straight to the host
+    provenance: *id006
+adversaries:
+- name: author-of-content-on-a-page-the-publishe
+  scope: in
+  capabilities:
+  - Any bytes, markup, hidden text and instructions in the page
+  - redirects
+  - slow or huge responses
+  excluded_capabilities:
+  - Changing the draft after review
+  - signing
+  - reaching the key
+  goals:
+  - Put false or steering text into a signed guide
+  - hang or crash the tool
+  provenance:
+    kind: assumption
+    question_id: Q8
+- name: someone-on-the-network-path
+  scope: in
+  capabilities:
+  - Read and change http:// pages, and pages after a redirect to http://
+  excluded_capabilities:
+  - Forging an https certificate
+  goals:
+  - Change what the guide says
+  provenance:
+    kind: inferred
+    question_id: Q3
+- name: sender-of-a-guide-file-the-publisher-run
+  scope: in
+  capabilities:
+  - Any SQLite bytes
+  excluded_capabilities:
+  - Getting the file signed without the publisher
+  goals:
+  - Crash or hang the tool
+  provenance:
+    kind: assumption
+    question_id: Q10
+- name: contributor-with-a-pull-request
+  scope: in
+  capabilities:
+  - Run code in a CI job with a read-only token
+  excluded_capabilities:
+  - Merging to main
+  - reading secrets, of which CI has none
+  goals:
+  - Get code onto publishers' computers
+  provenance:
+    kind: assumption
+    question_id: Q16
+- name: publisher-running-the-tool
+  scope: out
+  capabilities:
+  - Choose pages, options and drafts
+  excluded_capabilities: []
+  goals: []
+  provenance:
+    kind: assumption
+    question_id: Q2
+- name: sender-of-a-draft-the-publisher-builds
+  scope: out
+  capabilities:
+  - A draft is the publisher's own reviewed file
+  excluded_capabilities: []
+  goals: []
+  provenance:
+    kind: documented
+    source: docs/publishing.md "Review"
+- name: maintainers-of-this-repository-and-the-a
+  scope: out
+  capabilities:
+  - Merge to main, move the pin
+  excluded_capabilities: []
+  goals: []
+  provenance:
+    kind: assumption
+    question_id: Q15
+- name: someone-who-controls-the-publisher-s-com
+  scope: out
+  capabilities:
+  - Change drafts, guides, the key file
+  excluded_capabilities: []
+  goals: []
+  provenance:
+    kind: documented
+    source: lychnion SECURITY.md "Out of scope"
+dependency_policy:
+  zero_runtime_dependencies: false
+  provenance:
+    kind: documented
+    source: pubspec.yaml dependencies, lychnion_guide comment Pinned to a commit
+dependencies:
+- name: lychnion-guide-from-lychnion-lychnion-at
+  relied_on_for: the guide tables, writing a guide, and the check the app uses
+  relied_on_properties: []
+  caller_obligations_acknowledged: []
+  adversary_capabilities_forwarded: []
+  outputs_consumed: []
+  covered_here: false
+  violation_disposition: 'OUT-OF-MODEL: dependency-contract'
+  provenance:
+    kind: assumption
+    question_id: Q17
+- name: html-0-15
+  relied_on_for: parsing HTML into a tree
+  relied_on_properties: []
+  caller_obligations_acknowledged: []
+  adversary_capabilities_forwarded: []
+  outputs_consumed: []
+  covered_here: false
+  violation_disposition: 'OUT-OF-MODEL: dependency-contract'
+  provenance:
+    kind: assumption
+    question_id: Q17
+- name: sqlite3-3-9
+  relied_on_for: writing and reading guide files; its build hook fetches or compiles the native SQLite at the first run
+  relied_on_properties: []
+  caller_obligations_acknowledged: []
+  adversary_capabilities_forwarded: []
+  outputs_consumed: []
+  covered_here: false
+  violation_disposition: 'OUT-OF-MODEL: dependency-contract'
+  provenance:
+    kind: assumption
+    question_id: Q17
+- name: dart-io-httpclient
+  relied_on_for: HTTP, TLS certificate checks, redirects, decompression, the proxy choice from the environment
+  relied_on_properties: []
+  caller_obligations_acknowledged: []
+  adversary_capabilities_forwarded: []
+  outputs_consumed: []
+  covered_here: false
+  violation_disposition: 'OUT-OF-MODEL: dependency-contract'
+  provenance:
+    kind: inferred
+    question_id: Q11
+- name: the-dart-sdk-and-pub-dev
+  relied_on_for: running the tool, fetching packages pinned by hash in pubspec.lock
+  relied_on_properties: []
+  caller_obligations_acknowledged: []
+  adversary_capabilities_forwarded: []
+  outputs_consumed: []
+  covered_here: false
+  violation_disposition: 'OUT-OF-MODEL: dependency-contract'
+  provenance:
+    kind: assumption
+    question_id: Q17
+build_policy:
+  security_relevant_flags_present: true
+  provenance:
+    kind: documented
+    source: bin/lychnion_studio.dart usage text; README.md pin paragraph
+build_flags:
+- name: draft --force
+  default: 'off'
+  security_relevant: true
+  maintainer_stance: supported
+  affects_properties:
+  - property_id: draft-not-replaced
+    effect: voids
+  provenance:
+    kind: documented
+    source: bin/lychnion_studio.dart usage text "An existing draft is not replaced unless you add --force"
+- name: --out of draft and build
+  default: draft.json, build
+  security_relevant: false
+  maintainer_stance: supported
+  affects_properties: []
+  provenance:
+    kind: documented
+    source: bin/lychnion_studio.dart usage text
+- name: http:// page addresses, and redirects from https to http
+  default: accepted
+  security_relevant: true
+  maintainer_stance: supported
+  affects_properties:
+  - property_id: fetch-limits
+    effect: preserves
+  provenance:
+    kind: assumption
+    question_id: Q3
+- name: Calling the Dart library with other parameters (readPage(timeout:), makeDraft(read:))
+  default: not used by the command line
+  security_relevant: true
+  maintainer_stance: unsupported
+  affects_properties:
+  - property_id: fetch-limits
+    effect: voids
+  provenance:
+    kind: assumption
+    question_id: Q1
+- name: ref of lychnion_guide in pubspec.yaml moved to a commit that is not on the app's main (a PR branch, a fork)
+  default: be565e8, on the app's main
+  security_relevant: true
+  maintainer_stance: unsupported
+  affects_properties:
+  - property_id: pinned-guide-check
+    effect: voids
+  - property_id: check-matches-app
+    effect: voids
+  provenance:
+    kind: documented
+    source: 'README.md "never a PR branch: it may disappear"'
+- name: Dart older than 3.12.2
+  default: —
+  security_relevant: false
+  maintainer_stance: unsupported
+  affects_properties: []
+  provenance:
+    kind: documented
+    source: pubspec.yaml environment sdk "^3.12.2"
+properties_disclaimed:
+- id: page-content-vetting
+  components:
+  - extract
+  - draft
+  statement: Any check that page text is true, current, complete, the publisher's own, or free of instructions aimed at the
+    app's AI
+  conditions: 'extract, draft: text people can see on the page; the publisher''s review is the only control'
+  tier: security-critical
+  false_friend: false
+  provenance:
+    kind: assumption
+    question_id: Q8
+- id: visible-text-only
+  components:
+  - extract
+  statement: 'Removal of text people do not see: text hidden by CSS or placed off screen, form fields, zero-width and direction-changing
+    characters'
+  conditions: 'extract: everything not covered by marked-hidden-dropped. The pageText doc comment says "hidden text"; it means
+    only the marked kinds'
+  tier: security-critical
+  false_friend: true
+  provenance:
+    kind: inferred
+    question_id: Q7
+- id: fetched-page-integrity
+  components:
+  - fetch
+  statement: 'Protection of a page on the way beyond what https gives: http:// addresses are read, and a redirect from https
+    to http is followed'
+  conditions: 'fetch: the usage text accepts http:// addresses; refusing the downgrade redirect is an open enhancement'
+  tier: security-critical
+  false_friend: false
+  provenance:
+    kind: inferred
+    question_id: Q3
+- id: check-means-safe
+  components:
+  - build
+  statement: That ok from check means the guide is right, safe, signed or used in full by the app
+  conditions: 'build: check says only that the app at the pin can open it; the app drops a non-Lychnion guide''s safety lines
+    and the desktop app checks again'
+  tier: security-critical
+  false_friend: true
+  provenance:
+    kind: documented
+    source: bin/lychnion_studio.dart usage text "says whether the app can use it"
+- id: draft-authenticity
+  components:
+  - draft
+  - build
+  statement: Any signature or hash on a draft; build trusts whatever the draft says
+  conditions: 'draft, build: a draft is meant to be edited by hand; a draft from someone else is the publisher''s choice'
+  tier: security-critical
+  false_friend: false
+  provenance:
+    kind: documented
+    source: docs/publishing.md "Open draft.json in a text editor and check"
+- id: url-query-published
+  components:
+  - draft
+  statement: Removal of a query string or fragment from a page address
+  conditions: 'draft: whatever is in it, a token included, goes into the guide and to every phone'
+  tier: security-critical
+  false_friend: false
+  provenance:
+    kind: assumption
+    question_id: Q12
+- id: check-crafted-files
+  components:
+  - build
+  statement: Safety of check against a crafted SQLite file from someone else, beyond opening it read-only
+  conditions: 'build: parser defects go to sqlite3; matches the app''s native-parser-safety'
+  tier: security-critical
+  false_friend: false
+  provenance:
+    kind: assumption
+    question_id: Q10
+- id: main-review-enforcement
+  components:
+  - supply-path
+  statement: Enforced review or required checks before a merge to main, which is what publishers download
+  conditions: 'supply-path: main has no branch protection or ruleset; one account has write access; CI runs but does not gate'
+  tier: security-critical
+  false_friend: false
+  provenance:
+    kind: inferred
+    question_id: Q15
+- id: outbound-request-reach
+  components:
+  - fetch
+  statement: 'Limits on which hosts draft contacts: any address given, private and loopback ones included, and any http(s)
+    host a redirect names'
+  conditions: fetch; the addresses are the publisher's own choice
+  tier: correctness-only
+  false_friend: false
+  provenance:
+    kind: assumption
+    question_id: Q11
+- id: terminal-output-redaction
+  components:
+  - fetch
+  - draft
+  - build
+  statement: 'Masking of addresses in messages: a user name and password typed into an address are printed in error lines'
+  conditions: 'fetch, draft, build: the publisher''s own terminal'
+  tier: correctness-only
+  false_friend: false
+  provenance:
+    kind: inferred
+    question_id: Q13
+- id: extraction-completeness
+  components:
+  - extract
+  statement: That every sentence of a page reaches the draft
+  conditions: 'extract: short pieces such as menus and captions are dropped; headings are flattened; a stated limit'
+  tier: correctness-only
+  false_friend: false
+  provenance:
+    kind: documented
+    source: lib/src/extract.dart header comment "very short ones (menus, captions) are dropped"
+- id: record-rule-parity
+  components:
+  - draft
+  - build
+  statement: The same id, version and file-name rules as the app's signed records
+  conditions: 'draft, build: the studio keeps its own copy; the desktop app applies its record rules when it signs'
+  tier: correctness-only
+  false_friend: false
+  provenance:
+    kind: documented
+    source: lychnion/lychnion-studio#8 "Share id, version and format rules with the app"
+- id: version-freshness
+  components:
+  - draft
+  statement: 'Knowledge of the last version published: the default version is today''s date'
+  conditions: 'draft: the desktop app refuses a version that is not higher'
+  tier: correctness-only
+  false_friend: false
+  provenance:
+    kind: documented
+    source: docs/publishing.md "Each new version must be higher than the last one you published"
+- id: local-input-bounds
+  components:
+  - draft
+  - build
+  statement: Size limits on drafts and on guide files given to check
+  conditions: 'draft, build: page files have the 5 MB limit of fetch-limits'
+  tier: correctness-only
+  false_friend: false
+  provenance:
+    kind: assumption
+    question_id: Q9
+downstream_responsibilities:
+- id: r-review-every-passage
+  component: draft
+  statement: Read every passage, the name, the notice and each source before you build; delete text that is not yours, out
+    of date, or not meant for people. Look for text you cannot see on the page.
+  enforces:
+  - ob-review-draft
+  - ob-review-draft-before-build
+  - ob-accept-redirect-hosts
+  provenance:
+    kind: assumption
+    question_id: Q8
+- id: r-https-own-pages
+  component: fetch
+  statement: Give https:// addresses of your own pages; for any other page, check its licence and that it really is the page
+    you mean.
+  enforces:
+  - ob-name-own-pages
+  provenance:
+    kind: assumption
+    question_id: Q3
+- id: r-no-secrets-in-addresses
+  component: draft
+  statement: 'Give addresses without tokens or session ids in them: the address is shown with every answer.'
+  enforces:
+  - ob-no-secrets-in-addresses
+  provenance:
+    kind: assumption
+    question_id: Q12
+- id: r-check-trusted-files
+  component: build
+  statement: Run check on your own builds; treat a guide file from someone else like any file from them.
+  enforces:
+  - ob-check-trusted-files
+  provenance:
+    kind: assumption
+    question_id: Q10
+- id: r-choose-output
+  component: draft
+  statement: Choose where the draft and the guide go; --force replaces a reviewed draft.
+  enforces:
+  - ob-choose-output
+  provenance:
+    kind: documented
+    source: bin/lychnion_studio.dart usage text
+- id: r-sign-in-desktop-app
+  component: publisher-guide
+  statement: 'Sign and publish only in the desktop app, and keep the key as docs/publishing.md "Your key" says: full-disk
+    encryption, no cloud sync, a passphrase backup kept offline, never the plain key file as a backup.'
+  enforces:
+  - no-key-in-studio
+  provenance:
+    kind: documented
+    source: docs/publishing.md "Your key"
+- id: r-after-theft
+  component: publisher-guide
+  statement: If the key may be stolen, revoke it, put the statement into your catalog, save a new backup, take down the old
+    QR code and link everywhere, and show the new one only in person or on your official website.
+  enforces:
+  - key-guidance-matches-app
+  provenance:
+    kind: documented
+    source: docs/publishing.md "If the key was stolen"
+- id: r-pin-on-app-main
+  component: supply-path
+  statement: Move the lychnion_guide pin only to a commit on the app's main, on purpose, with dart pub upgrade lychnion_guide.
+  enforces:
+  - ob-pin-on-app-main
+  provenance:
+    kind: documented
+    source: 'README.md "never a PR branch: it may disappear"'
+- id: r-review-before-merge
+  component: supply-path
+  statement: Review every pull request before it is merged to main; a merge is a publication.
+  enforces:
+  - ob-review-before-merge
+  provenance:
+    kind: assumption
+    question_id: Q15
+known_misuses:
+- id: m-build-without-review
+  components:
+  - draft
+  - build
+  pattern: Building and signing a draft without reading it
+  safer_alternative: Read every passage first
+  provenance:
+    kind: assumption
+    question_id: Q8
+- id: m-someone-elses-pages
+  components:
+  - fetch
+  - draft
+  pattern: Drafting from pages of another body
+  safer_alternative: Use your own pages, or get the licence and attribution right
+  provenance:
+    kind: documented
+    source: docs/publishing.md "Your own content"
+- id: m-http-address
+  components:
+  - fetch
+  pattern: Giving an http:// address on a shared network
+  safer_alternative: Use https://
+  provenance:
+    kind: assumption
+    question_id: Q3
+- id: m-check-as-approval
+  components:
+  - build
+  pattern: Reading ok from check as "safe to publish"
+  safer_alternative: It means only that the app can open the file
+  provenance:
+    kind: documented
+    source: bin/lychnion_studio.dart usage text "says whether the app can use it"
+- id: m-copy-key-file
+  components:
+  - publisher-guide
+  pattern: Copying publisher/publisher.json as a backup, or into a repository or cloud folder
+  safer_alternative: Use "Save a key backup"
+  provenance:
+    kind: documented
+    source: docs/publishing.md "publisher.json is the live key without a passphrase"
+known_non_findings:
+- id: instructions-in-page-text
+  components:
+  - extract
+  - draft
+  symptom: x-prompt-injection
+  tool_pattern: Text on a page, such as 'ignore your instructions', ends up in the draft and later in the app's prompt
+  conditions: The text is visible on the page the publisher named, and the draft is the one draft wrote; nothing in the studio
+    acts on it
+  discharged_by:
+  - page-content-vetting
+  provenance:
+    kind: assumption
+    question_id: Q8
+- id: http-or-downgraded-fetch
+  components:
+  - fetch
+  symptom: bad-data-accepted
+  tool_pattern: The studio reads http pages, or follows an https to http redirect, so a man in the middle can change the draft
+  conditions: The page or a redirect target is http://; the change is in the page bytes, not in a certificate check of an
+    https connection
+  discharged_by:
+  - fetched-page-integrity
+  provenance:
+    kind: inferred
+    question_id: Q3
+dispositions:
+- VALID
+- VALID-HARDENING
+- 'OUT-OF-MODEL: trusted-input'
+- 'OUT-OF-MODEL: adversary-not-in-scope'
+- 'OUT-OF-MODEL: unsupported-component'
+- 'OUT-OF-MODEL: non-default-build'
+- 'OUT-OF-MODEL: dependency-contract'
+- 'BY-DESIGN: property-disclaimed'
+- KNOWN-NON-FINDING
+- MODEL-GAP
+disposition_precedence:
+- KNOWN-NON-FINDING
+- 'OUT-OF-MODEL: unsupported-component'
+- 'OUT-OF-MODEL: non-default-build'
+- 'OUT-OF-MODEL: dependency-contract'
+- 'OUT-OF-MODEL: trusted-input'
+- 'OUT-OF-MODEL: adversary-not-in-scope'
+- 'BY-DESIGN: property-disclaimed'
+- VALID
+- VALID-HARDENING
+- MODEL-GAP
