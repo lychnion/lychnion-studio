@@ -5,3 +5,5 @@ build/
 draft.json
 # Half-built guides left by a build that was stopped.
 *.building
+# Threat-model scratch (backtest routing table), kept out of the repository.
+.threat-model/
