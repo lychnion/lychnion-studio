@@ -1,14 +1,14 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:a704a60c2b427ded97742d72a0153b353273490b8668d836a1efdbe57e80d3c8
-model_status: under-review
+prose_version: threat-model.md@sha256:adda603806b3dd2d3a5140e1a11604cffd6647936b18461bd3bf4969617902d5
+model_status: accepted
 triage_policy: strict
 confidence:
   documented: 87
-  maintainer: 0
-  inferred: 21
-  assumption: 85
+  maintainer: 108
+  inferred: 0
+  assumption: 0
 generation:
   model: Claude Opus 5.5 (claude-opus-5-5)
   effort: low
@@ -19,54 +19,55 @@ generation:
   - threat-model-authoring
   - threat-model-backtest
   - threat-model-sidecar
+  - threat-model-interview
 components:
 - name: fetch
   scope: in
   reachability_precondition: in model if reachable from a response of a host the studio contacted (status, headers, body,
     redirects, timing) or from a saved page file
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - name: extract
   scope: in
   reachability_precondition: in model if reachable from page text or markup
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - name: draft
   scope: in
   reachability_precondition: in model if reachable from page content, or if the draft the studio writes differs from what
     the pages and options say
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - name: build
   scope: in
   reachability_precondition: in model if reachable from a draft or a guide file given to build or check, or if check accepts
     a guide the app at the pin cannot open
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - name: publisher-guide
   scope: in
   reachability_precondition: in model if following a step in docs/publishing.md exposes the key, or leaves phones trusting
     a key the publisher meant to revoke
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - name: supply-path
   scope: in
   reachability_precondition: in model if code reaches publishers' computers other than through a merge to main and the pinned
     commit, or if a pull request's CI run gets a secret or write access
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - name: tests-and-editor-settings
   scope: out
   reason: test/, .serena/, .claude/ are not run by publishers, per §1.3
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - name: app-signing-and-phones
   scope: out
   reason: signing, publishing, phones, bases and nodes are the app model, per §1.3
@@ -80,8 +81,8 @@ host_side_effects:
   - fetch
   conditions: draft only, one GET per address given, plus the redirects the host sends; user agent lychnion-studio, no cookies
   provenance:
-    kind: assumption
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - effect: network-subresource-requests
   stance: absent
   components:
@@ -89,8 +90,8 @@ host_side_effects:
   - extract
   conditions: fetch, extract
   provenance:
-    kind: assumption
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - effect: code-execution-from-input
   stance: absent
   components:
@@ -98,8 +99,8 @@ host_side_effects:
   - extract
   conditions: 'fetch, extract: there is no script engine'
   provenance:
-    kind: assumption
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - effect: filesystem-read
   stance: present
   components:
@@ -108,8 +109,8 @@ host_side_effects:
   - build
   conditions: page files given to draft, the draft given to build, the guide given to check
   provenance:
-    kind: assumption
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - effect: filesystem-write
   stance: present
   components:
@@ -117,8 +118,8 @@ host_side_effects:
   - build
   conditions: 'draft: the --out file, via <out>.new; build: <dir>/<id>.sqlite, via a .building file in the same folder'
   provenance:
-    kind: assumption
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - effect: publisher-key-access
   stance: absent
   components:
@@ -138,8 +139,8 @@ host_side_effects:
   - build
   conditions: all commands
   provenance:
-    kind: assumption
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - effect: network-listen
   stance: absent
   components:
@@ -149,20 +150,21 @@ host_side_effects:
   - build
   conditions: all commands
   provenance:
-    kind: assumption
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - effect: environment-variables
-  stance: conditional
+  stance: present
   components:
   - fetch
   - extract
   - draft
   - build
-  conditions: 'fetch: HttpClient keeps its default proxy choice (lib/src/fetch.dart:31), which reads http_proxy, https_proxy
-    and no_proxy (also in capitals) and sends requests through the proxy they name; studio code reads no other variable'
+  conditions: 'deliberate; fetch: HttpClient keeps its default proxy choice (lib/src/fetch.dart:31), which reads http_proxy,
+    https_proxy and no_proxy (also in capitals) and sends requests through the proxy they name; docs/publishing.md step 1
+    says so; studio code reads no other variable'
   provenance:
-    kind: inferred
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - effect: telemetry
   stance: absent
   components:
@@ -172,8 +174,8 @@ host_side_effects:
   - build
   conditions: studio code; the Dart SDK's own tool settings are the SDK's
   provenance:
-    kind: assumption
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - effect: stdout-stderr
   stance: present
   components:
@@ -182,8 +184,8 @@ host_side_effects:
   - build
   conditions: one line per result or problem; addresses and paths as given
   provenance:
-    kind: inferred
-    question_id: Q13
+    kind: maintainer
+    date: 2026-12
 entry_points:
 - id: draft command
   component: draft
@@ -194,8 +196,8 @@ entry_points:
     - resource-name
     caller_must_enforce: name only pages you mean to publish
     provenance:
-      kind: assumption
-      question_id: Q2
+      kind: maintainer
+      date: 2026-12
     obligation_id: ob-name-own-pages
   - name: --id, --publisher, --language, --region
     attacker_controllable: false
@@ -236,8 +238,8 @@ entry_points:
     - resource-name
     caller_must_enforce: accept any http(s) host the page sends you to
     provenance:
-      kind: assumption
-      question_id: Q11
+      kind: maintainer
+      date: 2026-12
     obligation_id: ob-accept-redirect-hosts
   - name: bytes on the way over http://, or after a redirect to http://
     attacker_controllable: true
@@ -245,8 +247,8 @@ entry_points:
     - data
     caller_must_enforce: review every passage
     provenance:
-      kind: inferred
-      question_id: Q3
+      kind: maintainer
+      date: 2026-12
     obligation_id: ob-review-draft
   - name: a saved .html, .htm or .txt file
     attacker_controllable: false
@@ -266,8 +268,8 @@ entry_points:
     - data
     caller_must_enforce: review every passage
     provenance:
-      kind: assumption
-      question_id: Q8
+      kind: maintainer
+      date: 2026-12
     obligation_id: ob-review-draft
   - name: text hidden by CSS, off screen, in form fields, or by invisible characters
     attacker_controllable: true
@@ -275,8 +277,8 @@ entry_points:
     - data
     caller_must_enforce: review every passage
     provenance:
-      kind: inferred
-      question_id: Q7
+      kind: maintainer
+      date: 2026-12
     obligation_id: ob-review-draft
   - name: elements marked hidden or aria-hidden, scripts, styles, menus, ruby text, struck text
     attacker_controllable: true
@@ -312,8 +314,8 @@ entry_points:
     - resource-name
     caller_must_enforce: give addresses without secrets in them
     provenance:
-      kind: assumption
-      question_id: Q12
+      kind: maintainer
+      date: 2026-12
     obligation_id: ob-no-secrets-in-addresses
 - id: buildGuide
   component: build
@@ -352,8 +354,8 @@ entry_points:
     - serialized-state
     caller_must_enforce: check only files you trust; crafted-file safety is sqlite3's
     provenance:
-      kind: assumption
-      question_id: Q10
+      kind: maintainer
+      date: 2026-12
     obligation_id: ob-check-trusted-files
 - id: lychnion_guide at the pin
   component: supply-path
@@ -376,8 +378,8 @@ entry_points:
     - callback-code
     caller_must_enforce: review before merging to main
     provenance:
-      kind: assumption
-      question_id: Q16
+      kind: maintainer
+      date: 2026-12
     obligation_id: ob-review-before-merge
 contract_dimensions:
 - component: fetch
@@ -394,23 +396,23 @@ contract_dimensions:
   conditions: makeDraft reads every page before it returns, and the draft is written only after (bin/lychnion_studio.dart:97),
     so a refused page stops the run before anything is written
   provenance:
-    kind: inferred
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - component: fetch
   dimension: recursive-cyclic-topology
   status: not-applicable
   conditions: redirects are followed by dart:io up to its own limit; no recursion of the studio's
   provenance:
-    kind: assumption
-    question_id: Q11
+    kind: maintainer
+    date: 2026-12
 - component: fetch
   dimension: callback-execution
-  status: unresolved
-  conditions: nothing from a page runs; no resource is requested
-  question_id: Q4
+  status: claimed
+  conditions: nothing from a page runs; nothing a page links or embeds is requested
+  property_id: pages-are-data
   provenance:
-    kind: inferred
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - component: fetch
   dimension: serialization-reconstruction
   status: claimed
@@ -431,8 +433,8 @@ contract_dimensions:
   status: not-applicable
   conditions: pages are read one after another
   provenance:
-    kind: assumption
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - component: fetch
   dimension: resource-complexity
   status: claimed
@@ -443,12 +445,13 @@ contract_dimensions:
     source: lib/src/fetch.dart readPage comment "One deadline for everything"
 - component: fetch
   dimension: x-outbound-requests
-  status: unresolved
-  conditions: which hosts are contacted, through which proxy, and whether https certificates are always checked
-  question_id: Q11
+  status: claimed
+  conditions: https certificates are always checked; which hosts are contacted is disclaimed (outbound-request-reach); a proxy
+    named in the environment is used (§1.5)
+  property_id: https-certificates-checked
   provenance:
-    kind: inferred
-    question_id: Q11
+    kind: maintainer
+    date: 2026-12
 - component: extract
   dimension: numeric-domain
   status: claimed
@@ -462,8 +465,8 @@ contract_dimensions:
   status: not-applicable
   conditions: pure functions over a string
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - component: extract
   dimension: recursive-cyclic-topology
   status: claimed
@@ -474,34 +477,34 @@ contract_dimensions:
     source: lib/src/extract.dart _walk doc comment
 - component: extract
   dimension: callback-execution
-  status: unresolved
-  conditions: scripts are dropped as text; nothing runs
-  question_id: Q4
+  status: claimed
+  conditions: scripts, styles and templates are dropped as text; nothing runs
+  property_id: pages-are-data
   provenance:
-    kind: inferred
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
 - component: extract
   dimension: serialization-reconstruction
   status: disclaimed
   conditions: the text is copied as it is, including instructions and invisible characters
   property_id: page-content-vetting
   provenance:
-    kind: assumption
-    question_id: Q8
+    kind: maintainer
+    date: 2026-12
 - component: extract
   dimension: reference-lifecycle
   status: not-applicable
   conditions: no state kept between pages
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - component: extract
   dimension: concurrency-reentrancy
   status: not-applicable
   conditions: no shared state
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - component: extract
   dimension: resource-complexity
   status: claimed
@@ -539,15 +542,15 @@ contract_dimensions:
   status: not-applicable
   conditions: the draft is flat JSON written by the studio
   provenance:
-    kind: assumption
-    question_id: Q9
+    kind: maintainer
+    date: 2026-12
 - component: draft
   dimension: callback-execution
   status: not-applicable
   conditions: no callbacks
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - component: draft
   dimension: serialization-reconstruction
   status: claimed
@@ -561,31 +564,31 @@ contract_dimensions:
   status: not-applicable
   conditions: no state kept between runs
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - component: draft
   dimension: concurrency-reentrancy
   status: not-applicable
   conditions: one person, one run
   provenance:
-    kind: assumption
-    question_id: Q2
+    kind: maintainer
+    date: 2026-12
 - component: draft
   dimension: resource-complexity
   status: disclaimed
   conditions: no limit on the size of a draft
   property_id: local-input-bounds
   provenance:
-    kind: assumption
-    question_id: Q9
+    kind: maintainer
+    date: 2026-12
 - component: draft
   dimension: x-untrusted-html
   status: disclaimed
   conditions: page text is not judged
   property_id: page-content-vetting
   provenance:
-    kind: assumption
-    question_id: Q8
+    kind: maintainer
+    date: 2026-12
 - component: draft
   dimension: x-publisher-key-handling
   status: claimed
@@ -615,15 +618,15 @@ contract_dimensions:
   status: not-applicable
   conditions: flat tables
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - component: build
   dimension: callback-execution
   status: not-applicable
   conditions: no callbacks; SQL is fixed with bound values
   provenance:
-    kind: assumption
-    question_id: Q17
+    kind: maintainer
+    date: 2026-12
 - component: build
   dimension: serialization-reconstruction
   status: claimed
@@ -637,8 +640,8 @@ contract_dimensions:
   status: not-applicable
   conditions: the database is closed after each command
   provenance:
-    kind: assumption
-    question_id: Q17
+    kind: maintainer
+    date: 2026-12
 - component: build
   dimension: concurrency-reentrancy
   status: claimed
@@ -653,8 +656,8 @@ contract_dimensions:
   conditions: no limit on the size of a guide given to check
   property_id: local-input-bounds
   provenance:
-    kind: assumption
-    question_id: Q9
+    kind: maintainer
+    date: 2026-12
 - component: build
   dimension: x-publisher-key-handling
   status: claimed
@@ -668,94 +671,94 @@ contract_dimensions:
   status: not-applicable
   conditions: instructions, not data
   provenance:
-    kind: assumption
-    question_id: Q18
+    kind: maintainer
+    date: 2026-12
 - component: publisher-guide
   dimension: failure-atomicity
   status: not-applicable
   conditions: instructions, not data
   provenance:
-    kind: assumption
-    question_id: Q18
+    kind: maintainer
+    date: 2026-12
 - component: publisher-guide
   dimension: recursive-cyclic-topology
   status: not-applicable
   conditions: instructions, not data
   provenance:
-    kind: assumption
-    question_id: Q18
+    kind: maintainer
+    date: 2026-12
 - component: publisher-guide
   dimension: callback-execution
   status: not-applicable
   conditions: instructions, not data
   provenance:
-    kind: assumption
-    question_id: Q18
+    kind: maintainer
+    date: 2026-12
 - component: publisher-guide
   dimension: serialization-reconstruction
   status: not-applicable
   conditions: the steps refer to files the desktop app writes
   provenance:
-    kind: assumption
-    question_id: Q18
+    kind: maintainer
+    date: 2026-12
 - component: publisher-guide
   dimension: reference-lifecycle
   status: claimed
   conditions: backup, replacement, revocation and statements as the desktop app does them
   property_id: key-guidance-matches-app
   provenance:
-    kind: assumption
-    question_id: Q18
+    kind: maintainer
+    date: 2026-12
 - component: publisher-guide
   dimension: concurrency-reentrancy
   status: not-applicable
   conditions: instructions, not data
   provenance:
-    kind: assumption
-    question_id: Q18
+    kind: maintainer
+    date: 2026-12
 - component: publisher-guide
   dimension: resource-complexity
   status: not-applicable
   conditions: instructions, not data
   provenance:
-    kind: assumption
-    question_id: Q18
+    kind: maintainer
+    date: 2026-12
 - component: publisher-guide
   dimension: x-publisher-key-handling
   status: claimed
   conditions: the guide never asks to share or upload the key
   property_id: key-guidance-matches-app
   provenance:
-    kind: assumption
-    question_id: Q18
+    kind: maintainer
+    date: 2026-12
 - component: supply-path
   dimension: numeric-domain
   status: not-applicable
   conditions: no numeric input
   provenance:
-    kind: assumption
-    question_id: Q15
+    kind: maintainer
+    date: 2026-12
 - component: supply-path
   dimension: failure-atomicity
   status: not-applicable
   conditions: a failed CI run publishes nothing
   provenance:
-    kind: assumption
-    question_id: Q16
+    kind: maintainer
+    date: 2026-12
 - component: supply-path
   dimension: recursive-cyclic-topology
   status: not-applicable
   conditions: no nested input
   provenance:
-    kind: assumption
-    question_id: Q15
+    kind: maintainer
+    date: 2026-12
 - component: supply-path
   dimension: callback-execution
   status: not-applicable
   conditions: a pull request's code runs only in CI with a read-only token
   provenance:
-    kind: assumption
-    question_id: Q16
+    kind: maintainer
+    date: 2026-12
 - component: supply-path
   dimension: serialization-reconstruction
   status: claimed
@@ -770,22 +773,22 @@ contract_dimensions:
   conditions: nothing enforces review before a merge to main
   property_id: main-review-enforcement
   provenance:
-    kind: inferred
-    question_id: Q15
+    kind: maintainer
+    date: 2026-12
 - component: supply-path
   dimension: concurrency-reentrancy
   status: not-applicable
   conditions: runs of one branch cancel each other
   provenance:
-    kind: assumption
-    question_id: Q16
+    kind: maintainer
+    date: 2026-12
 - component: supply-path
   dimension: resource-complexity
   status: not-applicable
   conditions: CI stops after 10 minutes
   provenance:
-    kind: assumption
-    question_id: Q16
+    kind: maintainer
+    date: 2026-12
 properties_claimed:
 - id: no-key-in-studio
   kind: confidentiality
@@ -903,7 +906,9 @@ properties_claimed:
     ., _ and - not starting with a dot (at most 128), a dotted version of 1 to 4 numbers, language and region codes, a title,
     the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide''s language, unique source ids,
     each source''s title, publisher, licence, attribution and an http:// or https:// address, and non-empty, non-duplicate
-    passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30)'
+    passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30). Ids end up in file
+    names, so an id is meant to be a safe file name on every platform; today''s code does not keep that yet: it accepts NUL,
+    CON and an id ending in a dot (candidate issue 1 in docs/threat-model-notes.md)'
   violation_symptoms:
   - bad-data-accepted
   provenance:
@@ -939,22 +944,48 @@ properties_claimed:
   kind: correctness
   components:
   - publisher-guide
-  tier: correctness-only
+  tier: security-critical
   conditions: the steps in docs/publishing.md for creating, backing up, restoring, replacing and revoking the key and for
     getting statements to phones match what the desktop app at the app model's binding does, and no step tells a publisher
     to share, upload or copy the plain key file
   violation_symptoms:
   - wrong-output
   provenance:
-    kind: assumption
-    question_id: Q18
+    kind: maintainer
+    date: 2026-12
+- id: pages-are-data
+  kind: integrity
+  components:
+  - fetch
+  - extract
+  tier: security-critical
+  conditions: 'nothing from a page runs: scripts, styles and templates are dropped as text and there is no script engine;
+    the studio requests nothing a page links or embeds, only one GET per address given plus the redirects the host sends'
+  violation_symptoms:
+  - code-execution
+  - info-leak
+  provenance:
+    kind: maintainer
+    date: 2026-12
+- id: https-certificates-checked
+  kind: authentication
+  components:
+  - fetch
+  tier: security-critical
+  conditions: an https page is read only over a connection whose certificate dart:io has checked with its default rules; the
+    studio sets no callback that accepts a bad certificate (lib/src/fetch.dart:31)
+  violation_symptoms:
+  - integrity-bypass
+  provenance:
+    kind: maintainer
+    date: 2026-12
 outputs:
 - component: extract
   channel: draft.json passages, headings, titles
   taint: same-as-input
   taint_provenance: &id001
-    kind: assumption
-    question_id: Q8
+    kind: maintainer
+    date: 2026-12
   invariants:
   - id: inv-marked-hidden-dropped
     statement: Exactly as untrusted as the pages they come from; no sanitization. Text marked hidden, scripts and menus are
@@ -1012,8 +1043,8 @@ outputs:
   channel: stdout and stderr
   taint: constrained
   taint_provenance: &id005
-    kind: inferred
-    question_id: Q13
+    kind: maintainer
+    date: 2026-12
   invariants: []
   downstream_must_not_assume:
   - id: nma-stdout-and-stderr
@@ -1023,8 +1054,8 @@ outputs:
   channel: Requests to web hosts
   taint: constrained
   taint_provenance: &id006
-    kind: inferred
-    question_id: Q4
+    kind: maintainer
+    date: 2026-12
   invariants: []
   downstream_must_not_assume:
   - id: nma-requests-to-web-hosts
@@ -1045,8 +1076,8 @@ adversaries:
   - Put false or steering text into a signed guide
   - hang or crash the tool
   provenance:
-    kind: assumption
-    question_id: Q8
+    kind: maintainer
+    date: 2026-12
 - name: someone-on-the-network-path
   scope: in
   capabilities:
@@ -1056,8 +1087,8 @@ adversaries:
   goals:
   - Change what the guide says
   provenance:
-    kind: inferred
-    question_id: Q3
+    kind: maintainer
+    date: 2026-12
 - name: sender-of-a-guide-file-the-publisher-run
   scope: in
   capabilities:
@@ -1067,8 +1098,8 @@ adversaries:
   goals:
   - Crash or hang the tool
   provenance:
-    kind: assumption
-    question_id: Q10
+    kind: maintainer
+    date: 2026-12
 - name: contributor-with-a-pull-request
   scope: in
   capabilities:
@@ -1079,8 +1110,8 @@ adversaries:
   goals:
   - Get code onto publishers' computers
   provenance:
-    kind: assumption
-    question_id: Q16
+    kind: maintainer
+    date: 2026-12
 - name: publisher-running-the-tool
   scope: out
   capabilities:
@@ -1088,8 +1119,8 @@ adversaries:
   excluded_capabilities: []
   goals: []
   provenance:
-    kind: assumption
-    question_id: Q2
+    kind: maintainer
+    date: 2026-12
 - name: sender-of-a-draft-the-publisher-builds
   scope: out
   capabilities:
@@ -1106,8 +1137,8 @@ adversaries:
   excluded_capabilities: []
   goals: []
   provenance:
-    kind: assumption
-    question_id: Q15
+    kind: maintainer
+    date: 2026-12
 - name: someone-who-controls-the-publisher-s-com
   scope: out
   capabilities:
@@ -1132,8 +1163,8 @@ dependencies:
   covered_here: false
   violation_disposition: 'OUT-OF-MODEL: dependency-contract'
   provenance:
-    kind: assumption
-    question_id: Q17
+    kind: maintainer
+    date: 2026-12
 - name: html-0-15
   relied_on_for: parsing HTML into a tree
   relied_on_properties: []
@@ -1143,8 +1174,8 @@ dependencies:
   covered_here: false
   violation_disposition: 'OUT-OF-MODEL: dependency-contract'
   provenance:
-    kind: assumption
-    question_id: Q17
+    kind: maintainer
+    date: 2026-12
 - name: sqlite3-3-9
   relied_on_for: writing and reading guide files; its build hook fetches or compiles the native SQLite at the first run
   relied_on_properties: []
@@ -1154,8 +1185,8 @@ dependencies:
   covered_here: false
   violation_disposition: 'OUT-OF-MODEL: dependency-contract'
   provenance:
-    kind: assumption
-    question_id: Q17
+    kind: maintainer
+    date: 2026-12
 - name: dart-io-httpclient
   relied_on_for: HTTP, TLS certificate checks, redirects, decompression, the proxy choice from the environment
   relied_on_properties: []
@@ -1165,8 +1196,8 @@ dependencies:
   covered_here: false
   violation_disposition: 'OUT-OF-MODEL: dependency-contract'
   provenance:
-    kind: inferred
-    question_id: Q11
+    kind: maintainer
+    date: 2026-12
 - name: the-dart-sdk-and-pub-dev
   relied_on_for: running the tool, fetching packages pinned by hash in pubspec.lock
   relied_on_properties: []
@@ -1176,8 +1207,8 @@ dependencies:
   covered_here: false
   violation_disposition: 'OUT-OF-MODEL: dependency-contract'
   provenance:
-    kind: assumption
-    question_id: Q17
+    kind: maintainer
+    date: 2026-12
 build_policy:
   security_relevant_flags_present: true
   provenance:
@@ -1210,8 +1241,8 @@ build_flags:
   - property_id: fetch-limits
     effect: preserves
   provenance:
-    kind: assumption
-    question_id: Q3
+    kind: maintainer
+    date: 2026-12
 - name: Calling the Dart library with other parameters (readPage(timeout:), makeDraft(read:))
   default: not used by the command line
   security_relevant: true
@@ -1220,8 +1251,8 @@ build_flags:
   - property_id: fetch-limits
     effect: voids
   provenance:
-    kind: assumption
-    question_id: Q1
+    kind: maintainer
+    date: 2026-12
 - name: ref of lychnion_guide in pubspec.yaml moved to a commit that is not on the app's main (a PR branch, a fork)
   default: be565e8, on the app's main
   security_relevant: true
@@ -1253,31 +1284,30 @@ properties_disclaimed:
   tier: security-critical
   false_friend: false
   provenance:
-    kind: assumption
-    question_id: Q8
+    kind: maintainer
+    date: 2026-12
 - id: visible-text-only
   components:
   - extract
   statement: 'Removal of text people do not see: text hidden by CSS or placed off screen, form fields, zero-width and direction-changing
     characters'
-  conditions: 'extract: everything not covered by marked-hidden-dropped. The pageText doc comment says "hidden text"; it means
-    only the marked kinds'
+  conditions: 'extract: everything not covered by marked-hidden-dropped; the pageText doc comment now says so'
   tier: security-critical
   false_friend: true
   provenance:
-    kind: inferred
-    question_id: Q7
+    kind: maintainer
+    date: 2026-12
 - id: fetched-page-integrity
   components:
   - fetch
-  statement: 'Protection of a page on the way beyond what https gives: http:// addresses are read, and a redirect from https
-    to http is followed'
+  statement: 'Protection of a page on the way beyond what https gives: http:// addresses are read, a redirect from https to
+    http is followed, and a proxy named in the environment (§1.5) or anyone else on the path can change an http:// page'
   conditions: 'fetch: the usage text accepts http:// addresses; refusing the downgrade redirect is an open enhancement'
   tier: security-critical
   false_friend: false
   provenance:
-    kind: inferred
-    question_id: Q3
+    kind: maintainer
+    date: 2026-12
 - id: check-means-safe
   components:
   - build
@@ -1308,8 +1338,8 @@ properties_disclaimed:
   tier: security-critical
   false_friend: false
   provenance:
-    kind: assumption
-    question_id: Q12
+    kind: maintainer
+    date: 2026-12
 - id: check-crafted-files
   components:
   - build
@@ -1318,8 +1348,8 @@ properties_disclaimed:
   tier: security-critical
   false_friend: false
   provenance:
-    kind: assumption
-    question_id: Q10
+    kind: maintainer
+    date: 2026-12
 - id: main-review-enforcement
   components:
   - supply-path
@@ -1328,8 +1358,8 @@ properties_disclaimed:
   tier: security-critical
   false_friend: false
   provenance:
-    kind: inferred
-    question_id: Q15
+    kind: maintainer
+    date: 2026-12
 - id: outbound-request-reach
   components:
   - fetch
@@ -1339,8 +1369,8 @@ properties_disclaimed:
   tier: correctness-only
   false_friend: false
   provenance:
-    kind: assumption
-    question_id: Q11
+    kind: maintainer
+    date: 2026-12
 - id: terminal-output-redaction
   components:
   - fetch
@@ -1351,8 +1381,8 @@ properties_disclaimed:
   tier: correctness-only
   false_friend: false
   provenance:
-    kind: inferred
-    question_id: Q13
+    kind: maintainer
+    date: 2026-12
 - id: extraction-completeness
   components:
   - extract
@@ -1393,8 +1423,8 @@ properties_disclaimed:
   tier: correctness-only
   false_friend: false
   provenance:
-    kind: assumption
-    question_id: Q9
+    kind: maintainer
+    date: 2026-12
 downstream_responsibilities:
 - id: r-review-every-passage
   component: draft
@@ -1405,8 +1435,8 @@ downstream_responsibilities:
   - ob-review-draft-before-build
   - ob-accept-redirect-hosts
   provenance:
-    kind: assumption
-    question_id: Q8
+    kind: maintainer
+    date: 2026-12
 - id: r-https-own-pages
   component: fetch
   statement: Give https:// addresses of your own pages; for any other page, check its licence and that it really is the page
@@ -1414,24 +1444,24 @@ downstream_responsibilities:
   enforces:
   - ob-name-own-pages
   provenance:
-    kind: assumption
-    question_id: Q3
+    kind: maintainer
+    date: 2026-12
 - id: r-no-secrets-in-addresses
   component: draft
   statement: 'Give addresses without tokens or session ids in them: the address is shown with every answer.'
   enforces:
   - ob-no-secrets-in-addresses
   provenance:
-    kind: assumption
-    question_id: Q12
+    kind: maintainer
+    date: 2026-12
 - id: r-check-trusted-files
   component: build
   statement: Run check on your own builds; treat a guide file from someone else like any file from them.
   enforces:
   - ob-check-trusted-files
   provenance:
-    kind: assumption
-    question_id: Q10
+    kind: maintainer
+    date: 2026-12
 - id: r-choose-output
   component: draft
   statement: Choose where the draft and the guide go; --force replaces a reviewed draft.
@@ -1472,8 +1502,8 @@ downstream_responsibilities:
   enforces:
   - ob-review-before-merge
   provenance:
-    kind: assumption
-    question_id: Q15
+    kind: maintainer
+    date: 2026-12
 known_misuses:
 - id: m-build-without-review
   components:
@@ -1482,8 +1512,8 @@ known_misuses:
   pattern: Building and signing a draft without reading it
   safer_alternative: Read every passage first
   provenance:
-    kind: assumption
-    question_id: Q8
+    kind: maintainer
+    date: 2026-12
 - id: m-someone-elses-pages
   components:
   - fetch
@@ -1499,8 +1529,8 @@ known_misuses:
   pattern: Giving an http:// address on a shared network
   safer_alternative: Use https://
   provenance:
-    kind: assumption
-    question_id: Q3
+    kind: maintainer
+    date: 2026-12
 - id: m-check-as-approval
   components:
   - build
@@ -1529,8 +1559,8 @@ known_non_findings:
   discharged_by:
   - page-content-vetting
   provenance:
-    kind: assumption
-    question_id: Q8
+    kind: maintainer
+    date: 2026-12
 - id: http-or-downgraded-fetch
   components:
   - fetch
@@ -1541,8 +1571,8 @@ known_non_findings:
   discharged_by:
   - fetched-page-integrity
   provenance:
-    kind: inferred
-    question_id: Q3
+    kind: maintainer
+    date: 2026-12
 dispositions:
 - VALID
 - VALID-HARDENING

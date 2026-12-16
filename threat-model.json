@@ -6,8 +6,8 @@
   "scope_subpath": null,
   "description": "Lychnion Studio turns a publisher's own web pages into a guide for the Lychnion app. It is a pure Dart command line with three commands: draft reads pages (addresses, or saved.html and.txt files) into an editable draft, build writes the guide file, and check opens a guide as the app does. The publisher reviews the draft, builds the guide, and then signs and publishes it in the Lychnion desktop app, never in the studio. The repository also holds the publisher guide, docs/publishing.md, which explains how to keep the publisher key, back it up, replace or revoke it, and take down an old QR code after a theft.",
   "confidence": {
-    "documented": 87,
-    "inferred": 106
+    "documented": 195,
+    "inferred": 0
   },
   "components": [
     {
@@ -17,8 +17,8 @@
       ],
       "touches": [],
       "in_scope": true,
-      "provenance": "inferred",
-      "source": "open question Q1"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "name": "extract",
@@ -27,8 +27,8 @@
       ],
       "touches": [],
       "in_scope": true,
-      "provenance": "inferred",
-      "source": "open question Q1"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "name": "draft",
@@ -39,8 +39,8 @@
       ],
       "touches": [],
       "in_scope": true,
-      "provenance": "inferred",
-      "source": "open question Q1"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "name": "build",
@@ -50,16 +50,16 @@
       ],
       "touches": [],
       "in_scope": true,
-      "provenance": "inferred",
-      "source": "open question Q1"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "name": "publisher-guide",
       "entry_points": [],
       "touches": [],
       "in_scope": true,
-      "provenance": "inferred",
-      "source": "open question Q1"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "name": "supply-path",
@@ -69,16 +69,16 @@
       ],
       "touches": [],
       "in_scope": true,
-      "provenance": "inferred",
-      "source": "open question Q1"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     }
   ],
   "out_of_scope": [
     {
       "item": "tests-and-editor-settings",
       "reason": "test/, .serena/, .claude/ are not run by publishers, per §1.3",
-      "provenance": "inferred",
-      "source": "open question Q1"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "item": "app-signing-and-phones",
@@ -132,8 +132,8 @@
       "attacker_controllable": "no",
       "component": "draft",
       "caller_must_enforce": "name only pages you mean to publish",
-      "provenance": "inferred",
-      "source": "open question Q2"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "entry_point": "draft command",
@@ -168,8 +168,8 @@
       "attacker_controllable": "yes",
       "component": "fetch",
       "caller_must_enforce": "accept any http(s) host the page sends you to",
-      "provenance": "inferred",
-      "source": "open question Q11"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "entry_point": "readPage",
@@ -177,8 +177,8 @@
       "attacker_controllable": "yes",
       "component": "fetch",
       "caller_must_enforce": "review every passage",
-      "provenance": "inferred",
-      "source": "open question Q3"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "entry_point": "readPage",
@@ -195,8 +195,8 @@
       "attacker_controllable": "yes",
       "component": "extract",
       "caller_must_enforce": "review every passage",
-      "provenance": "inferred",
-      "source": "open question Q8"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "entry_point": "pageText",
@@ -204,8 +204,8 @@
       "attacker_controllable": "yes",
       "component": "extract",
       "caller_must_enforce": "review every passage",
-      "provenance": "inferred",
-      "source": "open question Q7"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "entry_point": "pageText",
@@ -240,8 +240,8 @@
       "attacker_controllable": "no",
       "component": "draft",
       "caller_must_enforce": "give addresses without secrets in them",
-      "provenance": "inferred",
-      "source": "open question Q12"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "entry_point": "buildGuide",
@@ -276,8 +276,8 @@
       "attacker_controllable": "yes",
       "component": "build",
       "caller_must_enforce": "check only files you trust; crafted-file safety is sqlite3's",
-      "provenance": "inferred",
-      "source": "open question Q10"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "entry_point": "lychnion_guide at the pin",
@@ -294,8 +294,8 @@
       "attacker_controllable": "yes",
       "component": "supply-path",
       "caller_must_enforce": "review before merging to main",
-      "provenance": "inferred",
-      "source": "open question Q16"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     }
   ],
   "environment": {
@@ -307,7 +307,7 @@
     "does_not": [
       "**The computer**: one person's computer, trusted by that person. Files the studio writes are as safe as that user account. The publisher key is not on this path: it lives in the desktop app's folder."
     ],
-    "provenance": "inferred"
+    "provenance": "documented"
   },
   "build_variants": [
     {
@@ -331,16 +331,16 @@
       "default": "accepted",
       "effect": "preserves fetch-limits",
       "discouraged": false,
-      "provenance": "inferred",
-      "source": "open question Q3"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "name": "Calling the Dart library with other parameters (readPage(timeout:), makeDraft(read:))",
       "default": "not used by the command line",
       "effect": "voids fetch-limits",
       "discouraged": true,
-      "provenance": "inferred",
-      "source": "open question Q1"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "name": "ref of lychnion_guide in pubspec.yaml moved to a commit that is not on the app's main (a PR branch, a fork)",
@@ -372,7 +372,7 @@
       "maintainers-of-this-repository-and-the-a",
       "someone-who-controls-the-publisher-s-com"
     ],
-    "provenance": "inferred"
+    "provenance": "documented"
   },
   "properties_provided": [
     {
@@ -443,7 +443,7 @@
       "property": "draft-shape-before-build",
       "violation_symptom": "bad-data-accepted",
       "severity_tier": "correctness",
-      "conditions": "build writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits, ., _ and - not starting with a dot (at most 128), a dotted version of 1 to 4 numbers, language and region codes, a title, the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide's language, unique source ids, each source's title, publisher, licence, attribution and an http:// or https:// address, and non-empty, non-duplicate passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30)",
+      "conditions": "build writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits, ., _ and - not starting with a dot (at most 128), a dotted version of 1 to 4 numbers, language and region codes, a title, the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide's language, unique source ids, each source's title, publisher, licence, attribution and an http:// or https:// address, and non-empty, non-duplicate passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30). Ids end up in file names, so an id is meant to be a safe file name on every platform; today's code does not keep that yet: it accepts NUL, CON and an id ending in a dot (candidate issue 1 in docs/threat-model-notes.md)",
       "provenance": "documented",
       "source": "lib/src/draft.dart draftProblems doc comment \"Checks everything the app needs to open the guide\""
     },
@@ -466,10 +466,26 @@
     {
       "property": "key-guidance-matches-app",
       "violation_symptom": "wrong-output",
-      "severity_tier": "correctness",
+      "severity_tier": "security",
       "conditions": "the steps in docs/publishing.md for creating, backing up, restoring, replacing and revoking the key and for getting statements to phones match what the desktop app at the app model's binding does, and no step tells a publisher to share, upload or copy the plain key file",
-      "provenance": "inferred",
-      "source": "open question Q18"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
+    },
+    {
+      "property": "pages-are-data",
+      "violation_symptom": "code-execution, info-leak",
+      "severity_tier": "security",
+      "conditions": "nothing from a page runs: scripts, styles and templates are dropped as text and there is no script engine; the studio requests nothing a page links or embeds, only one GET per address given plus the redirects the host sends",
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
+    },
+    {
+      "property": "https-certificates-checked",
+      "violation_symptom": "integrity-bypass",
+      "severity_tier": "security",
+      "conditions": "an https page is read only over a connection whose certificate dart:io has checked with its default rules; the studio sets no callback that accepts a bad certificate (lib/src/fetch.dart:31)",
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     }
   ],
   "properties_not_provided": [
@@ -477,22 +493,22 @@
       "property": "page-content-vetting",
       "reason": "extract, draft: text people can see on the page; the publisher's review is the only control",
       "false_friend": false,
-      "provenance": "inferred",
-      "source": "open question Q8"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "property": "visible-text-only",
-      "reason": "extract: everything not covered by marked-hidden-dropped. The pageText doc comment says \"hidden text\"; it means only the marked kinds",
+      "reason": "extract: everything not covered by marked-hidden-dropped; the pageText doc comment now says so",
       "false_friend": true,
-      "provenance": "inferred",
-      "source": "open question Q7"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "property": "fetched-page-integrity",
       "reason": "fetch: the usage text accepts http:// addresses; refusing the downgrade redirect is an open enhancement",
       "false_friend": false,
-      "provenance": "inferred",
-      "source": "open question Q3"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "property": "check-means-safe",
@@ -512,36 +528,36 @@
       "property": "url-query-published",
       "reason": "draft: whatever is in it, a token included, goes into the guide and to every phone",
       "false_friend": false,
-      "provenance": "inferred",
-      "source": "open question Q12"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "property": "check-crafted-files",
       "reason": "build: parser defects go to sqlite3; matches the app's native-parser-safety",
       "false_friend": false,
-      "provenance": "inferred",
-      "source": "open question Q10"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "property": "main-review-enforcement",
       "reason": "supply-path: main has no branch protection or ruleset; one account has write access; CI runs but does not gate",
       "false_friend": false,
-      "provenance": "inferred",
-      "source": "open question Q15"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "property": "outbound-request-reach",
       "reason": "fetch; the addresses are the publisher's own choice",
       "false_friend": false,
-      "provenance": "inferred",
-      "source": "open question Q11"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "property": "terminal-output-redaction",
       "reason": "fetch, draft, build: the publisher's own terminal",
       "false_friend": false,
-      "provenance": "inferred",
-      "source": "open question Q13"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "property": "extraction-completeness",
@@ -568,8 +584,8 @@
       "property": "local-input-bounds",
       "reason": "draft, build: page files have the 5 MB limit of fetch-limits",
       "false_friend": false,
-      "provenance": "inferred",
-      "source": "open question Q9"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     }
   ],
   "attack_classes": [
@@ -642,101 +658,5 @@
     "known_non_finding",
     "model_gap"
   ],
-  "open_questions": [
-    {
-      "claim": "Q1: Scope. We believe one model covers the six families of §1.2; `test/`, `.serena/` and `.claude/` are out; the Dart library under `lib/` is not a supported interface apart from the command line, so calls with other parameters are unsupported (§1.6).",
-      "field": "description",
-      "proposed": "yes to all three."
-    },
-    {
-      "claim": "Q2: Who is trusted. We believe the person running the studio is trusted on their own computer: the addresses, files, options and drafts they give are their choice, and only the content of the pages is untrusted.",
-      "field": "description",
-      "proposed": "yes; a draft from someone else is the publisher's choice to build."
-    },
-    {
-      "claim": "Q3: `http://` addresses. The usage text accepts any http(s) address, and the studio follows a redirect from https to http (issue #8). We believe `http://` is a supported setup, with the publisher's review as the control, and that publishers should prefer `https://` addresses of their own pages.",
-      "field": "build_variants",
-      "proposed": "supported; the integrity gap stays the documented disclaimer `fetched-page-integrity`; refusing the downgrade stays an enhancement."
-    },
-    {
-      "claim": "Q4: Side effects. §1.5 lists them: one GET per address plus redirects; no request for anything a page links or embeds; nothing from a page runs; reads and writes only of the files named; no child processes or sockets; no telemetry; pages read one after another. One item is not an absence: `HttpClient` keeps its default proxy choice, so `http_proxy`, `https_proxy` and `no_proxy` decide whether requests go through a proxy.",
-      "field": "environment",
-      "proposed": "confirm the list; for the environment, either keep the proxy behaviour and document it as a known side effect, or decide that the studio should ignore proxy variables. The model records it as `conditional` until then."
-    },
-    {
-      "claim": "Q5: Reporting. There is no `SECURITY.md` here; private vulnerability reporting is on for this repository.",
-      "field": "§1.1",
-      "proposed": "add a short `SECURITY.md` that names private reporting on this repository and hello@lychnion.com, and links this model; where they differ, the model wins."
-    },
-    {
-      "claim": "Q6: Licence checks. The app's docs/distribution.md \"Publishing your own packages\" plans licence checks in the studio; the README and `docs/publishing.md` \"Not yet\" list the other plans (translation, a desktop window, publishing to a node) but not this one.",
-      "field": "out_of_scope",
-      "proposed": "licence checks are not built and not promised; the source licence is the publisher's to set in the draft."
-    },
-    {
-      "claim": "Q7: Hidden text. Only text marked hidden is dropped; text hidden by CSS, off screen, in form fields, or by zero-width and direction-changing characters is kept. The `pageText` doc comment says \"without... hidden text\".",
-      "field": "properties_not_provided",
-      "proposed": "disclaim it as `visible-text-only`, a security-critical false friend, and correct the doc comment; warning about such text in the draft is an enhancement."
-    },
-    {
-      "claim": "Q8: Page text is not vetted by the studio. The app model already disclaims vetting of a publisher's guides, steering text included (`publisher-content`). On the studio side, we believe nothing filters page text, the publisher's review is the only control, and the disclaimer is security-critical.",
-      "field": "description",
-      "proposed": "yes; say it in the README or `docs/publishing.md` \"Review\" (instructions to an AI and text you cannot see), so `page-content-vetting` and `instructions-in-page-text` can close reports."
-    },
-    {
-      "claim": "Q9: Local input sizes. Drafts and guide files given to `build` and `check` have no size limit; page files have 5 MB. A kept passage can be a little longer than 420 characters when a short closing piece is joined to it.",
-      "field": "entry_points",
-      "proposed": "a correctness-only disclaimer `local-input-bounds`; passage length is a target, not a limit."
-    },
-    {
-      "claim": "Q10: `check` on someone else's file. We believe `check` is meant for your own builds; for a crafted file from someone else, the only defence is opening it read-only, and parser defects go to `sqlite3` (as the app's `native-parser-safety`, lychnion/lychnion#115).",
-      "field": "entry_points",
-      "proposed": "disclaim it, security-critical; `trusted_schema` and `query_only` settings in `lychnion_guide` are an app-side follow-up of #115."
-    },
-    {
-      "claim": "Q11: Hosts and certificates. `draft` contacts any address given and any http(s) host a redirect names, private and loopback ones included. https certificates are checked by `dart:io`'s default, which the studio never turns off.",
-      "field": "entry_points",
-      "proposed": "the addresses are trusted configuration that is also a URL; disclaim reach as correctness-only `outbound-request-reach`; claim certificate checks as a property of `fetch` that relies on `dart:io` (§1.9)."
-    },
-    {
-      "claim": "Q12: Query strings. A token in an address's query string or fragment is kept and published with every answer; only a user name and password are removed.",
-      "field": "entry_points",
-      "proposed": "disclaim it, security-critical, with the responsibility `r-no-secrets-in-addresses`; stripping known session parameters is not planned."
-    },
-    {
-      "claim": "Q13: Terminal output. Messages repeat addresses and paths as typed, a user name and password included.",
-      "field": "environment",
-      "proposed": "disclaim masking as correctness-only; it is the publisher's own terminal."
-    },
-    {
-      "claim": "Q14: Copies of the app's rules. The studio's id rule is a copy of the app's older record rule; the app now also refuses a trailing dot and Windows device names (issue #8 asks to share the rules).",
-      "field": "properties_not_provided",
-      "proposed": "keep `record-rule-parity` disclaimed, correctness-only; a difference that only makes the desktop app refuse a guide is a normal bug."
-    },
-    {
-      "claim": "Q15: `main` is publication. Publishers clone or download `main`; `main` has no branch protection or ruleset, and one account can write.",
-      "field": "description",
-      "proposed": "maintainers are trusted; review before merge is a project rule, not enforced; disclaim enforcement, security-critical; a ruleset requiring CI is a follow-up."
-    },
-    {
-      "claim": "Q16: Pull requests in CI. CI runs on `pull_request` with a read-only token, no secrets and `persist-credentials: false`, and stops after 10 minutes.",
-      "field": "entry_points",
-      "proposed": "a report that needs CI secrets or a merge to `main` needs a capability §1.10 excludes from the contributor, and routes to `OUT-OF-MODEL: adversary-not-in-scope`."
-    },
-    {
-      "claim": "Q17: Dependencies. A defect in `lychnion_guide` at the pin, `html`, `sqlite3` or `dart:io`, reached by conformant use, goes upstream (the app repository for `lychnion_guide`); the studio's misuse of one is in model. Packages come from pub.dev pinned by hash in `pubspec.lock`; the `sqlite3` build hook fetches or compiles the native library; no code is vendored; Dependabot does not move the git pin. `writeGuide` creates the output folder and a `.building` file; SQLite may write temporary files.",
-      "field": "environment",
-      "proposed": "yes to all; such reports are `OUT-OF-MODEL: dependency-contract` here."
-    },
-    {
-      "claim": "Q18: The key guide. We believe `docs/publishing.md` must match what the desktop app does, and a step that would expose the key or leave phones trusting a revoked key is a bug in this repository.",
-      "field": "properties_provided",
-      "proposed": "claim `key-guidance-matches-app`, security-critical once ratified; gaps like issue #11 are bugs against it."
-    },
-    {
-      "claim": "Q19: Policy and binding. We believe the triage policy is `strict`, the model is re-bound at each merge that touches `lib/`, `bin/`, the pin or `docs/publishing.md`, and at the §1.16 triggers.",
-      "field": "§1.1",
-      "proposed": "yes; the plugin version and commit stay recorded in §1.1."
-    }
-  ]
+  "open_questions": []
 }

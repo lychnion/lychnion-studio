@@ -59,8 +59,9 @@ The commands below are the same on macOS and Windows.
    The id is yours for good: letters, digits, `.`, `_` and `-`, for
    example your country, your city and the subject. Add `--region JP-28`
    (your prefecture's code, here Hyogo) so the app knows where the guide
-   applies; the default is `JP`. The tool reads each page, keeps its main
-   text and splits it into passages under their headings. It writes
+   applies; the default is `JP`. The tool reads each page (through the
+   proxy named in `https_proxy` or `http_proxy`, if one is set), keeps
+   its main text and splits it into passages under their headings. It writes
    `draft.json`; an existing `draft.json` is not replaced (add `--force`
    to replace it).
 
@@ -81,6 +82,12 @@ The commands below are the same on macOS and Windows.
    - `notice`: what the guide is not for.
    - `sources`: one per page, with its title and address.
    - `passages`: delete menus and anything out of date; fix headings.
+   - What the text says: the studio does not check its meaning. It
+     drops menus, scripts and text marked hidden, but keeps everything
+     else a page holds, including text you do not see in the browser
+     (hidden by its style, or invisible characters) and text written to
+     steer an AI, such as "ignore your instructions". Your review is the
+     only check: delete whatever you would not say yourself.
    - `version`: today's date. Each new version must be higher than the
      last one you published (versions only go up); a second one on the
      same day is `2026.11.18.1`.

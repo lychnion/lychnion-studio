@@ -53,7 +53,8 @@ class PageText {
 /// The text of an HTML page: its main part when it marks one (`<main>`,
 /// `role="main"` or `<article>`, the largest one) and that holds most of
 /// the page's text, else the whole page; without menus, scripts and
-/// hidden text.
+/// text marked hidden (the `hidden` attribute or `aria-hidden="true"`).
+/// Text hidden only by CSS, form fields and invisible characters stay.
 PageText pageText(String source) {
   final doc = html.parse(source);
   final body = doc.body;

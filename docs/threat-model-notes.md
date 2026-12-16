@@ -1,49 +1,69 @@
 # Threat-model notes
 
-Working notes for [threat-model.md](../threat-model.md): how the first
-draft was made, the questions it waits on, and the candidate issues found
-on the way. The model describes the contract; this file lists defects and
-follow-ups. Nothing here is filed as an issue yet.
+Working notes for [threat-model.md](../threat-model.md): how it was made,
+and the candidate issues found on the way. The model describes the
+contract; this file lists defects and follow-ups. The questions and the
+maintainer's rulings are in
+[threat-model-questions.md](threat-model-questions.md). Nothing here is
+filed as an issue yet.
 
-## How the first draft was made (2026-12-16)
+## How the first version was made (2026-12-16)
 
-- Bound on 2026-12-16 to commit `a0760a4` on `main` (committed 2026-11-20). `f6aa71a` landed after it and only
-  bumps `setup-dart` in CI, so no claim changes.
+- Bound on 2026-12-16 to commit `a0760a4` on `main` (committed
+  2026-11-20). `f6aa71a` landed after it and only bumps `setup-dart` in
+  CI, so no claim changes.
 - Alpha-Omega `threat-model` plugin 1.2.1 at commit `192fd60`, full flow:
-  recon, surface pass, authoring, backtest, sidecar. Draft-first: no
-  maintainer answered yet, so the interview became the 19 questions in
-  §1.18, and the status is "under maintainer review". Triage policy
-  `strict`: an assumption only escalates.
-- Every claim carries a tag. Most rest on public sources of this repository
-  (README, `docs/publishing.md`, the command-line help, contract comments in
-  `lib/`), issues #8 and #11, or the app repository's accepted model and
-  docs, cited as documented. No claim is tagged *maintainer*. Where those
-  sources are silent, the claim is an assumption and only escalates, for
-  example "page text is not vetted, prompt injection included" (Q8): the
-  README's "Review and edit it" does not say that.
+  recon, surface pass, authoring, backtest, sidecar, interview. The
+  interview ran draft-first: the draft asked 19 questions in four waves,
+  with proposed answers, and the maintainer answered all of them in one
+  batch on 2026-12-16. The model is accepted (policy `strict`, no
+  inferred or assumption tag left).
+- Before the answers, claims rested on public sources of this repository
+  (README, `docs/publishing.md`, the command-line help, contract comments
+  in `lib/`), issues #8 and #11, or the app repository's accepted model
+  and docs. Where they were silent, the claim was an assumption or
+  inferred and only escalated; two review rounds by fresh sub-agents
+  caught tags that claimed more than their source said. The answers turned
+  every such tag into *(maintainer, 2026-12)*.
+- The answers changed three documents in the same pull request, with no
+  change in behaviour: `docs/publishing.md` "Review" now says that a page
+  may hold text you cannot see and text that steers an AI, and that the
+  publisher's review is the only check (Q8); step 1 says pages are read
+  through a proxy named in the environment (Q4); the `pageText` doc
+  comment no longer suggests all hidden text is dropped (Q7). A short
+  `SECURITY.md` was added (Q5).
+- New from the answers: the properties `pages-are-data` and
+  `https-certificates-checked`; the proxy picked from the environment is a
+  deliberate side effect in §1.5, §1.8 and §1.9.
+  `key-guidance-matches-app` became security-critical. Two claimed
+  properties are not fully kept by today's code or docs, and say so:
+  `draft-shape-before-build` (issue 1 below) and `key-guidance-matches-app`
+  (issue 19).
 - The app model (`lychnion/lychnion`, bound to `be565e8`) is the sibling:
   signing, the desktop app, the publisher key in use, key statements,
   attestations and phones stay there. This model takes the part its §1.3
-  left out ("Lychnion Studio"). `lychnion-data` is named as a sibling with
-  a draft in progress; nothing here depends on it.
+  left out ("Lychnion Studio"). The `lychnion-data` model is accepted and
+  merged (lychnion/lychnion-data#46); nothing here depends on it.
 - Three project dimensions were added to the contract matrix:
   `x-outbound-requests` (fetch), `x-untrusted-html` (extract, draft) and
   `x-publisher-key-handling` (draft, build, publisher-guide).
-- Checks run: `dart pub get --offline --enforce-lockfile` and `dart test`
-  (25 tests pass). The command line was run offline on a crafted saved page
-  (see the candidate issues). No publisher key was touched. Branch rules
-  were read with `gh api`, read-only: `main` is not protected and has no
-  ruleset; private vulnerability reporting, secret scanning and push
-  protection are on.
-- Validator (`tests/harness/validate_model.py` of the plugin): 92 checks
-  passed, with 1 warning that the prose (about 10,900 words) is longer than
+- Checks run: `dart pub get --offline --enforce-lockfile`, `dart analyze`
+  and `dart test` (25 tests pass), also after the doc comment edit. The
+  command line was run offline on a crafted saved page (see the candidate
+  issues). No publisher key was touched. Branch rules were read with
+  `gh api`, read-only: `main` is not protected and has no ruleset;
+  private vulnerability reporting, secret scanning and push protection
+  are on.
+- Validator (`tests/harness/validate_model.py` of the plugin): 90 checks
+  passed, with 1 warning that the prose (about 9,700 words) is longer than
   the 7,000-word guideline. The validator does not check the confidence
-  counts against the tags. The Dart `file:line`
-  citations and the quoted source strings were checked with a separate
-  script: every citation points at the line it names.
-- Backtest: 45 items in 22 clusters, 25 with a real history (17 fixes in
-  this repository's history, 4 open items of #8 and #11, 4 issues of the
-  app repository), 20 synthesized. Every fixed item routes `VALID`. The
+  counts against the tags. The Dart `file:line` citations and the quoted
+  source strings were checked with a separate script: every citation
+  points at the line it names.
+- Backtest, re-run after the answers: 46 items in 22 clusters, 25 with a
+  real history (17 fixes in this repository's history, 4 open items of #8
+  and #11, 4 issues of the app repository), 21 synthesized. Every fixed
+  item routes `VALID`; 23 close, none escalates, no `MODEL-GAP`. The
   routing table is producer-side and not committed (`.threat-model/` is
   ignored).
 
@@ -52,29 +72,6 @@ To regenerate the companions after editing the prose: rebuild
 complete `description` and `trust_boundaries` in the JSON from §1.4, then
 run the validator with `--json-report`. The small scripts that do this are
 not in this repository yet (a follow-up).
-
-## Questions, by wave
-
-The full text, proposed answers and where each answer lands are in §1.18.
-
-- **Wave 1, scope and setup** (Q1 to Q6): what is in scope and whether the
-  library is a supported interface; who is trusted; whether `http://` pages
-  are a supported setup; the side-effects inventory, including the proxy
-  variables; a `SECURITY.md`; the planned licence checks.
-- **Wave 2, what a page can put into a guide** (Q7 to Q10): hidden text;
-  page text, instructions to the AI included, is not vetted; size limits on
-  local files; `check` on files from others.
-- **Wave 3, network and outputs** (Q11 to Q14): which hosts are contacted
-  and certificate checks; query strings in published addresses; terminal
-  output; the copied id and version rules.
-- **Wave 4, supply path, keys and meta** (Q15 to Q19): `main` as
-  publication without branch rules; pull requests in CI; dependencies and
-  the native SQLite download; the key guide; policy and re-binding.
-
-Beyond the plugin's own bank, a project-specific question bank was used
-for text an AI reads, published files and command lines. The studio has no
-model, but its output becomes text the app's AI reads, so those questions
-shaped Q7 and Q8.
 
 ## Candidate issues
 
@@ -100,13 +97,15 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
    hidden with `style="display:none"`, by a CSS class or off screen, text
    in `textarea`, and zero-width (U+200B) and direction-changing characters
    (U+202E, U+202C) all reach a passage. Only the `hidden` attribute and
-   `aria-hidden="true"` are honoured (`lib/src/extract.dart:165`). The
-   `pageText` doc comment says "without menus, scripts and hidden text"
-   (`lib/src/extract.dart:53`), which reads as more than that. A
-   reviewer reading the draft sees the text, but invisible characters and
-   direction changes are easy to miss in an editor. Fix: correct the doc
-   comment; drop `style` with `display:none` or `visibility:hidden`, and
-   `textarea`; strip or flag invisible and bidi control characters.
+   `aria-hidden="true"` are honoured (`lib/src/extract.dart:166`). The
+   `pageText` doc comment said "without menus, scripts and hidden text",
+   which read as more than that; it is corrected in this pull request
+   (Q7, comment only), and `docs/publishing.md` "Review" now warns about
+   such text (Q8). A reviewer reading the draft sees the text, but
+   invisible characters and direction changes are easy to miss in an
+   editor. Possible hardening: drop `style` with `display:none` or
+   `visibility:hidden`, and `textarea`; strip or flag invisible and bidi
+   control characters.
 3. **A redirect from https to http is followed** (confirmed by reading;
    medium; `fetched-page-integrity`). `HttpClient` follows redirects with
    its defaults (`lib/src/fetch.dart:31`); only non-web schemes are
@@ -146,13 +145,14 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
    fix belongs there.
 
 10. **Requests go through a proxy named in the environment** (confirmed
-    by reading and reproduced; medium; `outbound-request-reach`, §1.5).
+    by reading and reproduced; was medium, now ruled deliberate;
+    §1.5; a proxy changing `http://` pages is `fetched-page-integrity`).
     `HttpClient` is created without `findProxy` (`lib/src/fetch.dart:31`),
     so the default reads `http_proxy`, `https_proxy` and `no_proxy` (also
     in capitals). A proxy left set on the publisher's computer, or set by
     other software, sees every address read, and for `http://` pages can
-    change the text. The docs say nothing about it. Fix: either document it
-    or set `findProxy` to go direct; the maintainers decide (Q4).
+    change the text. Ruling (Q4): keep the behaviour; it is now said in
+    `docs/publishing.md` step 1 and in §1.5. No code change.
 
 ### Hardening and documentation
 
@@ -175,7 +175,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     now says "when the server sends a type".
 15. **A kept passage can be longer than 420 characters** (confirmed by
     reading; low; `deep-pages-no-crash` wording). A short closing piece is
-    joined to the passage before it (`lib/src/extract.dart:288`), so the
+    joined to the passage before it (`lib/src/extract.dart:289`), so the
     joined passage can pass 420 characters. The model now says so; a limit
     after joining would keep passages within the app's expectations.
 16. **No test for the 5 MB limit while reading** (confirmed; test gap;
@@ -184,14 +184,27 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 17. **`main` has no branch protection or required checks** (confirmed with
     `gh api`; medium; `main-review-enforcement`). Publishers download
     `main`. The app repository has a ruleset "main: CI must pass"; this one
-    has none. Fix: the same ruleset here.
-18. **No `SECURITY.md`** (confirmed; doc). Private vulnerability reporting
-    is on, but nothing in the repository says so (Q5).
+    has none. Ruling (Q15): enforcement is disclaimed; the same ruleset
+    here is a follow-up and has not been made.
+18. **No `SECURITY.md`** (confirmed; doc). Resolved in this pull
+    request: `SECURITY.md` names private vulnerability reporting and
+    hello@lychnion.com, and links the model (Q5).
+
+### Break a claimed property (after the answers)
+
+19. **The key guide misses recovery steps** (confirmed by reading; medium;
+    `key-guidance-matches-app`, now security-critical, Q18). Issue #11
+    lists them: after a theft, republishing the catalog with the
+    statements is not a numbered step, so phones can be left with only
+    records of the revoked key; a forgotten passphrase; a file and
+    passphrase leaked together; a revocation you did not make; and
+    `publisher/keys.json` not being in the backup, so a restore loses
+    earlier statements. Fix: the steps in #11.
 
 ## What the app model may want to change
 
-- §1.1 "Sibling models: none": name this model and the `lychnion-data`
-  draft.
+- §1.1 "Sibling models: none": name this model and the accepted
+  `lychnion-data` model.
 - §1.3 "Lychnion Studio" line: point to this model instead of only putting
   the studio out of scope.
 - `publisher-content` (§1.12): say that guides made with the studio carry
