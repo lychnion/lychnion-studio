@@ -57,24 +57,25 @@
   guides with its own key in the Lychnion desktop app. *The app* is
   `lychnion/lychnion`; *the pin* is the commit of
   `packages/lychnion_guide` this repository uses.
-- **Confidence** (counts of the tags in this prose, not of YAML entries): 87 documented / 108 maintainer / 0 inferred / 0 assumption.
-- **Backtest note**: routed 46 items in 22 clusters across all 6
+- **Confidence** (counts of the tags in this prose, not of YAML entries): 90 documented / 107 maintainer / 0 inferred / 0 assumption.
+- **Backtest note**: routed 47 items in 22 clusters across all 6
   in-model component families, all 8 required contract dimensions and the
   3 project dimensions. 25 carry a real outcome: 17 fixes in this
   repository's history (the review rounds of PR #1, and PRs #9 and #10),
   4 open items of issues #8 and #11, and 4 issues of `lychnion/lychnion`
-  (#115, #118, #119, #124). 21 are synthesized, mostly from the candidate
-  issues in `docs/threat-model-notes.md`. Routed 23 `VALID`, 13
+  (#115, #118, #119, #124). 22 are synthesized, mostly from the candidate
+  issues in `docs/threat-model-notes.md`. Routed 24 `VALID`, 13
   `BY-DESIGN: property-disclaimed`, 3 `KNOWN-NON-FINDING`, 2
   `OUT-OF-MODEL: trusted-input`, 2 `OUT-OF-MODEL: unsupported-component`,
   2 `OUT-OF-MODEL: adversary-not-in-scope`, 1
   `OUT-OF-MODEL: non-default-build`, 0 `MODEL-GAP`. All 17 items fixed in
-  this repository route `VALID`, so the fail-safe figure is 0. 23 of 46
-  (50%) close outright, all on documented or maintainer claims; none
+  this repository route `VALID`, so the fail-safe figure is 0. 23 of 47
+  (49%) close outright, all on documented or maintainer claims; none
   escalates. Re-run after the answers: the 15 items that had escalated or
   hit an unresolved row now route uniquely (the 2 former `MODEL-GAP`s to
   the new properties `pages-are-data` and `https-certificates-checked`),
-  and 1 case was added for the proxy ruling. The item fixed in the app
+  1 case was added for the proxy ruling, and 1 for the ruleset
+  (`main-needs-green-ci`). The item fixed in the app
   repository (#119) routes to the sibling model. No contradiction with a
   historical outcome.
 - **Sibling models**: `lychnion/lychnion`, the app, accepted
@@ -158,7 +159,9 @@ Callers and trust levels:
   What the app does with a guide is the app model's contract *(documented,
   lychnion threat-model.md §1.12 publisher-content)*.
 - The **maintainers** of this repository and of the app repository decide
-  what code reaches publishers *(maintainer, 2026-12)*.
+  what code reaches publishers *(maintainer, 2026-12)*. On this
+  repository, `main` changes only through a pull request with green CI,
+  unless an admin bypasses the ruleset *(documented, GitHub ruleset 29688763 "main: pull request and CI", read through the GitHub API on 2026-12-16)*.
 
 | Component family | Representative entry point | Touches outside the process? | In model? | Provenance |
 | --- | --- | --- | --- | --- |
@@ -400,11 +403,11 @@ dimension, plus the project dimensions where they apply.
 | publisher-guide | resource complexity | N/A | instructions, not data | §1.7 | *(maintainer, 2026-12)* |
 | publisher-guide | x-publisher-key-handling | claimed | the guide never asks to share or upload the key | §1.11 `key-guidance-matches-app` | *(maintainer, 2026-12)* |
 | supply-path | numeric domain | N/A | no numeric input | §1.7 | *(maintainer, 2026-12)* |
-| supply-path | failure atomicity | N/A | a failed CI run publishes nothing | §1.7 | *(maintainer, 2026-12)* |
+| supply-path | failure atomicity | claimed | a pull request with a failed CI run cannot be merged to `main`, except by an admin bypass | §1.11 `main-needs-green-ci` | *(documented, GitHub ruleset 29688763 "main: pull request and CI", read through the GitHub API on 2026-12-16)* |
 | supply-path | recursive/cyclic topology | N/A | no nested input | §1.7 | *(maintainer, 2026-12)* |
 | supply-path | callback execution | N/A | a pull request's code runs only in CI with a read-only token | §1.10 | *(maintainer, 2026-12)* |
 | supply-path | serialization/reconstruction | claimed | the guide code is fixed by commit and lockfile | §1.11 `pinned-guide-check` | *(documented, README.md "pubspec.yaml pins it to a commit")* |
-| supply-path | reference lifecycle | disclaimed | nothing enforces review before a merge to `main` | §1.12 `main-review-enforcement` | *(maintainer, 2026-12)* |
+| supply-path | reference lifecycle | disclaimed | nothing enforces review by a second person before a merge to `main` | §1.12 `main-review-enforcement` | *(maintainer, 2026-12)* |
 | supply-path | concurrency/reentrancy | N/A | runs of one branch cancel each other | §1.7 | *(maintainer, 2026-12)* |
 | supply-path | resource complexity | N/A | CI stops after 10 minutes | §1.7 | *(maintainer, 2026-12)* |
 
@@ -453,7 +456,7 @@ pages over the internet, before a disaster.
 | Contributor with a pull request | yes | Run code in a CI job with a read-only token | Merging to `main`; reading secrets, of which CI has none | Get code onto publishers' computers | *(maintainer, 2026-12)* |
 | Publisher running the tool | no | Choose pages, options and drafts | — | — | *(maintainer, 2026-12)* |
 | Sender of a draft the publisher builds | no | A draft is the publisher's own reviewed file | — | — | *(documented, docs/publishing.md "Review")* |
-| Maintainers of this repository and the app repository, their accounts | no | Merge to `main`, move the pin | — | — | *(maintainer, 2026-12)* |
+| Maintainers of this repository and the app repository, their accounts | no | Merge to `main` through a pull request with green CI, or past the checks as admin; move the pin | — | — | *(maintainer, 2026-12)* |
 | Someone who controls the publisher's computer | no | Change drafts, guides, the key file | — | — | *(documented, lychnion SECURITY.md "Out of scope")* |
 
 ## 1.11 Security properties the project provides
@@ -470,6 +473,7 @@ pages over the internet, before a disaster.
 - **`guide-replaced-only-when-valid`** (`build`): `build` writes the guide under a name of its own in the output folder, checks it as the app would open it, and only then renames it over `<id>.sqlite`; on any failure a guide built earlier stays as it was and the half-built file is removed. *Violation symptom*: bad-data-accepted. *Tier*: correctness-only. *Voided by*: no switch; `buildGuide` always goes through `writeGuide` of the pinned `lychnion_guide` (`lib/src/build.dart:29`). *(documented, docs/publishing.md "a guide built earlier stays as it was")*
 - **`check-matches-app`** (`build`): `check`, and the check at the end of `build`, accept only a guide the app at the pin can open: the `meta`, `sources`, `passages` and `alerts` tables with the app's types and JSON shapes, every passage and alert with its source, at least one passage, and the optional `passage_texts` and `vectors` tables as the app reads them; a few checks are stricter than the app. *Violation symptom*: wrong-output. *Tier*: correctness-only: the desktop app opens the guide again before it signs. *Voided by*: a pin that lags the app's reader; moving the pin is §1.6. *(documented, README.md "a guide that passes check here passes in the app")*
 - **`key-guidance-matches-app`** (`publisher-guide`): the steps in `docs/publishing.md` for creating, backing up, restoring, replacing and revoking the key and for getting statements to phones match what the desktop app at the app model's binding does, and no step tells a publisher to share, upload or copy the plain key file. *Violation symptom*: wrong-output. *Tier*: security-critical. Intended; today's guide does not keep it yet: the recovery gaps of issue #11 (candidate issue 19 in `docs/threat-model-notes.md`). *Voided by*: an app change after the binding that the guide has not followed. *(maintainer, 2026-12)*
+- **`main-needs-green-ci`** (`supply-path`): `main`, which publishers download, changes only through a pull request whose required check "Studio (analyze, test)" passed on a branch up to date with `main`; `main` cannot be deleted or force-pushed. A second person's approval is not required (§1.12 `main-review-enforcement`). *Violation symptom*: integrity-bypass. *Tier*: security-critical. *Voided by*: nothing in this repository's files voids it (searched: `.github/workflows/ci.yml`, which only defines the check, `.github/workflows/ci.yml:17`); the rule lives in the GitHub ruleset, whose bypass list lets an admin (repository role 5) merge a pull request past the checks. *(documented, GitHub ruleset 29688763 "main: pull request and CI", read through the GitHub API on 2026-12-16)*
 - **`pages-are-data`** (`fetch`, `extract`): nothing from a page runs: scripts, styles and templates are dropped as text and there is no script engine; the studio requests nothing a page links or embeds, only one GET per address given plus the redirects the host sends. *Violation symptom*: code-execution, info-leak. *Tier*: security-critical. *Voided by*: no switch. *(maintainer, 2026-12)*
 - **`https-certificates-checked`** (`fetch`): an `https` page is read only over a connection whose certificate `dart:io` has checked with its default rules; the studio sets no callback that accepts a bad certificate (`lib/src/fetch.dart:31`). *Violation symptom*: integrity-bypass. *Tier*: security-critical. *Voided by*: only a `badCertificateCallback` on the client made at `lib/src/fetch.dart:31`, which no command sets; `http://` addresses and downgrade redirects are §1.12 `fetched-page-integrity`. *(maintainer, 2026-12)*
 
@@ -498,7 +502,7 @@ precedence: §1.12 `fetched-page-integrity` would also close it, but the
 | `draft-authenticity` | Any signature or hash on a draft; `build` trusts whatever the draft says | `draft`, `build`: a draft is meant to be edited by hand; a draft from someone else is the publisher's choice | security-critical | no | *(documented, docs/publishing.md "Open draft.json in a text editor and check")* |
 | `url-query-published` | Removal of a query string or fragment from a page address | `draft`: whatever is in it, a token included, goes into the guide and to every phone | security-critical | no | *(maintainer, 2026-12)* |
 | `check-crafted-files` | Safety of `check` against a crafted SQLite file from someone else, beyond opening it read-only | `build`: parser defects go to `sqlite3`; matches the app's `native-parser-safety` | security-critical | no | *(maintainer, 2026-12)* |
-| `main-review-enforcement` | Enforced review or required checks before a merge to `main`, which is what publishers download | `supply-path`: `main` has no branch protection or ruleset; one account has write access; CI runs but does not gate | security-critical | no | *(maintainer, 2026-12)* |
+| `main-review-enforcement` | Enforced review by a second person before a merge to `main`, which is what publishers download | `supply-path`: the ruleset requires a pull request with 0 approvals and green CI (`main-needs-green-ci`); one account has write access, and an admin can bypass the ruleset | security-critical | no | *(maintainer, 2026-12)* |
 | `outbound-request-reach` | Limits on which hosts `draft` contacts: any address given, private and loopback ones included, and any http(s) host a redirect names | `fetch`; the addresses are the publisher's own choice | correctness-only | no | *(maintainer, 2026-12)* |
 | `terminal-output-redaction` | Masking of addresses in messages: a user name and password typed into an address are printed in error lines | `fetch`, `draft`, `build`: the publisher's own terminal | correctness-only | no | *(maintainer, 2026-12)* |
 | `extraction-completeness` | That every sentence of a page reaches the draft | `extract`: short pieces such as menus and captions are dropped; headings are flattened; a stated limit | correctness-only | no | *(documented, lib/src/extract.dart header comment "very short ones (menus, captions) are dropped")* |
@@ -531,7 +535,7 @@ For publishers running the studio:
 For the maintainers of this repository:
 
 - **`r-pin-on-app-main`** — Move the `lychnion_guide` pin only to a commit on the app's `main`, on purpose, with `dart pub upgrade lychnion_guide`. *(documented, README.md "never a PR branch: it may disappear")*
-- **`r-review-before-merge`** — Review every pull request before it is merged to `main`; a merge is a publication. *(maintainer, 2026-12)*
+- **`r-review-before-merge`** — Review every pull request before it is merged to `main`; a merge is a publication. The ruleset enforces the pull request and green CI, not the review. *(maintainer, 2026-12)*
 
 For people who rely on a guide: the app model's §1.13 applies (add only
 publishers you know; follow official warnings first) *(documented, lychnion
@@ -563,7 +567,7 @@ threat-model.md §1.13 "Users")*.
 - New readers: PDFs (issue #3), Shift_JIS and EUC-JP (issue #2), or
   fetching what a page links to.
 - Refusing https to http redirects, or other changes from issue #8.
-- Ignoring proxy variables, or a ruleset that requires CI on `main`.
+- Ignoring proxy variables, or a change to the ruleset on `main` (29688763) or its bypass list.
 - The pin moved, or `lychnion_guide` writing `alerts`, `vectors` or
   translations.
 - Releases, tags or a package on pub.dev instead of `main`; branch rules
