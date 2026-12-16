@@ -13,7 +13,8 @@
   commit, not against HEAD.
 - **Date and authors**: 2026-12-16. Drafted with AI assistance for the
   Lychnion authors; the maintainer answered all 19 questions on
-  2026-12-16 (`docs/threat-model-questions.md`). The answers also changed
+  2026-12-16, and Q20 (the admin bypass) the same day
+  (`docs/threat-model-questions.md`). The answers also changed
   `docs/publishing.md` (step 1 and "Review") and the `pageText` doc
   comment, in the same pull request as this model; no code behaviour
   changed.
@@ -30,8 +31,8 @@
   or to hello@lychnion.com, as `SECURITY.md` says *(documented, SECURITY.md
   "Report a problem")*. Findings that §1.3 or §1.12 rule out are closed by
   citing this document.
-- **Status**: accepted, 2026-12-16. The maintainer answered all 19
-  questions (Q1 to Q19); no **inferred** or **assumption** claim is left.
+- **Status**: accepted, 2026-12-16. The maintainer answered all 20
+  questions (Q1 to Q20); no **inferred** or **assumption** claim is left.
   The closure constraint still holds for anything added later: an
   **inferred** claim may escalate a report but never close it, and an
   **assumption** closes nothing under the declared policy.
@@ -42,7 +43,7 @@
   help, a code comment that states a contract, an issue written by the
   maintainer, or a document of the sibling app repository, cited with its
   path there; *(maintainer, YYYY-MM)* = answered by the maintainer (the
-  rulings are in `docs/threat-model-questions.md`); *(assumption, QN)* = a
+  rulings are in `docs/threat-model-questions.md`, Q1 to Q20); *(assumption, QN)* = a
   conservative default applied until question `QN` is answered;
   *(inferred, QN)* = read from code and still open as `QN`. None of the
   last two is left.
@@ -57,25 +58,25 @@
   guides with its own key in the Lychnion desktop app. *The app* is
   `lychnion/lychnion`; *the pin* is the commit of
   `packages/lychnion_guide` this repository uses.
-- **Confidence** (counts of the tags in this prose, not of YAML entries): 90 documented / 107 maintainer / 0 inferred / 0 assumption.
-- **Backtest note**: routed 47 items in 22 clusters across all 6
+- **Confidence** (counts of the tags in this prose, not of YAML entries): 90 documented / 108 maintainer / 0 inferred / 0 assumption.
+- **Backtest note**: routed 48 items in 22 clusters across all 6
   in-model component families, all 8 required contract dimensions and the
   3 project dimensions. 25 carry a real outcome: 17 fixes in this
   repository's history (the review rounds of PR #1, and PRs #9 and #10),
   4 open items of issues #8 and #11, and 4 issues of `lychnion/lychnion`
-  (#115, #118, #119, #124). 22 are synthesized, mostly from the candidate
-  issues in `docs/threat-model-notes.md`. Routed 24 `VALID`, 13
+  (#115, #118, #119, #124). 23 are synthesized, mostly from the candidate
+  issues in `docs/threat-model-notes.md`. Routed 25 `VALID`, 13
   `BY-DESIGN: property-disclaimed`, 3 `KNOWN-NON-FINDING`, 2
   `OUT-OF-MODEL: trusted-input`, 2 `OUT-OF-MODEL: unsupported-component`,
   2 `OUT-OF-MODEL: adversary-not-in-scope`, 1
   `OUT-OF-MODEL: non-default-build`, 0 `MODEL-GAP`. All 17 items fixed in
-  this repository route `VALID`, so the fail-safe figure is 0. 23 of 47
-  (49%) close outright, all on documented or maintainer claims; none
+  this repository route `VALID`, so the fail-safe figure is 0. 23 of 48
+  (48%) close outright, all on documented or maintainer claims; none
   escalates. Re-run after the answers: the 15 items that had escalated or
   hit an unresolved row now route uniquely (the 2 former `MODEL-GAP`s to
   the new properties `pages-are-data` and `https-certificates-checked`),
-  1 case was added for the proxy ruling, and 1 for the ruleset
-  (`main-needs-green-ci`). The item fixed in the app
+  1 case was added for the proxy ruling, 1 for the ruleset
+  (`main-needs-green-ci`), and 1 for the bypass ruling (Q20). The item fixed in the app
   repository (#119) routes to the sibling model. No contradiction with a
   historical outcome.
 - **Sibling models**: `lychnion/lychnion`, the app, accepted
@@ -161,7 +162,8 @@ Callers and trust levels:
 - The **maintainers** of this repository and of the app repository decide
   what code reaches publishers *(maintainer, 2026-12)*. On this
   repository, `main` changes only through a pull request with green CI,
-  unless an admin bypasses the ruleset *(documented, GitHub ruleset 29688763 "main: pull request and CI", read through the GitHub API on 2026-12-16)*.
+  unless an admin bypasses the ruleset, which §1.6 limits to emergencies
+  and never allows for `docs/publishing.md` *(documented, GitHub ruleset 29688763 "main: pull request and CI", read through the GitHub API on 2026-12-16)*.
 
 | Component family | Representative entry point | Touches outside the process? | In model? | Provenance |
 | --- | --- | --- | --- | --- |
@@ -310,6 +312,7 @@ a change that adds one of these effects needs a revision of this model.
 | Calling the Dart library with other parameters (`readPage(timeout:)`, `makeDraft(read:)`) | not used by the command line | Other limits, other readers | unsupported | *(maintainer, 2026-12)* |
 | `ref` of `lychnion_guide` in `pubspec.yaml` moved to a commit that is not on the app's `main` (a PR branch, a fork) | `be565e8`, on the app's `main` | Other build and check code | unsupported | *(documented, README.md "never a PR branch: it may disappear")* |
 | Dart older than 3.12.2 | — | Not tested | unsupported | *(documented, pubspec.yaml environment sdk "^3.12.2")* |
+| Merge by the admin past the checks (bypass of ruleset 29688763) | possible | A pull request merges without the required CI passing | emergencies only; never for a change to `docs/publishing.md` | *(maintainer, 2026-12)* |
 
 ## 1.7 Assumptions about inputs
 
@@ -403,7 +406,7 @@ dimension, plus the project dimensions where they apply.
 | publisher-guide | resource complexity | N/A | instructions, not data | §1.7 | *(maintainer, 2026-12)* |
 | publisher-guide | x-publisher-key-handling | claimed | the guide never asks to share or upload the key | §1.11 `key-guidance-matches-app` | *(maintainer, 2026-12)* |
 | supply-path | numeric domain | N/A | no numeric input | §1.7 | *(maintainer, 2026-12)* |
-| supply-path | failure atomicity | claimed | a pull request with a failed CI run cannot be merged to `main`, except by an admin bypass | §1.11 `main-needs-green-ci` | *(documented, GitHub ruleset 29688763 "main: pull request and CI", read through the GitHub API on 2026-12-16)* |
+| supply-path | failure atomicity | claimed | a pull request with a failed CI run cannot be merged to `main`, except by an admin bypass, which §1.6 limits to emergencies and never allows for `docs/publishing.md` | §1.11 `main-needs-green-ci` | *(documented, GitHub ruleset 29688763 "main: pull request and CI", read through the GitHub API on 2026-12-16)* |
 | supply-path | recursive/cyclic topology | N/A | no nested input | §1.7 | *(maintainer, 2026-12)* |
 | supply-path | callback execution | N/A | a pull request's code runs only in CI with a read-only token | §1.10 | *(maintainer, 2026-12)* |
 | supply-path | serialization/reconstruction | claimed | the guide code is fixed by commit and lockfile | §1.11 `pinned-guide-check` | *(documented, README.md "pubspec.yaml pins it to a commit")* |
@@ -456,7 +459,7 @@ pages over the internet, before a disaster.
 | Contributor with a pull request | yes | Run code in a CI job with a read-only token | Merging to `main`; reading secrets, of which CI has none | Get code onto publishers' computers | *(maintainer, 2026-12)* |
 | Publisher running the tool | no | Choose pages, options and drafts | — | — | *(maintainer, 2026-12)* |
 | Sender of a draft the publisher builds | no | A draft is the publisher's own reviewed file | — | — | *(documented, docs/publishing.md "Review")* |
-| Maintainers of this repository and the app repository, their accounts | no | Merge to `main` through a pull request with green CI, or past the checks as admin; move the pin | — | — | *(maintainer, 2026-12)* |
+| Maintainers of this repository and the app repository, their accounts | no | Merge to `main` through a pull request with green CI, or past the checks as admin, in emergencies only and never for `docs/publishing.md`; move the pin | — | — | *(maintainer, 2026-12)* |
 | Someone who controls the publisher's computer | no | Change drafts, guides, the key file | — | — | *(documented, lychnion SECURITY.md "Out of scope")* |
 
 ## 1.11 Security properties the project provides
@@ -472,8 +475,8 @@ pages over the internet, before a disaster.
 - **`draft-shape-before-build`** (`draft`, `build`): `build` writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits, `.`, `_` and `-` not starting with a dot (at most 128), a dotted version of 1 to 4 numbers, language and region codes, a title, the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide's language, unique source ids, each source's title, publisher, licence, attribution and an `http://` or `https://` address, and non-empty, non-duplicate passages whose source exists. The id becomes the file name `<out>/<id>.sqlite` (`lib/src/build.dart:30`). Ids end up in file names, so an id is meant to be a safe file name on every platform; today's code does not keep that yet: it accepts `NUL`, `CON` and an id ending in a dot (candidate issue 1 in `docs/threat-model-notes.md`). *Violation symptom*: bad-data-accepted. *Tier*: correctness-only: the draft is the publisher's, and the desktop app checks the guide and the record again before it signs. *Voided by*: no switch; one call at `lib/src/build.dart:24`. *(documented, lib/src/draft.dart `draftProblems` doc comment "Checks everything the app needs to open the guide")*
 - **`guide-replaced-only-when-valid`** (`build`): `build` writes the guide under a name of its own in the output folder, checks it as the app would open it, and only then renames it over `<id>.sqlite`; on any failure a guide built earlier stays as it was and the half-built file is removed. *Violation symptom*: bad-data-accepted. *Tier*: correctness-only. *Voided by*: no switch; `buildGuide` always goes through `writeGuide` of the pinned `lychnion_guide` (`lib/src/build.dart:29`). *(documented, docs/publishing.md "a guide built earlier stays as it was")*
 - **`check-matches-app`** (`build`): `check`, and the check at the end of `build`, accept only a guide the app at the pin can open: the `meta`, `sources`, `passages` and `alerts` tables with the app's types and JSON shapes, every passage and alert with its source, at least one passage, and the optional `passage_texts` and `vectors` tables as the app reads them; a few checks are stricter than the app. *Violation symptom*: wrong-output. *Tier*: correctness-only: the desktop app opens the guide again before it signs. *Voided by*: a pin that lags the app's reader; moving the pin is §1.6. *(documented, README.md "a guide that passes check here passes in the app")*
-- **`key-guidance-matches-app`** (`publisher-guide`): the steps in `docs/publishing.md` for creating, backing up, restoring, replacing and revoking the key and for getting statements to phones match what the desktop app at the app model's binding does, and no step tells a publisher to share, upload or copy the plain key file. *Violation symptom*: wrong-output. *Tier*: security-critical. Intended; today's guide does not keep it yet: the recovery gaps of issue #11 (candidate issue 19 in `docs/threat-model-notes.md`). *Voided by*: an app change after the binding that the guide has not followed. *(maintainer, 2026-12)*
-- **`main-needs-green-ci`** (`supply-path`): `main`, which publishers download, changes only through a pull request whose required check "Studio (analyze, test)" passed on a branch up to date with `main`; `main` cannot be deleted or force-pushed. A second person's approval is not required (§1.12 `main-review-enforcement`). *Violation symptom*: integrity-bypass. *Tier*: security-critical. *Voided by*: nothing in this repository's files voids it (searched: `.github/workflows/ci.yml`, which only defines the check, `.github/workflows/ci.yml:17`); the rule lives in the GitHub ruleset, whose bypass list lets an admin (repository role 5) merge a pull request past the checks. *(documented, GitHub ruleset 29688763 "main: pull request and CI", read through the GitHub API on 2026-12-16)*
+- **`key-guidance-matches-app`** (`publisher-guide`): the steps in `docs/publishing.md` for creating, backing up, restoring, replacing and revoking the key and for getting statements to phones match what the desktop app at the app model's binding does, and no step tells a publisher to share, upload or copy the plain key file. Intended; today's guide does not keep it yet: the recovery gaps of issue #11 (candidate issue 19 in `docs/threat-model-notes.md`). A change to `docs/publishing.md` merged past CI with the admin bypass is a `VALID` report against this property. *Violation symptom*: wrong-output. *Tier*: security-critical. *Voided by*: an app change after the binding that the guide has not followed. *(maintainer, 2026-12)*
+- **`main-needs-green-ci`** (`supply-path`): `main`, which publishers download, changes only through a pull request whose required check "Studio (analyze, test)" passed on a branch up to date with `main`; `main` cannot be deleted or force-pushed. A second person's approval is not required (§1.12 `main-review-enforcement`). The admin bypass is for emergencies only and never for a change to `docs/publishing.md` (§1.6); a change to the key guide merged past CI is a `VALID` report against this property and `key-guidance-matches-app`. *Violation symptom*: integrity-bypass. *Tier*: security-critical. *Voided by*: nothing in this repository's files voids it (searched: `.github/workflows/ci.yml`, which only defines the check, `.github/workflows/ci.yml:17`); the rule lives in the GitHub ruleset, whose bypass list lets an admin (repository role 5) merge a pull request past the checks, a configuration §1.6 limits to emergencies. *(documented, GitHub ruleset 29688763 "main: pull request and CI", read through the GitHub API on 2026-12-16)*
 - **`pages-are-data`** (`fetch`, `extract`): nothing from a page runs: scripts, styles and templates are dropped as text and there is no script engine; the studio requests nothing a page links or embeds, only one GET per address given plus the redirects the host sends. *Violation symptom*: code-execution, info-leak. *Tier*: security-critical. *Voided by*: no switch. *(maintainer, 2026-12)*
 - **`https-certificates-checked`** (`fetch`): an `https` page is read only over a connection whose certificate `dart:io` has checked with its default rules; the studio sets no callback that accepts a bad certificate (`lib/src/fetch.dart:31`). *Violation symptom*: integrity-bypass. *Tier*: security-critical. *Voided by*: only a `badCertificateCallback` on the client made at `lib/src/fetch.dart:31`, which no command sets; `http://` addresses and downgrade redirects are §1.12 `fetched-page-integrity`. *(maintainer, 2026-12)*
 
@@ -535,7 +538,7 @@ For publishers running the studio:
 For the maintainers of this repository:
 
 - **`r-pin-on-app-main`** — Move the `lychnion_guide` pin only to a commit on the app's `main`, on purpose, with `dart pub upgrade lychnion_guide`. *(documented, README.md "never a PR branch: it may disappear")*
-- **`r-review-before-merge`** — Review every pull request before it is merged to `main`; a merge is a publication. The ruleset enforces the pull request and green CI, not the review. *(maintainer, 2026-12)*
+- **`r-review-before-merge`** — Review every pull request before it is merged to `main`; a merge is a publication. The ruleset enforces the pull request and green CI, not the review. Use the admin bypass only in emergencies, never for a change to `docs/publishing.md`. *(maintainer, 2026-12)*
 
 For people who rely on a guide: the app model's §1.13 applies (add only
 publishers you know; follow official warnings first) *(documented, lychnion
@@ -626,7 +629,7 @@ finding keeps its disposition and goes to the maintainer; it is not a
 
 ## 1.18 Open questions for the maintainers
 
-None. The maintainer answered Q1 to Q19 on 2026-12-16; the questions and
+None. The maintainer answered Q1 to Q20 on 2026-12-16; the questions and
 rulings are in [docs/threat-model-questions.md](docs/threat-model-questions.md).
 
 ## 1.19 Machine-readable companions

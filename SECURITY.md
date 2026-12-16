@@ -36,7 +36,9 @@ public.
   write to the repository; a change that reaches `main` without a pull
   request, or through a pull request merged without the required CI
   passing on an up-to-date branch. The ruleset lets an admin merge past
-  the checks; that bypass is how the rule is switched off.
+  the checks; that bypass is how the rule is switched off, and the
+  maintainers use it only in emergencies, never for a change to
+  the key guide, `docs/publishing.md`.
 
 Out of scope: what the pages say, including hidden text and text that
 tries to steer an AI (the publisher's review is the only check); pages

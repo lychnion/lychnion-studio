@@ -1,12 +1,12 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:184c0157d3f10fd2bf5a7c5dde040de4b1e8fcfb3f086264f8ba4550923a1d30
+prose_version: threat-model.md@sha256:03b2cb712eba34b7958e82dba9bb4e5c7ec4bf515acbb944918407ffe1cdf62f
 model_status: accepted
 triage_policy: strict
 confidence:
   documented: 90
-  maintainer: 107
+  maintainer: 108
   inferred: 0
   assumption: 0
 generation:
@@ -741,7 +741,8 @@ contract_dimensions:
 - component: supply-path
   dimension: failure-atomicity
   status: claimed
-  conditions: a pull request with a failed CI run cannot be merged to main, except by an admin bypass
+  conditions: a pull request with a failed CI run cannot be merged to main, except by an admin bypass, which §1.6 limits to
+    emergencies and never allows for docs/publishing.md
   property_id: main-needs-green-ci
   provenance:
     kind: documented
@@ -946,9 +947,11 @@ properties_claimed:
   components:
   - publisher-guide
   tier: security-critical
-  conditions: the steps in docs/publishing.md for creating, backing up, restoring, replacing and revoking the key and for
-    getting statements to phones match what the desktop app at the app model's binding does, and no step tells a publisher
-    to share, upload or copy the plain key file
+  conditions: 'the steps in docs/publishing.md for creating, backing up, restoring, replacing and revoking the key and for
+    getting statements to phones match what the desktop app at the app model''s binding does, and no step tells a publisher
+    to share, upload or copy the plain key file. Intended; today''s guide does not keep it yet: the recovery gaps of issue
+    #11 (candidate issue 19 in docs/threat-model-notes.md). A change to docs/publishing.md merged past CI with the admin bypass
+    is a VALID report against this property'
   violation_symptoms:
   - wrong-output
   provenance:
@@ -961,7 +964,8 @@ properties_claimed:
   tier: security-critical
   conditions: main, which publishers download, changes only through a pull request whose required check "Studio (analyze,
     test)" passed on a branch up to date with main; main cannot be deleted or force-pushed. A second person's approval is
-    not required (§1.12 main-review-enforcement)
+    not required (§1.12 main-review-enforcement). The admin bypass is for emergencies only and never for a change to docs/publishing.md
+    (§1.6); a change to the key guide merged past CI is a VALID report against this property and key-guidance-matches-app
   violation_symptoms:
   - integrity-bypass
   provenance:
@@ -1147,7 +1151,7 @@ adversaries:
 - name: maintainers-of-this-repository-and-the-a
   scope: out
   capabilities:
-  - Merge to main through a pull request with green CI, or past the checks as admin
+  - Merge to main through a pull request with green CI, or past the checks as admin, in emergencies only and never for docs/publishing.md
   - move the pin
   excluded_capabilities: []
   goals: []
@@ -1288,6 +1292,16 @@ build_flags:
   provenance:
     kind: documented
     source: pubspec.yaml environment sdk "^3.12.2"
+- name: Merge by the admin past the checks (bypass of ruleset 29688763)
+  default: possible
+  security_relevant: true
+  maintainer_stance: discouraged
+  affects_properties:
+  - property_id: main-needs-green-ci
+    effect: voids
+  provenance:
+    kind: maintainer
+    date: 2026-12
 properties_disclaimed:
 - id: page-content-vetting
   components:
@@ -1515,7 +1529,7 @@ downstream_responsibilities:
 - id: r-review-before-merge
   component: supply-path
   statement: Review every pull request before it is merged to main; a merge is a publication. The ruleset enforces the pull
-    request and green CI, not the review.
+    request and green CI, not the review. Use the admin bypass only in emergencies, never for a change to docs/publishing.md.
   enforces:
   - ob-review-before-merge
   provenance:
