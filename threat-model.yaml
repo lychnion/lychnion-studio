@@ -1,12 +1,12 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:2117419a86457cee0d91e7752b8322a8c8a86d0595330bd3606dde1aa7af419c
+prose_version: threat-model.md@sha256:184c0157d3f10fd2bf5a7c5dde040de4b1e8fcfb3f086264f8ba4550923a1d30
 model_status: accepted
 triage_policy: strict
 confidence:
-  documented: 87
-  maintainer: 108
+  documented: 90
+  maintainer: 107
   inferred: 0
   assumption: 0
 generation:
@@ -740,11 +740,12 @@ contract_dimensions:
     date: 2026-12
 - component: supply-path
   dimension: failure-atomicity
-  status: not-applicable
-  conditions: a failed CI run publishes nothing
+  status: claimed
+  conditions: a pull request with a failed CI run cannot be merged to main, except by an admin bypass
+  property_id: main-needs-green-ci
   provenance:
-    kind: maintainer
-    date: 2026-12
+    kind: documented
+    source: 'GitHub ruleset 29688763 "main: pull request and CI", read through the GitHub API on 2026-12-16'
 - component: supply-path
   dimension: recursive-cyclic-topology
   status: not-applicable
@@ -770,7 +771,7 @@ contract_dimensions:
 - component: supply-path
   dimension: reference-lifecycle
   status: disclaimed
-  conditions: nothing enforces review before a merge to main
+  conditions: nothing enforces review by a second person before a merge to main
   property_id: main-review-enforcement
   provenance:
     kind: maintainer
@@ -953,6 +954,19 @@ properties_claimed:
   provenance:
     kind: maintainer
     date: 2026-12
+- id: main-needs-green-ci
+  kind: integrity
+  components:
+  - supply-path
+  tier: security-critical
+  conditions: main, which publishers download, changes only through a pull request whose required check "Studio (analyze,
+    test)" passed on a branch up to date with main; main cannot be deleted or force-pushed. A second person's approval is
+    not required (§1.12 main-review-enforcement)
+  violation_symptoms:
+  - integrity-bypass
+  provenance:
+    kind: documented
+    source: 'GitHub ruleset 29688763 "main: pull request and CI", read through the GitHub API on 2026-12-16'
 - id: pages-are-data
   kind: integrity
   components:
@@ -1133,7 +1147,8 @@ adversaries:
 - name: maintainers-of-this-repository-and-the-a
   scope: out
   capabilities:
-  - Merge to main, move the pin
+  - Merge to main through a pull request with green CI, or past the checks as admin
+  - move the pin
   excluded_capabilities: []
   goals: []
   provenance:
@@ -1353,8 +1368,9 @@ properties_disclaimed:
 - id: main-review-enforcement
   components:
   - supply-path
-  statement: Enforced review or required checks before a merge to main, which is what publishers download
-  conditions: 'supply-path: main has no branch protection or ruleset; one account has write access; CI runs but does not gate'
+  statement: Enforced review by a second person before a merge to main, which is what publishers download
+  conditions: 'supply-path: the ruleset requires a pull request with 0 approvals and green CI (main-needs-green-ci); one account
+    has write access, and an admin can bypass the ruleset'
   tier: security-critical
   false_friend: false
   provenance:
@@ -1498,7 +1514,8 @@ downstream_responsibilities:
     source: 'README.md "never a PR branch: it may disappear"'
 - id: r-review-before-merge
   component: supply-path
-  statement: Review every pull request before it is merged to main; a merge is a publication.
+  statement: Review every pull request before it is merged to main; a merge is a publication. The ruleset enforces the pull
+    request and green CI, not the review.
   enforces:
   - ob-review-before-merge
   provenance:

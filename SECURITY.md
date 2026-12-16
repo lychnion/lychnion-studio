@@ -33,12 +33,15 @@ public.
 - **The key guide:** a step in `docs/publishing.md` that would expose the
   key or leave phones trusting a key you meant to revoke.
 - **Supply path:** a pull request whose CI run can reach a secret or
-  write to the repository.
+  write to the repository; a change that reaches `main` without a pull
+  request, or through a pull request merged without the required CI
+  passing on an up-to-date branch. The ruleset lets an admin merge past
+  the checks; that bypass is how the rule is switched off.
 
 Out of scope: what the pages say, including hidden text and text that
 tries to steer an AI (the publisher's review is the only check); pages
-read over `http://`; review before a merge to `main`, which is a project
-rule and not enforced; crafted guide files from others given to `check`
+read over `http://`; review by a second person before a merge to `main`,
+which is not enforced; crafted guide files from others given to `check`
 (parser defects belong to SQLite); problems in the app, the desktop app or signing
 (report those to
 [lychnion/lychnion](https://github.com/lychnion/lychnion/security/advisories/new));

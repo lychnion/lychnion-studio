@@ -51,9 +51,11 @@ filed as an issue yet.
   and `dart test` (25 tests pass), also after the doc comment edit. The
   command line was run offline on a crafted saved page (see the candidate
   issues). No publisher key was touched. Branch rules were read with
-  `gh api`, read-only: `main` is not protected and has no ruleset;
-  private vulnerability reporting, secret scanning and push protection
-  are on.
+  `gh api`, read-only: at first `main` had no ruleset; since
+  2026-12-16 ruleset 29688763 "main: pull request and CI" requires a pull
+  request and the check "Studio (analyze, test)", with an admin bypass
+  (`main-needs-green-ci`). Private vulnerability reporting, secret
+  scanning and push protection are on.
 - Validator (`tests/harness/validate_model.py` of the plugin): 90 checks
   passed, with 1 warning that the prose (about 9,700 words) is longer than
   the 7,000-word guideline. The validator does not check the confidence
@@ -181,11 +183,13 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 16. **No test for the 5 MB limit while reading** (confirmed; test gap;
     `fetch-limits`). Tests cover `Content-Length` but not the streaming cap
     (`lib/src/fetch.dart:104`) or a compressed body that grows past it.
-17. **`main` has no branch protection or required checks** (confirmed with
-    `gh api`; medium; `main-review-enforcement`). Publishers download
-    `main`. The app repository has a ruleset "main: CI must pass"; this one
-    has none. Ruling (Q15): enforcement is disclaimed; the same ruleset
-    here is a follow-up and has not been made.
+17. **`main` had no branch protection or required checks** (confirmed with
+    `gh api`; medium; `main-review-enforcement`). Resolved on 2026-12-16:
+    ruleset 29688763 "main: pull request and CI" requires a pull request
+    and the check "Studio (analyze, test)" on an up-to-date branch, and
+    blocks deletion and force pushes; an admin can bypass it. The model
+    claims this as `main-needs-green-ci`. Review by a second person is
+    still not enforced (0 approvals), as ruled in Q15.
 18. **No `SECURITY.md`** (confirmed; doc). Resolved in this pull
     request: `SECURITY.md` names private vulnerability reporting and
     hello@lychnion.com, and links the model (Q5).

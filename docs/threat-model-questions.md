@@ -57,10 +57,16 @@ the picks below where a question offered a choice. The model is accepted.
 
 | Q | Question | Ruling | Lands in |
 | --- | --- | --- | --- |
-| Q15 | `main` is publication. Publishers clone or download `main`; `main` has no branch protection or ruleset, and one account can write. | Maintainers are trusted; review before merge is a project rule, not enforced. Enforcement is disclaimed, security-critical. A ruleset requiring CI is a follow-up and has not been made: `main` has no branch protection today. | §1.2, §1.10, §1.12 `main-review-enforcement`, §1.13. |
+| Q15 | `main` is publication. Publishers clone or download `main`; `main` had no branch protection or ruleset at the time (one was made on 2026-12-16, see the update below), and one account can write. | Maintainers are trusted; review before merge is a project rule, not enforced. Enforcement is disclaimed, security-critical. A ruleset requiring CI is a follow-up and has not been made: `main` has no branch protection today. | §1.2, §1.10, §1.12 `main-review-enforcement`, §1.13. |
 | Q16 | Pull requests in CI. CI runs on `pull_request` with a read-only token, no secrets and `persist-credentials: false`, and stops after 10 minutes. | As proposed: a report that needs CI secrets or a merge to `main` routes to `OUT-OF-MODEL: adversary-not-in-scope`. | §1.7, §1.10, supply-path matrix rows. |
 | Q17 | Dependencies. A defect in `lychnion_guide` at the pin, `html`, `sqlite3` or `dart:io`, reached by conformant use, goes upstream (the app repository for `lychnion_guide`); the studio's misuse of one is in model. Packages come from pub.dev pinned by hash in `pubspec.lock`; the `sqlite3` build hook fetches or compiles the native library; no code is vendored; Dependabot does not move the git pin. `writeGuide` creates the output folder and a `.building` file; SQLite may write temporary files. | As proposed: yes to all; such reports are `OUT-OF-MODEL: dependency-contract` here. | §1.5, §1.9, build matrix rows. |
 | Q18 | The key guide. We believe `docs/publishing.md` must match what the desktop app does, and a step that would expose the key or leave phones trusting a revoked key is a bug in this repository. | Claimed `key-guidance-matches-app`, security-critical. Issue #11 is a bug against it (candidate issue 19 in the notes). | §1.11, publisher-guide matrix rows. |
 | Q19 | Policy and binding. We believe the triage policy is `strict`, the model is re-bound at each merge that touches `lib/`, `bin/`, the pin or `docs/publishing.md`, and at the §1.16 triggers. | As proposed: yes; the plugin version and commit stay recorded in §1.1. | §1.1, §1.16. |
+
+Update, 2026-12-16: the follow-up named in Q15 was made after the
+ruling. Ruleset 29688763 "main: pull request and CI" now requires a pull
+request and green CI on `main`, with an admin bypass; the model claims it
+as `main-needs-green-ci`. The Q15 ruling still holds for review: no second
+person's approval is required.
 
 No question is open. The next revision continues at Q20.
