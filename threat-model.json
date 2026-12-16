@@ -6,7 +6,7 @@
   "scope_subpath": null,
   "description": "Lychnion Studio turns a publisher's own web pages into a guide for the Lychnion app. It is a pure Dart command line with three commands: draft reads pages (addresses, or saved.html and.txt files) into an editable draft, build writes the guide file, and check opens a guide as the app does. The publisher reviews the draft, builds the guide, and then signs and publishes it in the Lychnion desktop app, never in the studio. The repository also holds the publisher guide, docs/publishing.md, which explains how to keep the publisher key, back it up, replace or revoke it, and take down an old QR code after a theft.",
   "confidence": {
-    "documented": 197,
+    "documented": 198,
     "inferred": 0
   },
   "components": [
@@ -357,6 +357,14 @@
       "discouraged": true,
       "provenance": "documented",
       "source": "pubspec.yaml environment sdk \"^3.12.2\""
+    },
+    {
+      "name": "Merge by the admin past the checks (bypass of ruleset 29688763)",
+      "default": "possible",
+      "effect": "voids main-needs-green-ci",
+      "discouraged": true,
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     }
   ],
   "adversaries": {
@@ -467,7 +475,7 @@
       "property": "key-guidance-matches-app",
       "violation_symptom": "wrong-output",
       "severity_tier": "security",
-      "conditions": "the steps in docs/publishing.md for creating, backing up, restoring, replacing and revoking the key and for getting statements to phones match what the desktop app at the app model's binding does, and no step tells a publisher to share, upload or copy the plain key file",
+      "conditions": "the steps in docs/publishing.md for creating, backing up, restoring, replacing and revoking the key and for getting statements to phones match what the desktop app at the app model's binding does, and no step tells a publisher to share, upload or copy the plain key file. Intended; today's guide does not keep it yet: the recovery gaps of issue #11 (candidate issue 19 in docs/threat-model-notes.md). A change to docs/publishing.md merged past CI with the admin bypass is a VALID report against this property",
       "provenance": "documented",
       "source": "maintainer ruling, 2026-12"
     },
@@ -475,7 +483,7 @@
       "property": "main-needs-green-ci",
       "violation_symptom": "integrity-bypass",
       "severity_tier": "security",
-      "conditions": "main, which publishers download, changes only through a pull request whose required check \"Studio (analyze, test)\" passed on a branch up to date with main; main cannot be deleted or force-pushed. A second person's approval is not required (§1.12 main-review-enforcement)",
+      "conditions": "main, which publishers download, changes only through a pull request whose required check \"Studio (analyze, test)\" passed on a branch up to date with main; main cannot be deleted or force-pushed. A second person's approval is not required (§1.12 main-review-enforcement). The admin bypass is for emergencies only and never for a change to docs/publishing.md (§1.6); a change to the key guide merged past CI is a VALID report against this property and key-guidance-matches-app",
       "provenance": "documented",
       "source": "GitHub ruleset 29688763 \"main: pull request and CI\", read through the GitHub API on 2026-12-16"
     },
@@ -612,7 +620,7 @@
     "Sign and publish only in the desktop app, and keep the key as docs/publishing.md \"Your key\" says: full-disk encryption, no cloud sync, a passphrase backup kept offline, never the plain key file as a backup.",
     "If the key may be stolen, revoke it, put the statement into your catalog, save a new backup, take down the old QR code and link everywhere, and show the new one only in person or on your official website.",
     "Move the lychnion_guide pin only to a commit on the app's main, on purpose, with dart pub upgrade lychnion_guide.",
-    "Review every pull request before it is merged to main; a merge is a publication. The ruleset enforces the pull request and green CI, not the review."
+    "Review every pull request before it is merged to main; a merge is a publication. The ruleset enforces the pull request and green CI, not the review. Use the admin bypass only in emergencies, never for a change to docs/publishing.md."
   ],
   "known_misuse": [
     {

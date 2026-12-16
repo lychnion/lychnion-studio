@@ -69,4 +69,13 @@ request and green CI on `main`, with an admin bypass; the model claims it
 as `main-needs-green-ci`. The Q15 ruling still holds for review: no second
 person's approval is required.
 
-No question is open. The next revision continues at Q20.
+## Revision: the admin bypass (2026-12-16)
+
+After ruleset 29688763 was made, one more question was asked and answered
+on 2026-12-16. It mirrors lychnion-data's Q20.
+
+| Q | Question | Ruling | Lands in |
+| --- | --- | --- | --- |
+| Q20 | When may an admin use the bypass on ruleset 29688763 to merge a pull request past CI? | Emergencies only, and never to merge a change to `docs/publishing.md` (the key guide) without CI. A key-guide change merged past CI is a `VALID` report against `key-guidance-matches-app` and `main-needs-green-ci`. | §1.6, §1.10, §1.11 `main-needs-green-ci` and `key-guidance-matches-app`, §1.13. |
+
+No question is open. The next revision continues at Q21.
