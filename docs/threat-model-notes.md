@@ -264,8 +264,8 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     (confirmed by running; medium, a shelter name can be wrong;
     `pdf-no-silent-loss`, a claimed property that is not fully kept). When
     a cell holds `、` or `。` and a line fills the cell, the next line is
-    joined to it, and no page is named (`lib/src/pdf_layout.dart:262`). Names
-    written downwards are joined without a note too. The pull request #25
+    joined to it, and no page is named (`lib/src/pdf_layout.dart:262`). (A name
+    written downwards beside ruled rows is joined on purpose.) The pull request #25
     changes this; it was open and not merged on 2026-12-24, and this model
     does not describe it.
 23. **A cut part packed in two ways is not noticed** (confirmed by running;
@@ -276,9 +276,10 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     not named. From reading: the same holds for encrypted files.
 24. **Text covered in other ways than by one upright box stays without a
     note** (confirmed by running; low; `pdf-text-as-drawn`, Q21). Turned
-    boxes and pictures, polygons, overlapping boxes, shadings, inline and
-    masked pictures, almost opaque boxes, clips that are not a box and
-    layers with a visibility expression (`lib/src/pdf_page.dart:751`).
+    boxes and pictures, polygons, overlapping boxes, boxes drawn together
+    with other shapes or inside a clip that is not a box, shadings, inline
+    and masked pictures, almost opaque boxes and shapes, clips that are not
+    a box, and layers with a visibility expression (`lib/src/pdf_page.dart:751`).
     `docs/publishing.md` says that text cut off or under a box or picture is
     left out: narrow the sentence, or name these pages.
 25. **Small silent losses in PDFs** (confirmed by running; low; outside
@@ -287,7 +288,8 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     fill patterns is lost; a watermark note or a list field with several
     chosen values is not named (`lib/src/pdf_page.dart:786`); a table
     without ruled lines that is drawn column by column is not named; a font
-    that is not in the file and names no encoding is read as plain letters
+    that names no encoding is read as plain letters, unless it is in the
+    file and marked as symbolic
     (`lib/src/pdf_font.dart:97`), while the README says "never a guess".
 
 ## What the app model may want to change
