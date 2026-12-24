@@ -1,7 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
+import 'charset.dart';
 
 /// At most this many bytes are read from a page.
 const maxPageBytes = 5 << 20;
@@ -19,8 +20,9 @@ typedef Page = ({String text, bool isHtml, String url});
 
 /// Reads [source]: a saved file when one exists at that path, else an
 /// http(s) address, within [timeout] in all. Only web pages and plain
-/// text in UTF-8; others (PDFs, Shift_JIS, EUC-JP) are refused with a
-/// hint what to do instead.
+/// text in UTF-8, Shift_JIS or EUC-JP; others (PDFs, other character sets)
+/// and text that does not fit its character set are refused with a hint
+/// what to do instead.
 Future<Page> readPage(
   String source, {
   Duration timeout = const Duration(seconds: 30),
@@ -68,7 +70,7 @@ Page _readFile(String source) {
       throw PageError('$source: larger than ${maxPageBytes >> 20} MB');
     }
     return (
-      text: _utf8(file.readAsBytesSync(), source),
+      text: _text(file.readAsBytesSync(), source, isHtml: isHtml),
       isHtml: isHtml,
       url: file.absolute.uri.toString(),
     );
@@ -106,37 +108,26 @@ Future<Page> _fetch(HttpClient client, Uri uri, String source) async {
     }
   }
   final data = bytes.takeBytes();
-  _checkCharset(type?.charset ?? _metaCharset(data), source);
-  return (text: _utf8(data, source), isHtml: isHtml, url: source);
-}
-
-/// The charset a page names in a `<meta>` tag near its start.
-String? _metaCharset(Uint8List bytes) {
-  final head = latin1.decode(bytes.sublist(0, bytes.length.clamp(0, 4096)));
-  return RegExp(
-    r'<meta[^>]*charset=["\x27]?([a-z0-9_-]+)',
-    caseSensitive: false,
-  ).firstMatch(head)?.group(1);
-}
-
-void _checkCharset(String? charset, String source) {
-  if (charset == null) return;
-  final c = charset.toLowerCase().replaceAll('_', '-');
-  if (c == 'utf-8' || c == 'utf8' || c == 'us-ascii') return;
-  throw PageError(
-    '$source: the page is in $charset, not UTF-8. Copy its text into a '
-    'text file saved as UTF-8 (see docs/publishing.md) and give that file '
-    'instead.',
+  return (
+    text: _text(data, source, header: type?.charset, isHtml: isHtml),
+    isHtml: isHtml,
+    url: source,
   );
 }
 
-String _utf8(List<int> bytes, String source) {
+/// [bytes] as text (see [decodePage]), or a [PageError] saying what to do.
+String _text(
+  Uint8List bytes,
+  String source, {
+  String? header,
+  required bool isHtml,
+}) {
   try {
-    return utf8.decode(bytes);
-  } on FormatException {
+    return decodePage(bytes, header: header, isHtml: isHtml);
+  } on CharsetProblem catch (e) {
     throw PageError(
-      '$source: not UTF-8 text. Copy its text into a text file saved as '
-      'UTF-8 (see docs/publishing.md) and give that file instead.',
+      '$source: ${e.message}. Copy its text into a text file saved as UTF-8 '
+      '(see docs/publishing.md) and give that file instead.',
     );
   }
 }

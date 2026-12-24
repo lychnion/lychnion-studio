@@ -132,7 +132,7 @@ void main() {
     });
 
     test(
-      'a web page; other charsets, types, errors and slow servers are refused',
+      'a web page; wrong charsets, types, errors and slow servers are refused',
       () async {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         server.listen((req) async {
@@ -147,10 +147,21 @@ void main() {
                 'html',
                 charset: 'Shift_JIS',
               );
-              r.add([0x82, 0xa0]);
+              r.add([0x82, 0xa0]); // あ
             case '/meta':
               r.headers.set('content-type', 'text/html');
-              r.write('<meta charset="euc-jp"><p>x</p>');
+              r.add([...ascii.encode('<meta charset="euc-jp">'), 0xa4, 0xa2]);
+            case '/wrong':
+              // The server's charset wins over the page's, as in browsers.
+              r.headers.set('content-type', 'text/html; charset=Shift_JIS');
+              r.add([...ascii.encode('<meta charset="euc-jp">'), 0xa4, 0xa2]);
+            case '/big5':
+              r.headers.set('content-type', 'text/html; charset=big5');
+              r.write('x');
+            case '/plain':
+              // Plain text has no <meta>: this one is only text.
+              r.headers.set('content-type', 'text/plain; charset=x-sjis');
+              r.add([...ascii.encode('<meta charset="euc-jp">'), 0x82, 0xa0]);
             case '/pdf':
               r.headers.set('content-type', 'application/pdf');
               r.write('%PDF');
@@ -177,8 +188,14 @@ void main() {
           final p = await readPage('$base/ok');
           expect(p.isHtml, isTrue);
           expect(p.url, '$base/ok');
-          await expectLater(readPage('$base/sjis'), refused('UTF-8'));
-          await expectLater(readPage('$base/meta'), refused('UTF-8'));
+          expect((await readPage('$base/sjis')).text, 'あ');
+          expect((await readPage('$base/meta')).text, endsWith('あ'));
+          expect((await readPage('$base/plain')).text, endsWith('あ'));
+          await expectLater(
+            readPage('$base/wrong'),
+            refused('looks like EUC-JP'),
+          );
+          await expectLater(readPage('$base/big5'), refused('"big5"'));
           await expectLater(readPage('$base/pdf'), refused('PDFs'));
           await expectLater(readPage('$base/missing'), refused('404'));
           await expectLater(readPage('$base/file'), refused('redirected'));
