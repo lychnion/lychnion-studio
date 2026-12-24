@@ -621,11 +621,12 @@ List<_Line> _interleaved(List<_Line> lines) {
 final _starts = RegExp(
   r'^([・•●○◎◆◇■□▪▶▷►★☆※＊*\-－–]|[①-⑳❶-❿Ⅰ-Ⅻ]|[(（]?[0-9０-９]{1,2}[)）.．、 ]|[【〔「『〇])',
 );
-final _ends = RegExp(r'[。．！？!?.:：]$');
+final _ends = RegExp(r'[。．！？!?.:：][）)」』】〕]*$');
 
-/// [lines] with the lines that a paragraph wrapped joined again. Not where
-/// they can be entries of a list: characters [framed] by ruled lines, or one
-/// of the [rules] between two lines.
+/// [lines] with the lines that a paragraph wrapped joined again: only after
+/// a `、`, or within a sentence of a printed paragraph. Anything else can be
+/// the entries of a list and stays apart, as do characters [framed] by ruled
+/// lines, and lines with one of the [rules] between them.
 List<String> _paragraphs(
   List<_Line> lines,
   Set<Glyph> framed,
@@ -641,37 +642,96 @@ List<String> _paragraphs(
             r.from < math.min(a.right, b.right) &&
             r.to > math.max(a.left, b.left),
       );
-  final out = <String>[];
   // The right edge of the paragraph so far.
   var edge = 0.0;
-  _Line? last;
-  for (final l in lines) {
-    final p = last;
-    last = l;
-    final joins =
-        p != null &&
-        !l.vertical &&
-        !p.vertical &&
-        l.columns == 1 &&
-        p.columns == 1 &&
-        (l.size - p.size).abs() < 0.1 * p.size &&
-        p.y - l.y > 0 &&
-        p.y - l.y < 2.2 * p.size &&
-        (l.left - p.left).abs() < 2.5 * p.size &&
-        !_starts.hasMatch(l.text) &&
-        !_ends.hasMatch(p.text) &&
-        // The line before is full: as long as the longest, or this one is
-        // not longer.
-        p.right >= math.max(edge, l.right) - 1.5 * p.size &&
-        p.right - p.left > 12 * p.size &&
-        !ruled(p, l);
-    if (joins) {
+  // Whether each line stands where the line before could go on.
+  final follows = [
+    for (final (i, l) in lines.indexed)
+      () {
+        final p = i == 0 ? l : lines[i - 1];
+        final follows =
+            i > 0 &&
+            !l.vertical &&
+            !p.vertical &&
+            l.columns == 1 &&
+            p.columns == 1 &&
+            (l.size - p.size).abs() < 0.1 * p.size &&
+            p.y - l.y > 0 &&
+            p.y - l.y < 2.2 * p.size &&
+            (l.left - p.left).abs() < 2.5 * p.size &&
+            !_starts.hasMatch(l.text) &&
+            !_ends.hasMatch(p.text) &&
+            // The line before is full: no line of the paragraph is longer.
+            p.right >= math.max(edge, l.right) - 0.5 * p.size &&
+            p.right - p.left > 12 * p.size &&
+            !_alike(p, l) &&
+            !ruled(p, l);
+        edge = follows ? math.max(edge, p.right) : 0;
+        return follows;
+      }(),
+  ];
+  // Whether each line is part of a sentence that ends in it or in the lines
+  // that follow.
+  final sentence = List.filled(lines.length, false);
+  for (var i = lines.length - 1; i >= 0; i--) {
+    final text = lines[i].text.replaceAll(_brackets, '');
+    sentence[i] =
+        _isProse(text) &&
+        (text.contains('。') ||
+            i + 1 < lines.length && follows[i + 1] && sentence[i + 1]);
+  }
+  // Whether [p] is as long as the lines of a printed page: two more lines are
+  // as long, and none of them has the same words. The entries of a list are
+  // shorter, or of different lengths.
+  bool printed(_Line p) {
+    bool long(_Line l) => l.right - l.left > 29.5 * l.size;
+    if (!long(p)) return false;
+    final others = [
+      for (final l in lines)
+        if (l != p &&
+            l.columns == 1 &&
+            !l.vertical &&
+            (l.right - p.right).abs() < 0.5 * p.size &&
+            long(l))
+          l,
+    ];
+    return others.length >= 2 && !others.any((l) => _alike(l, p));
+  }
+
+  final out = <String>[];
+  for (final (i, l) in lines.indexed) {
+    final p = i == 0 ? l : lines[i - 1];
+    if (follows[i] &&
+        (p.text.trimRight().endsWith('、') ||
+            sentence[i] &&
+                _isProse(p.text.replaceAll(_brackets, '')) &&
+                printed(p))) {
       out.last = _join(out.last, l.text);
-      edge = math.max(edge, p.right);
     } else {
       out.add(l.text);
-      edge = 0;
     }
   }
   return out;
+}
+
+/// Text in brackets: a note to an entry can be a sentence.
+final _brackets = RegExp('[（(「『【〔][^（(「『【〔）)」』】〕]*[）)」』】〕]');
+final _hiragana = RegExp('[ぁ-ん]');
+
+/// Whether [text] reads like a sentence: a quarter of it is hiragana. Names
+/// and addresses have less.
+bool _isProse(String text) =>
+    4 * _hiragana.allMatches(text).length >=
+    math.max(1, text.replaceAll(' ', '').length);
+
+/// Whether two lines have the same characters at the same places, such as
+/// 洪水のときは東小学校へ and 津波のときは西小学校へ: entries of a list.
+bool _alike(_Line a, _Line b) {
+  final (s, t) = (a.text, b.text);
+  final n = math.min(s.length, t.length);
+  var same = 0;
+  for (var i = 0; i < n; i++) {
+    if (s[i] == t[i]) same++;
+  }
+  return same > 0.3 * n;
 }

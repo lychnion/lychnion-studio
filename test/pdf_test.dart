@@ -37,14 +37,23 @@ String get _table => [
   at(405, 620, '80'),
 ].join();
 
+/// A sentence in lines of the same length, as on a printed page.
+const paragraph = [
+  '大雨のときは川の近くに行かないようにして、早めに高いところへ逃げて',
+  'ください、また家の人にも行き先を必ず伝えてからゆっくりと出かけるよ',
+  'うにしましょうと書かれた紙を玄関のよく見えるところに貼っておくと安',
+  '心です。',
+];
+
 void main() {
   group('the text of a PDF', () {
     test('Japanese, with a wrapped paragraph and the page number', () async {
       final text = await readPdf(
         pdfPages([
           at(50, 750, '地震に備える', size: 16) +
-              at(50, 700, '地震のときは、まず自分の身を守ってください。揺れが収まったら、火の') +
-              at(50, 685, '元を確かめ、出口を開けてください。') +
+              [
+                for (final (i, l) in paragraph.indexed) at(50, 700 - 15 * i, l),
+              ].join() +
               at(290, 20, '- 1 -'),
           at(50, 700, '次のページ'),
         ]),
@@ -52,10 +61,7 @@ void main() {
       expect(text.title, '地震に備える');
       expect(text.notes, isEmpty);
       expect(text.pages.map((p) => p.number), [1, 2]);
-      expect(text.pages.first.lines, [
-        '地震に備える',
-        '地震のときは、まず自分の身を守ってください。揺れが収まったら、火の元を確かめ、出口を開けてください。',
-      ]);
+      expect(text.pages.first.lines, ['地震に備える', paragraph.join()]);
     });
 
     test('a title the PDF names; names of files are not titles', () async {
@@ -778,25 +784,163 @@ void main() {
     });
 
     test('entries of a list between ruled lines are never joined', () async {
-      const rows = ['市立第一小学校体育館（洪水は不可）', '中央公民館', '北公園'];
+      // Even a sentence, which is joined without the lines.
+      const rows = paragraph;
       final text = [
         for (final (i, r) in rows.indexed) at(55, 687 - 18 * i, r),
       ].join();
       final lines = [
-        for (var i = 0; i < 4; i++) rule(50, 700 - 18 * i, 300, 700 - 18 * i),
+        for (var i = 0; i < 5; i++) rule(50, 700 - 18 * i, 400, 700 - 18 * i),
       ].join();
       final sides = [
-        for (final x in [50, 300]) rule(x, 646, x, 700),
+        for (final x in [50, 400]) rule(x, 628, x, 700),
       ].join();
       for (final (page, reason) in [
         ('$lines$sides$text', 'one column'),
         ('$lines$text', 'only lines between the rows'),
-        ('50 646 250 54 re S $text', 'a frame around all'),
+        ('50 628 350 72 re S $text', 'a frame around all'),
       ]) {
         final pdf = await readPdf(pdfPages([page]));
         expect(pdf.pages.single.lines, rows, reason: reason);
         expect(pdf.notes, isEmpty, reason: reason);
       }
+    });
+
+    test('lines are joined only within a sentence of a printed page', () async {
+      // [rows] from top to bottom; an empty one is a gap.
+      Future<List<String>> read(List<String> rows, [String drawn = '']) async {
+        final text = await readPdf(
+          pdfPages([
+            '$drawn 0 g ${[for (final (i, r) in rows.indexed) at(55, 687 - 18 * i, r)].join()}',
+          ]),
+        );
+        expect(text.notes, isEmpty);
+        return text.pages.single.lines;
+      }
+
+      final whole = paragraph.join();
+      final [first, second, third, end] = paragraph;
+      expect(await read(paragraph), [whole]);
+      // Something always follows a comma at the end.
+      expect(await read(['持ち物は水と食べ物と懐中電灯、', '薬と現金']), ['持ち物は水と食べ物と懐中電灯、薬と現金']);
+
+      // Lists: nothing is joined.
+      const shelters = ['市立第一小学校体育館（洪水は不可）', '中央公民館', '北公園'];
+      const bars = '0.8 g 50 681 250 4 re f 50 663 250 4 re f';
+      const coloured = '0.9 g 50 682 250 18 re f 0.8 g 50 664 250 18 re f';
+      expect(await read(shelters), shelters);
+      expect(await read(shelters, bars), shelters);
+      expect(await read(shelters, coloured), shelters);
+      for (final (reason, rows) in [
+        ('a comma in an entry', ['第一東部小学校体育館、校舎と武道館', '西公民館（1、2階）']),
+        (
+          'short entries of the same length, then a sentence',
+          [
+            'まず火を消してガスの元栓をしめる',
+            '持ち出し袋をせおって外へ出ること',
+            'となり近所に声をかけてから逃げる',
+            '車は使わないで歩いてください。',
+          ],
+        ),
+        (
+          'long entries with the same words, then a sentence',
+          [
+            '洪水の警報が出たときは第一小学校の体育館へ歩いて逃げることになって',
+            '津波の警報が出たときは県立南高校の武道館へ歩いて逃げることになって',
+            '地震の警報が出たときは中央公民館の駐車場へ歩いて逃げることになって',
+            'くわしくは市役所で聞いてください。',
+          ],
+        ),
+        (
+          'lines shorter than on a printed page',
+          [for (final l in paragraph.take(3)) l.substring(0, 27), end],
+        ),
+        ('a comma after a short entry', ['水と食べ物と電灯、', '薬と現金']),
+        ('no end of the sentence', [first, second, third, '心です']),
+        ('the end after a gap', [first, second, third, '', end]),
+        (
+          'a sentence only in brackets',
+          [first, second, third, 'あおば公園（夜は行けません。）'],
+        ),
+        ('only two long lines', [first, second, end]),
+        (
+          'a line longer than the one before',
+          [first, second, third, '心だと消防署の人たちがいつも話していますのでぜひそうしてみてくださ。'],
+        ),
+        (
+          'long lines of different lengths',
+          [first, end, second.substring(1), '', third.substring(2)],
+        ),
+      ]) {
+        expect(await read(rows), [
+          for (final r in rows)
+            if (r.isNotEmpty) r,
+        ], reason: reason);
+      }
+
+      // Lines below one that is longer: only the last two can be a sentence.
+      final [a, b, c] = [for (final l in paragraph.take(3)) l.substring(0, 32)];
+      expect(await read([first, b, c, end, '', a]), [first, b, '$c$end', a]);
+
+      // Entries beside a paragraph, which is still joined.
+      final rest = [second, third, end].join();
+      for (final (reason, rows, lines) in [
+        (
+          'names before it',
+          ['第一小学校体育館と第二小学校体育館と県立南高校武道館と中央公民館内', second, third, end],
+          ['第一小学校体育館と第二小学校体育館と県立南高校武道館と中央公民館内', rest],
+        ),
+        (
+          'names in it',
+          [first, '第一小学校体育館と第二小学校体育館と県立南高校武道館と中央公民館内', third, end],
+          [first, '第一小学校体育館と第二小学校体育館と県立南高校武道館と中央公民館内', '$third$end'],
+        ),
+        (
+          'a name with a note in brackets',
+          ['市立第一小学校体育館（ゆかがぬれているとすべるのできをつけてくだ）', second, third, end],
+          ['市立第一小学校体育館（ゆかがぬれているとすべるのできをつけてくだ）', rest],
+        ),
+        (
+          'a sentence that ends in brackets',
+          ['雨の日は体育館の二階だけをつかうことになっていま（夜はだめです。）', second, third, end],
+          ['雨の日は体育館の二階だけをつかうことになっていま（夜はだめです。）', rest],
+        ),
+        (
+          'entries with the same words',
+          [
+            ...paragraph,
+            '洪水の警報が出たときは第一小学校の体育館へ歩いて逃げることになって',
+            '津波の警報が出たときは県立南高校へ。',
+          ],
+          [whole, '洪水の警報が出たときは第一小学校の体育館へ歩いて逃げることになって', '津波の警報が出たときは県立南高校へ。'],
+        ),
+      ]) {
+        expect(await read(rows), lines, reason: reason);
+      }
+
+      // Short lines that end at the same place, such as dates, prove nothing.
+      final dates = await readPdf(
+        pdfPages([
+          [
+            for (final y in [750, 735]) at(345, y, '十月一日'),
+            at(55, 687, first),
+            at(55, 669, end),
+          ].join(),
+        ]),
+      );
+      expect(dates.pages.single.lines, ['十月一日', '十月一日', first, end]);
+      // Nor do long lines above a short entry that ends there.
+      const entry = 'となり近所に声をかけてから外へ逃げる';
+      const last = '車は使わないで歩いてください。';
+      final entries = await readPdf(
+        pdfPages([
+          at(55, 750, first) +
+              at(55, 720, second) +
+              at(205, 650, entry) +
+              at(205, 632, last),
+        ]),
+      );
+      expect(entries.pages.single.lines, [first, second, entry, last]);
     });
 
     test('a table with lines through its words is not joined either', () async {
