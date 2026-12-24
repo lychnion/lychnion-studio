@@ -621,7 +621,7 @@ List<_Line> _interleaved(List<_Line> lines) {
 final _starts = RegExp(
   r'^([・•●○◎◆◇■□▪▶▷►★☆※＊*\-－–]|[①-⑳❶-❿Ⅰ-Ⅻ]|[(（]?[0-9０-９]{1,2}[)）.．、 ]|[【〔「『〇])',
 );
-final _ends = RegExp(r'[。．！？!?.:：]$');
+final _ends = RegExp(r'[。．！？!?.:：][）)」』】〕]*$');
 
 /// [lines] with the lines that a paragraph wrapped joined again: only after
 /// a `、`, or within a sentence of a printed paragraph. Anything else can be
@@ -661,10 +661,10 @@ List<String> _paragraphs(
             (l.left - p.left).abs() < 2.5 * p.size &&
             !_starts.hasMatch(l.text) &&
             !_ends.hasMatch(p.text) &&
-            // The line before is full: as long as the longest, or this one
-            // is not longer.
-            p.right >= math.max(edge, l.right) - 1.5 * p.size &&
+            // The line before is full: no line of the paragraph is longer.
+            p.right >= math.max(edge, l.right) - 0.5 * p.size &&
             p.right - p.left > 12 * p.size &&
+            !_alike(p, l) &&
             !ruled(p, l);
         edge = follows ? math.max(edge, p.right) : 0;
         return follows;
@@ -675,26 +675,24 @@ List<String> _paragraphs(
   final sentence = List.filled(lines.length, false);
   for (var i = lines.length - 1; i >= 0; i--) {
     final text = lines[i].text.replaceAll(_brackets, '');
-    final end = text.indexOf('。');
     sentence[i] =
-        _isProse(end < 0 ? text : text.substring(0, end)) &&
-        (end >= 0 ||
-            i + 1 < lines.length &&
-                follows[i + 1] &&
-                !_alike(lines[i], lines[i + 1]) &&
-                sentence[i + 1]);
+        _isProse(text) &&
+        (text.contains('。') ||
+            i + 1 < lines.length && follows[i + 1] && sentence[i + 1]);
   }
-  // Whether two more lines are as long as [p], as in a printed paragraph.
-  // The entries of a list have different lengths, or the same words.
-  bool justified(_Line p) {
+  // Whether [p] is as long as the lines of a printed page: two more lines are
+  // as long, and none of them has the same words. The entries of a list are
+  // shorter, or of different lengths.
+  bool printed(_Line p) {
+    bool long(_Line l) => l.right - l.left > 29.5 * l.size;
+    if (!long(p)) return false;
     final others = [
       for (final l in lines)
         if (l != p &&
             l.columns == 1 &&
             !l.vertical &&
             (l.right - p.right).abs() < 0.5 * p.size &&
-            (l.size - p.size).abs() < 0.1 * p.size &&
-            l.right - l.left > 12 * l.size)
+            long(l))
           l,
     ];
     return others.length >= 2 && !others.any((l) => _alike(l, p));
@@ -707,7 +705,7 @@ List<String> _paragraphs(
         (p.text.trimRight().endsWith('、') ||
             sentence[i] &&
                 _isProse(p.text.replaceAll(_brackets, '')) &&
-                justified(p))) {
+                printed(p))) {
       out.last = _join(out.last, l.text);
     } else {
       out.add(l.text);
@@ -716,8 +714,8 @@ List<String> _paragraphs(
   return out;
 }
 
-/// Text in brackets, also where a bracket is closed in another line.
-final _brackets = RegExp('[（(「『【〔][^）)」』】〕]*([）)」』】〕]|\$)');
+/// Text in brackets: a note to an entry can be a sentence.
+final _brackets = RegExp('[（(「『【〔][^）)」』】〕]*[）)」』】〕]');
 final _hiragana = RegExp('[ぁ-ん]');
 
 /// Whether [text] reads like a sentence: a quarter of it is hiragana. Names
