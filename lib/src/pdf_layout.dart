@@ -71,6 +71,11 @@ PageLines layOut(PageContent page) {
   final out = <String>[];
   final done = <List<_Cell>>{};
   final free = <Glyph>[];
+  // Characters with ruled lines around them.
+  final framed = {
+    for (final (i, g) in glyphs.indexed)
+      if (cellOf[i] != null) g,
+  };
   final bands = <int, int>{};
   void flush() {
     if (free.isEmpty) return;
@@ -80,7 +85,7 @@ PageLines layOut(PageContent page) {
         bands.update(l.y.round(), (n) => n + 1, ifAbsent: () => 1);
       }
     }
-    out.addAll(_paragraphs(lines));
+    out.addAll(_paragraphs(lines, framed, grid.horizontal));
     free.clear();
   }
 
@@ -618,8 +623,24 @@ final _starts = RegExp(
 );
 final _ends = RegExp(r'[。．！？!?.:：]$');
 
-/// [lines] with the lines that a paragraph wrapped joined again.
-List<String> _paragraphs(List<_Line> lines) {
+/// [lines] with the lines that a paragraph wrapped joined again. Not where
+/// they can be entries of a list: characters [framed] by ruled lines, or one
+/// of the [rules] between two lines.
+List<String> _paragraphs(
+  List<_Line> lines,
+  Set<Glyph> framed,
+  List<Rule> rules,
+) {
+  bool ruled(_Line a, _Line b) =>
+      a.glyphs.any(framed.contains) ||
+      b.glyphs.any(framed.contains) ||
+      rules.any(
+        (r) =>
+            r.at < a.glyphs.first.centerY &&
+            r.at > b.glyphs.first.centerY &&
+            r.from < math.min(a.right, b.right) &&
+            r.to > math.max(a.left, b.left),
+      );
   final out = <String>[];
   // The right edge of the paragraph so far.
   var edge = 0.0;
@@ -642,7 +663,8 @@ List<String> _paragraphs(List<_Line> lines) {
         // The line before is full: as long as the longest, or this one is
         // not longer.
         p.right >= math.max(edge, l.right) - 1.5 * p.size &&
-        p.right - p.left > 12 * p.size;
+        p.right - p.left > 12 * p.size &&
+        !ruled(p, l);
     if (joins) {
       out.last = _join(out.last, l.text);
       edge = math.max(edge, p.right);

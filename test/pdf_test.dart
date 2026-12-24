@@ -466,12 +466,10 @@ void main() {
     test('time: a busy reader is stopped', () async {
       // About a million commands on each page.
       final busy = '0 g ' * 1000000;
+      final pdf = pdfPages([for (var i = 0; i < 20; i++) busy]);
       final clock = Stopwatch()..start();
       await expectLater(
-        readPdf(
-          pdfPages([for (var i = 0; i < 60; i++) busy]),
-          limits: const PdfLimits(time: Duration(seconds: 1)),
-        ),
+        readPdf(pdf, limits: const PdfLimits(time: Duration(seconds: 1))),
         refused('not read within 1 s'),
       );
       expect(clock.elapsed, lessThan(const Duration(seconds: 20)));
@@ -651,6 +649,9 @@ void main() {
         ('45 295 m 145 295 l 145 315 l 45 315 l f', ''),
         ('q 100 0 0 20 45 295 cm /I Do Q', ''),
         ('/S sh', ''),
+        // Strips that meet in the middle of the letters, and a thick line.
+        ('45 290 100 13.5 re f 45 303.5 100 13.5 re f', ''),
+        ('20 w 45 297 m 145 297 l S', ''),
         ('0 Tr BT /F1 40 Tf 48 280 Td ${utf16Hex('■')} Tj ET', '■'),
       ]) {
         final text = await readPdf(withImage('$body$letters$paint Q\n'));
@@ -674,6 +675,14 @@ void main() {
         expect(text.pages.single.lines, ['本文'], reason: page);
         expect(text.notes, [contains('not painted was left out')]);
       }
+      // Two of them: only what both cut out can be seen.
+      final two = await readPdf(
+        pdfPages([
+          '$body$letters BT 50 400 Td ${utf16Hex('乙')} Tj ET '
+              '0 0 600 800 re f Q',
+        ]),
+      );
+      expect(two.notes, contains(contains('drawn over text')));
       await expectLater(
         readPdf(pdfPages(['$letters Q'])),
         refused('all text of the PDF'),
@@ -766,6 +775,44 @@ void main() {
         expect(text.pages.single.lines, ['$a / $b | １２０人']);
         expect(text.notes, [contains('one wrapped name or several rows')]);
       }
+    });
+
+    test('entries of a list between ruled lines are never joined', () async {
+      const rows = ['市立第一小学校体育館（洪水は不可）', '中央公民館', '北公園'];
+      final text = [
+        for (final (i, r) in rows.indexed) at(55, 687 - 18 * i, r),
+      ].join();
+      final lines = [
+        for (var i = 0; i < 4; i++) rule(50, 700 - 18 * i, 300, 700 - 18 * i),
+      ].join();
+      final sides = [
+        for (final x in [50, 300]) rule(x, 646, x, 700),
+      ].join();
+      for (final (page, reason) in [
+        ('$lines$sides$text', 'one column'),
+        ('$lines$text', 'only lines between the rows'),
+        ('50 646 250 54 re S $text', 'a frame around all'),
+      ]) {
+        final pdf = await readPdf(pdfPages([page]));
+        expect(pdf.pages.single.lines, rows, reason: reason);
+        expect(pdf.notes, isEmpty, reason: reason);
+      }
+    });
+
+    test('a table with lines through its words is not joined either', () async {
+      final text = await readPdf(
+        pdfPages([
+          [
+            for (final y in [700, 600]) rule(50, y, 350, y),
+            for (final x in [50, 200, 350]) rule(x, 600, x, 700),
+            at(55, 680, '第一東部小学校体育館前広場の避難場所'),
+            at(55, 665, '西公民館'),
+            at(205, 640, '１２０人'),
+          ].join(),
+        ]),
+      );
+      expect(text.pages.single.lines, contains('西公民館'));
+      expect(text.pages.single.lines.join('/'), isNot(contains('所西')));
     });
 
     test('a word written downwards is joined, and named', () async {

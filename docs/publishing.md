@@ -101,10 +101,11 @@ The commands below are the same on macOS and Windows.
    - Some PDFs draw a character (①, a rare kanji in a name) as a small
      picture. It is then missing; `draft` names the pages where this may
      be so.
-   - Furigana, page numbers and text nobody can see (drawn invisibly, on
-     a layer that is off, cut off, under a box or picture, or only the
-     outline of a shape in which nothing is painted) are left out. `draft`
-     names the pages with the last three. White text on white is **not** noticed: it stays in the draft.
+   - Furigana, page numbers and text nobody can see are left out: drawn
+     invisibly, on a layer that is off, outside the page, cut off by a
+     shape, under a box or picture, or only the outline of a shape in which
+     nothing is painted. `draft` names the pages with the last three. White
+     text on white is **not** noticed: it stays in the draft.
    - Large pictures, notes, stamps and marks on top of a page, filled-in
      form fields and text on its side: `draft` names the pages, so you can type
      or move what is needed.

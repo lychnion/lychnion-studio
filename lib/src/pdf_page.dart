@@ -117,6 +117,7 @@ class _State {
       masked = s.masked,
       pattern = s.pattern,
       group = s.group,
+      lineWidth = s.lineWidth,
       cut = s.cut,
       nextCut = s.nextCut;
 
@@ -147,6 +148,7 @@ class _State {
   /// the end of this text.
   _Cut? cut;
   _Cut? nextCut;
+  double lineWidth = 1;
   bool get opaque => strength >= 1 && !blends && !masked && !pattern && !group;
 }
 
@@ -344,7 +346,9 @@ class PageReader {
     void paint({required bool stroke, required bool fill}) {
       if (hidden == 0) {
         if (s.cut != null) {
-          if (_around(path, boxes, round, s.ctm) case final b?) _into(b, s);
+          if (_around(path, boxes, round, s.ctm) case final b?) {
+            _into(b, s, more: stroke ? s.lineWidth * s.ctm.scaleFactor / 2 : 0);
+          }
         }
         _rules(path, boxes, s.ctm, stroke: stroke, fill: fill);
         if (fill && round == null) _cover(path, boxes, s);
@@ -384,10 +388,14 @@ class PageReader {
           text = line = PdfMatrix.identity;
         case 'ET':
           if (s.nextCut != null) {
+            // Only what both cut out can be seen now.
+            if (s.cut != null) _out.maybeCovered = true;
             s
               ..cut = s.nextCut
               ..nextCut = null;
           }
+        case 'w':
+          s.lineWidth = n(0);
         case 'Tf':
           s.size = n(1);
           s.font = o.isNotEmpty && o[0] is CosName
@@ -642,10 +650,18 @@ class PageReader {
   }
 
   /// Notes that [b] is painted, for the letters that cut it off.
-  void _into(Box b, _State s) {
+  /// [more] is half the width of its line.
+  void _into(Box b, _State s, {double more = 0}) {
     final cut = s.cut;
     if (cut == null) return;
-    if (cut.painted.length < _maxRules) cut.painted.add(_both(b, s.clip));
+    if (cut.painted.length >= _maxRules) return;
+    final wide = (
+      left: b.left - more,
+      bottom: b.bottom - more,
+      right: b.right + more,
+      top: b.top + more,
+    );
+    cut.painted.add(_both(wide, s.clip));
   }
 
   /// Notes a picture: it fills the unit square. One that is not [solid]
@@ -984,7 +1000,7 @@ class PageReader {
           final cut = r.cut;
           var hidden =
               clip != null && !_inside(clip, x, y, -1) ||
-              cut != null && !cut.painted.any((b) => _inside(b, x, y, 0));
+              cut != null && !cut.painted.any((b) => _inside(b, x, y, -0.5));
           for (var c = next; c < _covers.length && !hidden; c++) {
             if (!_inside(_covers[c].box, x, y, 0.2 * r.size)) continue;
             _covers[c].sure ? hidden = true : _out.maybeCovered = true;
