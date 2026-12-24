@@ -253,8 +253,12 @@ List<String> _pieces(String line, int max) {
 }
 
 /// Groups [lines] into passages of up to [maxChars], each with the last
-/// heading before it.
-List<Passage> passages(List<String> lines, {int maxChars = maxPassageChars}) {
+/// heading before it. Those shorter than [minChars] are dropped.
+List<Passage> passages(
+  List<String> lines, {
+  int maxChars = maxPassageChars,
+  int minChars = minPassageChars,
+}) {
   var heading = '';
   final buf = <String>[];
   final out = <Passage>[];
@@ -283,7 +287,7 @@ List<Passage> passages(List<String> lines, {int maxChars = maxPassageChars}) {
   final kept = <Passage>[];
   int? previous; // index in [out] of the passage kept last
   for (final (i, p) in out.indexed) {
-    if (p.text.runes.length >= minPassageChars) {
+    if (p.text.runes.length >= minChars) {
       kept.add(p);
       previous = i;
     } else if (previous == i - 1 && kept.last.heading == p.heading) {

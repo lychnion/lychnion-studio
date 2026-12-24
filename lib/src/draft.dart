@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'extract.dart';
 import 'fetch.dart';
+import 'pdf.dart';
 import 'package:lychnion_guide/lychnion_guide.dart';
 
 // A draft guide: what `draft` writes and `build` reads, in the shape of
@@ -79,6 +80,8 @@ String _publicUrl(String url) {
 /// Fetches [sources] (addresses or saved files) and makes a draft guide
 /// from them: one source per page, its passages in order. A saved file's
 /// address is left empty: the publisher fills in the page's web address.
+/// The passages of a PDF have its page number as their heading. [onNote] is
+/// told what the publisher should compare with the PDF.
 Future<Map<String, Object?>> makeDraft({
   required String id,
   required String publisher,
@@ -87,6 +90,7 @@ Future<Map<String, Object?>> makeDraft({
   String region = 'JP',
   String? version,
   Future<Page> Function(String source) read = readPage,
+  void Function(String note)? onNote,
 }) async {
   if (_idProblem(id) case final p?) {
     throw FormatException('not a valid id: $id ($p)');
@@ -104,7 +108,10 @@ Future<Map<String, Object?>> makeDraft({
     final page = await read(s);
     // Unique beyond this guide: the app merges the sources of all guides.
     final sid = '$id/s${i + 1}';
-    final PageText text = page.isHtml
+    final pdf = page.pdf;
+    final PageText text = pdf != null
+        ? PageText(pdf.title, '')
+        : page.isHtml
         ? pageText(page.text)
         : PageText('', page.text);
     final web =
@@ -118,7 +125,10 @@ Future<Map<String, Object?>> makeDraft({
       'licence': '© $publisher',
       'attribution': publisher,
     });
-    for (final p in passages(cleanLines(text.text))) {
+    final found = pdf == null
+        ? passages(cleanLines(text.text))
+        : _pdfPassages(pdf, s, language, onNote ?? (_) {});
+    for (final p in found) {
       rows.add({'source': sid, 'heading': p.heading, 'text': p.text});
     }
   }
@@ -135,6 +145,51 @@ Future<Map<String, Object?>> makeDraft({
     'sources': srcs,
     'passages': rows,
   };
+}
+
+/// The passages of a PDF, each under the number of its page. Nothing is
+/// dropped for being short: it can be the last row of a table.
+List<Passage> _pdfPassages(
+  PdfText pdf,
+  String source,
+  String language,
+  void Function(String) note,
+) {
+  final out = <Passage>[];
+  final odd = <int>[];
+  for (final page in pdf.pages) {
+    if (language == 'ja' && oddKanji(page.lines)) {
+      odd.add(page.number);
+      continue;
+    }
+    final heading = language == 'ja'
+        ? '${page.number}ページ'
+        : 'Page ${page.number}';
+    final lines = [
+      // Text that looks like the mark of a heading is only text here. The
+      // sign itself stays: it can belong to a number (#7119).
+      for (final l in cleanLines(page.lines.join('\n')))
+        l.startsWith(headingMark) ? l.replaceFirst('# ', '#') : l,
+    ];
+    out.addAll(passages(['$headingMark$heading', ...lines], minChars: 1));
+  }
+  if (odd.isNotEmpty && out.isEmpty) {
+    throw PageError(
+      '$source: the text of the PDF is full of characters that Japanese does '
+      'not use: the PDF names its characters wrongly, or it is not in '
+      'Japanese (then say so with --language)',
+    );
+  }
+  for (final n in pdf.notes) {
+    note('$source: $n');
+  }
+  if (odd.isNotEmpty) {
+    note(
+      '$source: page ${odd.join(', ')}: left out, full of characters that '
+      'Japanese does not use. Type what people need from there.',
+    );
+  }
+  return out;
 }
 
 /// The draft as text: indented JSON, Japanese as it is.

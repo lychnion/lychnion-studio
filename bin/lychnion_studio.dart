@@ -8,9 +8,10 @@ Turns your own web pages into a Lychnion guide.
 
   lychnion_studio draft --id ID --publisher NAME [--language ja]
                         [--region JP] [--out draft.json] [--force] PAGE...
-      Reads each PAGE (an http(s) address, or a saved .html or .txt file;
-      web pages in UTF-8, Shift_JIS or EUC-JP, text files in UTF-8) and
-      writes a draft: the guide's name, notice, sources and passages.
+      Reads each PAGE (an http(s) address, or a saved .html, .txt or .pdf
+      file; web pages in UTF-8, Shift_JIS or EUC-JP, text files in UTF-8,
+      PDFs with text, not scans) and writes a draft: the guide's name,
+      notice, sources and passages.
       Check and edit it before you build. An existing draft is not
       replaced unless you add --force. --region: where the guide applies,
       e.g. JP or JP-28 (Hyogo).
@@ -70,6 +71,7 @@ Future<int> _run(List<String> args) async {
         throw const _Usage('draft needs --id, --publisher and pages');
       }
       final Map<String, Object?> draft;
+      final notes = <String>[];
       try {
         draft = await makeDraft(
           id: id,
@@ -77,6 +79,7 @@ Future<int> _run(List<String> args) async {
           sources: rest,
           language: options['language'] ?? 'ja',
           region: options['region'] ?? 'JP',
+          onNote: notes.add,
         );
       } on PageError catch (e) {
         stderr.writeln(e.message);
@@ -113,6 +116,12 @@ Future<int> _run(List<String> args) async {
         '$n passages. Check the name, the notice and every passage, then '
         'build it.',
       );
+      if (notes.isNotEmpty) {
+        stderr.writeln('Compare with the PDF:');
+        for (final n in notes) {
+          stderr.writeln('  $n');
+        }
+      }
       final lost = lostCharacters(draft);
       if (lost.isNotEmpty) {
         stderr.writeln('Fix these too, "build" refuses the draft until then:');

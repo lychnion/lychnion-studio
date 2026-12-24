@@ -1,3 +1,8 @@
+// The test of the command line starts Dart several times, which is slow on a
+// busy computer.
+@Timeout(Duration(minutes: 2))
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -196,7 +201,7 @@ void main() {
             refused('looks like EUC-JP'),
           );
           await expectLater(readPage('$base/big5'), refused('"big5"'));
-          await expectLater(readPage('$base/pdf'), refused('PDFs'));
+          await expectLater(readPage('$base/pdf'), refused('damaged'));
           await expectLater(readPage('$base/missing'), refused('404'));
           await expectLater(readPage('$base/file'), refused('redirected'));
           await expectLater(
@@ -403,7 +408,7 @@ void main() {
         publisher: 'サンプル市',
         sources: ['x'],
         read: (_) async =>
-            (text: _page, isHtml: true, url: 'https://example.org/'),
+            (text: _page, isHtml: true, url: 'https://example.org/', pdf: null),
       );
       return d;
     }

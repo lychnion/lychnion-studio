@@ -1,0 +1,914 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:lychnion_studio/lychnion_studio.dart';
+import 'package:lychnion_studio/src/pdf_font.dart' show tidy;
+import 'package:test/test.dart';
+
+import 'pdf_maker.dart';
+
+Matcher refused(String text) => throwsA(
+  isA<PdfProblem>().having((e) => e.message, 'message', contains(text)),
+);
+
+Future<List<String>> linesOf(Uint8List pdf) async => [
+  for (final p in (await readPdf(pdf)).pages) ...p.lines,
+];
+
+/// A shelter list with ruled lines: a district over two rows, a name that
+/// wraps, an empty cell.
+String get _table => [
+  for (final y in [700, 670, 610]) rule(50, y, 500, y),
+  // The district is one cell for both rows.
+  rule(120, 640, 500, 640),
+  for (final x in [50, 120, 250, 400, 500]) rule(x, 610, x, 700),
+  at(55, 680, '地区'),
+  at(125, 680, '避難所'),
+  at(255, 680, '電話'),
+  at(405, 680, '収容人数'),
+  at(55, 635, '中央'),
+  at(125, 658, 'みなと小学校'),
+  at(125, 646, '体育館'),
+  at(255, 650, '000-111'),
+  at(405, 650, '350'),
+  at(125, 620, '東公民館'),
+  at(405, 620, '80'),
+].join();
+
+void main() {
+  group('the text of a PDF', () {
+    test('Japanese, with a wrapped paragraph and the page number', () async {
+      final text = await readPdf(
+        pdfPages([
+          at(50, 750, '地震に備える', size: 16) +
+              at(50, 700, '地震のときは、まず自分の身を守ってください。揺れが収まったら、火の') +
+              at(50, 685, '元を確かめ、出口を開けてください。') +
+              at(290, 20, '- 1 -'),
+          at(50, 700, '次のページ'),
+        ]),
+      );
+      expect(text.title, '地震に備える');
+      expect(text.notes, isEmpty);
+      expect(text.pages.map((p) => p.number), [1, 2]);
+      expect(text.pages.first.lines, [
+        '地震に備える',
+        '地震のときは、まず自分の身を守ってください。揺れが収まったら、火の元を確かめ、出口を開けてください。',
+      ]);
+    });
+
+    test('a title the PDF names; names of files are not titles', () async {
+      Future<String> title(String info) async => (await readPdf(
+        pdfPages([at(50, 700, '本文')], trailer: '/Info << /Title $info >>'),
+      )).title;
+      expect(await title('<feff9632707d>'), '防災');
+      // Shift_JIS, as older programs write it.
+      expect(await title('<96688dd0>'), '防災');
+      expect(await title('(Microsoft Word - a.doc)'), '本文');
+      expect(await title('(hinanjo.xlsx)'), '本文');
+      expect(await title('(<8169>)'), '本文');
+    });
+
+    test('older fonts in Shift_JIS and EUC-JP; gaiji are marked', () async {
+      String font(String cmap) => mincho.replaceFirst('UniJIS-UTF16-H', cmap);
+      const show = 'BT /F1 10 Tf 50 700 Td ';
+      expect(
+        await linesOf(
+          pdfPages([
+            '$show<94f093ef8f8a41b1> Tj ET',
+          ], font: font('90ms-RKSJ-H')),
+        ),
+        ['避難所Aｱ'],
+      );
+      // F040 is a character of one organisation.
+      expect(
+        await linesOf(
+          pdfPages([
+            '$show<f04094f093ef8f8a94f093ef8f8a> Tj ET',
+          ], font: font('90ms-RKSJ-H')),
+        ),
+        ['\ufffd避難所避難所'],
+      );
+      expect(
+        await linesOf(
+          pdfPages(['$show<c8f2c6f1bdea> Tj ET'], font: font('EUC-H')),
+        ),
+        ['避難所'],
+      );
+      expect(
+        await linesOf(pdfPages(['$show<487246713d6a> Tj ET'], font: font('H'))),
+        ['避難所'],
+      );
+    });
+
+    test('radicals become the characters people type', () {
+      expect(tidy('⾼⻑神⼾⻘'), '高長神戸青');
+      expect(tidy('\uf0b7', symbols: true), '・');
+      expect(tidy('\uf0b7'), '\uf0b7');
+      expect(tidy('a\u0003'), 'a\ufffd');
+    });
+
+    test('hidden text is left out: invisible, layers off, outside', () async {
+      final pdf = pdfPages(
+        [
+          'BT /F1 10 Tf 3 Tr 50 720 Td ${utf16Hex('見えない')} Tj 0 Tr ET\n'
+              '/OC /L1 BDC ${at(50, 700, '隠れた層')} EMC\n'
+              '/OC /L2 BDC ${at(50, 680, '見える層')} EMC\n'
+              '${at(50, 900, 'ページの外')}',
+        ],
+        resources: '/Properties << /L1 5 0 R /L2 6 0 R >>',
+        catalog:
+            '/OCProperties << /OCGs [5 0 R 6 0 R] /D << /OFF [5 0 R] >> >>',
+        more: [
+          latin1.encode('<< /Type /OCG /Name (a) >>'),
+          latin1.encode('<< /Type /OCG /Name (b) >>'),
+        ],
+      );
+      expect(await linesOf(pdf), ['見える層']);
+    });
+
+    test('furigana and characters drawn twice for bold', () async {
+      expect(
+        await linesOf(
+          pdfPages([
+            at(50, 700, '避難所', size: 12) +
+                at(50.3, 700, '避難所', size: 12) +
+                at(52, 712, 'ひなん', size: 5),
+          ]),
+        ),
+        ['避難所'],
+      );
+    });
+
+    test('columns stay apart, a line in two goes is one line', () async {
+      final text = await readPdf(
+        pdfPages([
+          at(50, 700, '左の段の一行目') +
+              at(50, 685, '左の段の二行目') +
+              at(300, 700, '右の段の一行目') +
+              at(300, 685, '右の段の二行目') +
+              at(50, 600, 'まず') +
+              at(90, 600, '守る') +
+              at(70, 600, '身を', font: 'F2'),
+        ]),
+      );
+      expect(text.pages.single.lines, [
+        '左の段の一行目',
+        '左の段の二行目',
+        '右の段の一行目',
+        '右の段の二行目',
+        'まず身を守る',
+      ]);
+    });
+
+    test('a page on its side, and vertical writing', () async {
+      expect(
+        await linesOf(
+          pdfPages([
+            'BT /F1 10 Tf 0 1 -1 0 300 100 Tm ${utf16Hex('横長の表')} Tj ET',
+          ]),
+        ),
+        ['横長の表'],
+      );
+      expect(
+        await linesOf(
+          pdfPages([
+            '${at(300, 700, '避難')}${at(280, 700, '場所')}',
+          ], font: mincho.replaceFirst('UTF16-H', 'UTF16-V')),
+        ),
+        ['避難', '場所'],
+      );
+    });
+  });
+
+  group('tables', () {
+    test('ruled lines: one row per line, whatever wraps or is empty', () async {
+      final text = await readPdf(pdfPages([_table]));
+      expect(text.pages.single.lines, [
+        '地区 | 避難所 | 電話 | 収容人数',
+        '中央 | みなと小学校 / 体育館 | 000-111 | 350',
+        '中央 | 東公民館 |  | 80',
+      ]);
+      expect(text.notes.single, contains('several rows'));
+    });
+
+    test('ruled lines drawn as thin filled boxes', () async {
+      final boxes = [
+        for (final y in [700, 670, 640]) '50 $y 200 0.5 re f\n',
+        for (final x in [50, 150, 250]) '$x 640 0.5 60 re f\n',
+      ].join();
+      expect(
+        await linesOf(
+          pdfPages([
+            boxes +
+                at(55, 680, '名称') +
+                at(155, 680, '住所') +
+                at(55, 650, '東公民館') +
+                at(155, 650, '東町1-2'),
+          ]),
+        ),
+        ['名称 | 住所', '東公民館 | 東町1-2'],
+      );
+    });
+
+    test('no ruled lines: gaps are marked, and the publisher told', () async {
+      final text = await readPdf(
+        pdfPages([
+          [
+            for (final (i, r) in [
+              ('東公民館', '東町1-2'),
+              ('西公民館', '西町3'),
+              ('南公民館', '南町4'),
+            ].indexed)
+              at(50, 700 - i * 20, r.$1) + at(200, 700 - i * 20, r.$2),
+          ].join(),
+        ]),
+      );
+      expect(text.pages.single.lines.first, '東公民館 | 東町1-2');
+      expect(text.notes.single, contains('page 1: columns or a table'));
+    });
+
+    test('a frame around text and lines through words are no table', () async {
+      expect(
+        await linesOf(
+          pdfPages([
+            '40 640 300 100 re S\n'
+                '${rule(75, 640, 75, 740)}'
+                '${at(50, 700, '避難所の一覧です')}${at(50, 680, '確かめてください')}',
+          ]),
+        ),
+        ['避難所の一覧です', '確かめてください'],
+      );
+    });
+
+    test('a character drawn as a picture is reported', () async {
+      final text = await readPdf(
+        pdfPages([
+          '${at(50, 700, '様式')}${at(80, 700, '市担当者')}'
+              '70 699 m 70 709 79 709 79 704 c 79 699 72 699 70 699 c f\n',
+        ]),
+      );
+      expect(text.notes.single, contains('rare kanji'));
+    });
+  });
+
+  group('refused instead of garbage:', () {
+    // A font in the file that does not say what its shapes are.
+    final embedded = pdfStream(latin1.encode('no font'));
+    test('codes without characters', () async {
+      const font =
+          '<< /Type /Font /Subtype /Type0 /BaseFont /A+B /Encoding '
+          '/Identity-H /DescendantFonts [<< /Subtype /CIDFontType2 '
+          '/FontDescriptor << /FontFile2 5 0 R /Flags 4 >> >>] >>';
+      final pdf = pdfPages(
+        ['BT /F1 10 Tf 50 700 Td <0101010201030104010501060107> Tj ET'],
+        font: font,
+        more: [embedded],
+      );
+      await expectLater(readPdf(pdf), refused('garbage'));
+    });
+
+    test('letters that are only numbers of shapes', () async {
+      for (final encoding in [
+        '',
+        '/Encoding << /Differences [65 /g1 /g2 /g3 /g4 /g5 /g6] >>',
+      ]) {
+        final pdf = pdfPages(
+          ['BT /F1 10 Tf 50 700 Td (ABCDEF) Tj ET'],
+          font:
+              '<< /Type /Font /Subtype /TrueType /BaseFont /A+B $encoding '
+              '/FontDescriptor << /FontFile2 5 0 R /Flags 4 >> >>',
+          more: [embedded],
+        );
+        await expectLater(readPdf(pdf), refused('garbage'));
+      }
+    });
+
+    test('Japanese bytes taken for Latin letters', () async {
+      final pdf = pdfPages(
+        ['BT /F1 10 Tf 50 700 Td <94f093ef8f8a82cc88ea979782c582b7> Tj ET'],
+        font:
+            '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica '
+            '/Encoding /WinAnsiEncoding >>',
+      );
+      await expectLater(readPdf(pdf), refused('garbage'));
+    });
+
+    test('a page of random kanji, in a Japanese guide', () async {
+      final f = File('${Directory.systemTemp.createTempSync().path}/a.pdf')
+        ..writeAsBytesSync(
+          pdfPages([
+            at(
+              50,
+              700,
+              String.fromCharCodes([
+                for (var i = 0; i < 30; i++) 0x4e00 + i * 577,
+              ]),
+            ),
+          ]),
+        );
+      addTearDown(() => f.parent.deleteSync(recursive: true));
+      await expectLater(
+        makeDraft(id: 'x', publisher: 'p', sources: [f.path]),
+        throwsA(isA<PageError>()),
+      );
+      final zh = await makeDraft(
+        id: 'x',
+        publisher: 'p',
+        sources: [f.path],
+        language: 'zh',
+      );
+      expect(zh['passages'], hasLength(1));
+    });
+
+    test('a scan, also with the text a scanner guessed', () async {
+      final image = pdfStream(
+        [0],
+        '/Type /XObject /Subtype /Image /Width 1 /Height 1 '
+        '/BitsPerComponent 8 /ColorSpace /DeviceGray',
+      );
+      const scan = 'q 600 0 0 800 0 0 cm /I Do Q\n';
+      Uint8List pages(List<String> c) =>
+          pdfPages(c, resources: '/XObject << /I 5 0 R >>', more: [image]);
+      await expectLater(readPdf(pages([scan])), refused('only pictures'));
+      await expectLater(
+        readPdf(pages(['$scan BT 3 Tr /F1 10 Tf ${utf16Hex('推測')} Tj ET'])),
+        refused('only pictures'),
+      );
+      // One scanned page among others is left out, and said so.
+      final text = await readPdf(pages([at(50, 700, '本文'), scan]));
+      expect(text.pages, hasLength(1));
+      expect(text.notes.single, startsWith('page 2: left out'));
+    });
+
+    test('damaged files, and ones that are no PDF', () async {
+      final good = pdfPages([at(50, 700, '本文')]);
+      for (final bytes in [
+        Uint8List(0),
+        latin1.encode('%PDF-1.7\nhello'),
+        Uint8List.sublistView(good, 0, 200),
+      ]) {
+        await expectLater(readPdf(bytes), throwsA(isA<PdfProblem>()));
+      }
+      // Without its table of contents a PDF can still be read.
+      expect(
+        await linesOf(latin1.encode(latin1.decode(good).split('xref').first)),
+        ['本文'],
+      );
+      // A part that cannot be unpacked is not left out silently.
+      final cut = pdfFile([
+        latin1.encode('<< /Type /Catalog /Pages 2 0 R >>'),
+        latin1.encode('<< /Type /Pages /Count 1 /Kids [3 0 R] >>'),
+        latin1.encode('<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>'),
+        pdfStream([0x78, 0x9c, 1, 2, 3, 4], '/Filter /FlateDecode'),
+      ]);
+      await expectLater(readPdf(cut), refused('damaged'));
+      // One that ends too early: its text stays, with a warning.
+      final random = Random(1);
+      final whole = zlib.encode(
+        latin1.encode(
+          at(50, 700, '本文') +
+              [
+                for (var i = 0; i < 3000; i++) '${random.nextInt(1 << 30)} g\n',
+              ].join(),
+        ),
+      );
+      final early = await readPdf(
+        pdfFile([
+          latin1.encode('<< /Type /Catalog /Pages 2 0 R >>'),
+          latin1.encode('<< /Type /Pages /Count 1 /Kids [3 0 R] >>'),
+          latin1.encode(
+            '<< /Type /Page /Parent 2 0 R /Contents 4 0 R '
+            '/Resources << /Font << /F1 $mincho >> >> >>',
+          ),
+          pdfStream(
+            whole.sublist(0, whole.length ~/ 2),
+            '/Filter /FlateDecode',
+          ),
+        ]),
+      );
+      expect(early.pages.single.lines, ['本文']);
+      expect(early.notes.single, contains('text may be missing'));
+    });
+
+    test('a password', () async {
+      final zero = '<${'00' * 32}>';
+      final pdf = pdfPages(
+        [at(50, 700, '本文')],
+        trailer:
+            '/ID [<00> <00>] /Encrypt << /Filter /Standard /V 1 /R 2 /P -4 '
+            '/O $zero /U $zero >>',
+      );
+      await expectLater(readPdf(pdf), refused('password'));
+    });
+  });
+
+  group('limits:', () {
+    test('pages', () async {
+      final pdf = pdfPages([for (var i = 0; i < 4; i++) at(50, 700, '本文')]);
+      await expectLater(
+        readPdf(pdf, limits: const PdfLimits(pages: 3)),
+        refused('more than 3 pages'),
+      );
+    });
+
+    Uint8List packed(List<int> data, String filter) => pdfFile([
+      latin1.encode('<< /Type /Catalog /Pages 2 0 R >>'),
+      latin1.encode('<< /Type /Pages /Count 1 /Kids [3 0 R] >>'),
+      latin1.encode('<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>'),
+      pdfStream(data, '/Filter $filter'),
+    ]);
+
+    test('a small file that unpacks to a large one', () async {
+      final data = zeros(80 << 20);
+      expect(data.length, lessThan(1 << 20));
+      await expectLater(
+        readPdf(packed(data, '/FlateDecode')),
+        refused('unpacks to far more'),
+      );
+    });
+
+    test('packed twice: the memory limit', () async {
+      await expectLater(
+        readPdf(
+          packed(zeros(600 << 20, times: 2), '[/FlateDecode /FlateDecode]'),
+          limits: const PdfLimits(memoryBytes: 200 << 20),
+        ),
+        refused('too much memory'),
+      );
+    });
+
+    test('a font that names billions of characters', () async {
+      final pdf = pdfPages(
+        ['BT /F1 10 Tf <0001> Tj ET'],
+        font: mincho
+            .replaceFirst('UniJIS-UTF16-H', 'Identity-H')
+            .replaceFirst('/Subtype', '/ToUnicode 5 0 R /Subtype'),
+        more: [
+          pdfStream(
+            latin1.encode(
+              '1 beginbfrange <00000000> <7fffffff> <0041> endbfrange',
+            ),
+          ),
+        ],
+      );
+      final text = await readPdf(
+        pdf,
+        limits: const PdfLimits(
+          memoryBytes: 400 << 20,
+          time: Duration(seconds: 20),
+        ),
+      );
+      expect(text.pages.single.lines, ['B']);
+    });
+
+    test('time: a busy reader is stopped', () async {
+      // About a million commands on each page.
+      final busy = '0 g ' * 1000000;
+      final clock = Stopwatch()..start();
+      await expectLater(
+        readPdf(
+          pdfPages([for (var i = 0; i < 60; i++) busy]),
+          limits: const PdfLimits(time: Duration(seconds: 1)),
+        ),
+        refused('not read within 1 s'),
+      );
+      expect(clock.elapsed, lessThan(const Duration(seconds: 20)));
+    });
+
+    test('a drawing that contains itself', () async {
+      final pdf = pdfPages(
+        ['/X Do'],
+        resources: '/XObject << /X 5 0 R >>',
+        more: [pdfStream(latin1.encode('/X Do /X Do'), '/Subtype /Form')],
+      );
+      await expectLater(readPdf(pdf), refused('holds too much'));
+    });
+  });
+
+  group('from the review:', () {
+    String show(String setup, String text) =>
+        'BT /F1 10 Tf $setup ${utf16Hex(text)} Tj ET\n';
+
+    test('narrow digits are not copies of each other', () async {
+      for (final setup in [
+        '35 Tz 50 700 Td',
+        '39 Tz -0.2 Tc 50 700 Td',
+        '3.5 0 0 10 50 700 Tm',
+      ]) {
+        expect(await linesOf(pdfPages([show(setup, '000-1122 定員1100人')])), [
+          '000-1122 定員1100人',
+        ]);
+      }
+    });
+
+    test('a page number goes, an emergency number stays', () async {
+      final text = await readPdf(
+        pdfPages([
+          for (var i = 0; i < 3; i++)
+            at(50, 700, '本文') + at(290, 20, '${i + 4}'),
+          at(50, 700, '救急の番号') + at(50, 40, '119'),
+          at(50, 760, '110') + at(50, 700, '警察'),
+          // They count along, but on two pages only.
+          for (final n in ['118', '119']) at(50, 700, '番号') + at(50, 40, n),
+          // Three that count along, but not in the margin.
+          for (var i = 0; i < 3; i++)
+            at(50, 780, '1月') + at(50, 700, '定員') + at(50, 400, '${120 + i}'),
+        ]),
+      );
+      expect(text.pages.map((p) => p.lines), [
+        ['本文'],
+        ['本文'],
+        ['本文'],
+        ['救急の番号', '119'],
+        ['110', '警察'],
+        ['番号', '118'],
+        ['番号', '119'],
+        for (var i = 0; i < 3; i++) ['1月', '定員', '${120 + i}'],
+      ]);
+    });
+
+    test('missing parts are named', () async {
+      Uint8List pages(String contents, {String kids = '3 0 R 5 0 R'}) =>
+          pdfFile([
+            latin1.encode('<< /Type /Catalog /Pages 2 0 R >>'),
+            latin1.encode(
+              '<< /Type /Pages /Count 2 /Kids [$kids] /Resources '
+              '<< /Font << /F1 $mincho >> >> >>',
+            ),
+            latin1.encode('<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>'),
+            pdfStream(latin1.encode(at(50, 700, '本文'))),
+            latin1.encode(
+              '<< /Type /Page /Parent 2 0 R /Contents $contents >>',
+            ),
+          ]);
+      for (final c in ['99 0 R', '(x)', '[99 0 R]']) {
+        final text = await readPdf(pages(c));
+        expect(text.notes, ['page 2: left out, damaged.'], reason: c);
+      }
+      expect(
+        (await readPdf(pages('[4 0 R 99 0 R]'))).notes.single,
+        startsWith('page 2: damaged, text may be missing'),
+      );
+      // A page that is missing from the list keeps its number.
+      final text = await readPdf(pages('4 0 R', kids: '99 0 R 3 0 R'));
+      expect(text.pages.single.number, 2);
+      expect(text.notes, ['page 1: left out, damaged.']);
+      // A group whose pages are missing.
+      expect(
+        (await readPdf(
+          pages('4 0 R', kids: '<< /Type /Pages /Kids 99 0 R >> 3 0 R'),
+        )).notes,
+        ['page 1: left out, damaged.'],
+      );
+      // A drawing that is not there.
+      expect(
+        (await readPdf(pdfPages(['${at(50, 700, '本文')}/X Do']))).notes.single,
+        contains('text may be missing'),
+      );
+    });
+
+    final image = pdfStream(
+      [0],
+      '/Type /XObject /Subtype /Image /Width 1 /Height 1 '
+      '/BitsPerComponent 8 /ColorSpace /DeviceGray',
+    );
+    Uint8List withImage(String content) => pdfPages(
+      [content],
+      resources:
+          '/XObject << /I 5 0 R >> '
+          '/ExtGState << /G << /ca 0.3 >> /M << /BM /Multiply >> '
+          '/N << /BM /Normal >> /A << /ca 1 >> >>',
+      more: [image],
+    );
+
+    test('a large picture beside text is named', () async {
+      final text = await readPdf(
+        withImage('${at(50, 750, '避難所一覧')}q 500 0 0 600 50 100 cm /I Do Q'),
+      );
+      expect(text.pages.single.lines, ['避難所一覧']);
+      expect(text.notes.single, contains('large pictures'));
+    });
+
+    test('text a scanner guessed, drawn under the scan', () async {
+      await expectLater(
+        readPdf(withImage('${at(50, 700, '避難所')}q 600 0 0 800 0 0 cm /I Do Q')),
+        refused('only pictures'),
+      );
+    });
+
+    test('text that is painted over or cut off is left out', () async {
+      final text = await readPdf(
+        withImage(
+          '${at(50, 700, '定員500人')}1 g 45 695 100 20 re f 0 g\n'
+          '${at(50, 700, '定員200人')}'
+          'q 0 0 300 650 re W n ${at(50, 600, '見える')}'
+          '${at(320, 600, '切れた')}Q\n',
+        ),
+      );
+      expect(text.pages.single.lines, ['定員200人', '見える']);
+      expect(text.notes.single, contains('was left out'));
+    });
+
+    test('a marker, a frame, a strike and a background hide nothing', () async {
+      final text = await readPdf(
+        withImage(
+          '1 1 0 rg 45 695 100 20 re f 0 g ${at(50, 700, '背景')}'
+          '${at(50, 660, '透ける')}q /G gs 45 655 100 20 re f Q\n'
+          '${at(50, 620, '重ねる')}q /M gs 45 615 100 20 re f Q\n'
+          '${at(50, 580, '枠の中')}40 570 200 30 re 41 571 198 28 re f*\n'
+          '${at(50, 540, '取り消し')}50 543 40 1 re f\n'
+          // One setting does not undo another.
+          '${at(50, 500, '透明のまま')}q /G gs /N gs 45 495 100 20 re f Q\n'
+          '${at(50, 460, '混ぜたまま')}q /M gs /A gs 45 455 100 20 re f Q\n'
+          // Lines apart are no box, and text can cut a shape out.
+          '20 400 m 300 400 l 20 750 m 300 750 l 20 760 m 300 760 l f\n'
+          'q BT /F1 10 Tf 7 Tr 50 300 Td ${utf16Hex('東')} Tj ET '
+          '0 0 600 800 re f Q\n',
+        ),
+      );
+      expect(text.pages.single.lines, [
+        '背景',
+        '透ける',
+        '重ねる',
+        '枠の中',
+        '取り消し',
+        '透明のまま',
+        '混ぜたまま',
+        // A pattern painted into the letters makes them visible.
+        '東',
+      ]);
+      expect(text.notes.single, contains('drawn over text'));
+    });
+
+    test('a page without text to see, and a round box on text', () async {
+      final text = await readPdf(
+        pdfPages([
+          '${at(50, 700, '定員500人')}'
+              '45 695 m 145 695 l 150 695 150 715 145 715 c 45 715 l f\n',
+          'q 0 0 10 10 re W n ${at(50, 700, '切れた')}Q',
+        ]),
+      );
+      expect(text.pages.single.lines, ['定員500人']);
+      expect(text.notes, [
+        startsWith('page 2: left out, all text is cut off'),
+        startsWith('page 1: something is drawn over text'),
+      ]);
+    });
+
+    test('a page with very many boxes is read', () async {
+      final text = await readPdf(
+        pdfPages([
+          at(50, 750, '避難所') +
+              [
+                for (var i = 0; i < 21000; i++)
+                  '${i % 100 * 5} ${i ~/ 100 * 3} 3 3 re f\n',
+              ].join(),
+        ]),
+      );
+      expect(text.pages.single.lines, ['避難所']);
+      expect(text.notes.single, contains('drawn over text'));
+    });
+
+    test('lines of a cell are never joined silently', () async {
+      Future<PdfText> cells(List<(int, String)> a, List<(int, String)> b) =>
+          readPdf(
+            pdfPages([
+              [
+                for (final y in [700, 600]) rule(50, y, 350, y),
+                for (final x in [50, 200, 350]) rule(x, 600, x, 700),
+                for (final (y, t) in a) at(55, y, t),
+                for (final (y, t) in b) at(205, y, t),
+              ].join(),
+            ]),
+          );
+      // Only one row has a number.
+      var text = await cells([(680, '東小学校'), (640, '西小学校')], [(680, '１２０人')]);
+      expect(text.pages.single.lines, ['東小学校 / 西小学校 | １２０人']);
+      expect(text.notes.single, contains('several rows'));
+      // Lines that fill the cell.
+      text = await cells(
+        [(680, '第一東部小学校体育館前広場'), (640, '第二西部中学校体育館前広場')],
+        [(680, '東町一丁目'), (640, '西町三丁目')],
+      );
+      expect(text.pages.single.lines, [
+        '第一東部小学校体育館前広場 / 第二西部中学校体育館前広場 | 東町一丁目 / 西町三丁目',
+      ]);
+      expect(text.notes.single, contains('several rows'));
+      // The number stands between them: one school or two, nobody can tell.
+      text = await cells([(660, '東小学校'), (640, '西小学校')], [(650, '１２０人')]);
+      expect(text.pages.single.lines, ['東小学校 / 西小学校 | １２０人']);
+      expect(text.notes.single, contains('several rows'));
+      // Sentences go on in the next line.
+      text = await cells(
+        [(660, '大雨のとき、川の近くには行'), (640, 'かないでください。')],
+        [(650, '洪水')],
+      );
+      expect(text.pages.single.lines, ['大雨のとき、川の近くには行かないでください。 | 洪水']);
+      // A district written downwards beside two ruled rows.
+      expect(
+        await linesOf(
+          pdfPages([
+            [
+              for (final y in [700, 600]) rule(50, y, 350, y),
+              rule(80, 650, 350, 650),
+              for (final x in [50, 80, 350]) rule(x, 600, x, 700),
+              at(55, 670, '玉'),
+              at(55, 620, '津'),
+              at(85, 670, '東小学校'),
+              at(85, 620, '西小学校'),
+            ].join(),
+          ]),
+        ),
+        ['玉津 | 東小学校', '玉津 | 西小学校'],
+      );
+    });
+
+    test(
+      'rows without a line between them are kept apart, and named',
+      () async {
+        final text = await readPdf(
+          pdfPages([
+            [
+              for (final y in [700, 600]) rule(50, y, 350, y),
+              for (final x in [50, 200, 350]) rule(x, 600, x, 700),
+              at(55, 680, '東小学校'),
+              at(55, 640, '西小学校'),
+              at(205, 680, '１２０'),
+              at(205, 640, '８０'),
+            ].join(),
+          ]),
+        );
+        expect(text.pages.single.lines, ['東小学校 / 西小学校 | １２０ / ８０']);
+        expect(text.notes.single, contains('several rows'));
+      },
+    );
+
+    test('dotted lines divide rows', () async {
+      final text = await readPdf(
+        pdfPages([
+          [
+            for (final y in [700, 600]) rule(50, y, 350, y),
+            for (final x in [50, 200, 350]) rule(x, 600, x, 700),
+            for (var x = 50; x < 350; x += 6) rule(x, 650, x + 2, 650),
+            at(55, 680, '東小学校'),
+            at(55, 620, '西小学校'),
+            at(205, 685, '１２０'),
+            at(205, 665, '３０'),
+            at(205, 620, '８０'),
+          ].join(),
+        ]),
+      );
+      expect(text.pages.single.lines, ['東小学校 | １２０ / ３０', '西小学校 | ８０']);
+    });
+
+    test('notes on top of a page and text on its side are named', () async {
+      final pdf = pdfFile([
+        latin1.encode('<< /Type /Catalog /Pages 2 0 R >>'),
+        latin1.encode('<< /Type /Pages /Count 1 /Kids [3 0 R] >>'),
+        latin1.encode(
+          '<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources '
+          '<< /Font << /F1 $mincho >> >> /Annots [<< /Subtype /FreeText '
+          '/Contents (CLOSED) >>] >>',
+        ),
+        pdfStream(
+          latin1.encode(
+            '${at(50, 700, '東小学校と西小学校')}'
+            'BT /F1 10 Tf 0 1 -1 0 40 600 Tm ${utf16Hex('中央')} Tj ET',
+          ),
+        ),
+      ]);
+      final text = await readPdf(pdf);
+      expect(text.pages.single.lines, ['東小学校と西小学校', '中央']);
+      expect(text.notes, [
+        contains('notes, stamps'),
+        contains('text on its side'),
+      ]);
+    });
+
+    test('codes of other lengths are not cut at the wrong place', () async {
+      Future<PdfText> read(String space, String codes) => readPdf(
+        pdfPages(
+          ['BT /F1 10 Tf 50 700 Td <$codes> Tj ET'],
+          font: mincho
+              .replaceFirst('/UniJIS-UTF16-H', '6 0 R')
+              .replaceFirst('/Subtype', '/ToUnicode 5 0 R /Subtype'),
+          more: [
+            pdfStream(
+              latin1.encode(
+                '1 beginbfrange <3031> <3039> [<6771> <897f> <d842dfb7>] '
+                'endbfrange',
+              ),
+            ),
+            pdfStream(
+              latin1.encode('1 begincodespacerange $space endcodespacerange'),
+            ),
+          ],
+        ),
+      );
+      expect((await read('<0000> <ffff>', '303130323033')).pages.single.lines, [
+        '東西𠮷',
+      ]);
+      expect((await read('<00> <ff>', '3031')).pages.single.lines, ['\ufffd']);
+      expect((await read('<0000> <ffff>', '303130')).pages.single.lines, [
+        '東\ufffd',
+      ]);
+    });
+
+    test('names of characters, widths, and lists of characters', () async {
+      expect(
+        await linesOf(
+          pdfPages(
+            ['BT /F1 10 Tf 50 700 Td <4142438a> Tj 60 0 Td (D) Tj ET'],
+            font:
+                '<< /Type /Font /Subtype /Type1 /BaseFont /A /FirstChar 65 '
+                '/Widths [500 500 500] /Encoding << /BaseEncoding '
+                '/MacRomanEncoding /Differences [65 /Euro /uni6771 /b] >> >>',
+          ),
+        ),
+        ['€東bä | D'],
+      );
+    });
+
+    test('a part that a first look misses is still limited', () async {
+      final data = zeros(80 << 20);
+      final whole = pdfFile([
+        latin1.encode('<< /Type /Catalog /Pages 2 0 R >>'),
+        latin1.encode('<< /Type /Pages /Count 1 /Kids [3 0 R] >>'),
+        latin1.encode('<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>'),
+        pdfStream(data, '/Filter /FlateDecode % /Subtype /Image\n'),
+      ]);
+      await expectLater(readPdf(whole), refused('holds too much'));
+    });
+  });
+
+  group('draft', () {
+    late HttpServer server;
+    late String base;
+    setUp(() async {
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      base = 'http://127.0.0.1:${server.port}';
+      server.listen((req) async {
+        final r = req.response;
+        switch (req.uri.path) {
+          case '/a.pdf':
+            r.headers.set('content-type', 'application/pdf');
+            r.add(
+              pdfPages([at(50, 750, '# 避難所一覧') + at(50, 700, '#7119'), _table]),
+            );
+          case '/unnamed.pdf':
+            r.headers.set('content-type', 'application/octet-stream');
+            r.add(pdfPages([at(50, 750, '避難所一覧')]));
+          case '/zip':
+            r.headers.set('content-type', 'application/octet-stream');
+            r.write('PK');
+          case '/large.pdf':
+            r.headers.set('content-type', 'application/pdf');
+            r.add(Uint8List(maxPageBytes + 1));
+        }
+        await r.close().catchError((Object _) {});
+      });
+    });
+    tearDown(() => server.close(force: true));
+
+    test('from an address: passages by page, short ones too', () async {
+      final notes = <String>[];
+      final d = await makeDraft(
+        id: 'jp.city.sample',
+        publisher: 'サンプル市',
+        sources: ['$base/a.pdf'],
+        onNote: notes.add,
+      );
+      final source = (d['sources'] as List).single as Map;
+      expect(source['url'], '$base/a.pdf');
+      expect(source['title'], '# 避難所一覧');
+      expect(
+        [
+          for (final p in d['passages'] as List)
+            ((p as Map)['heading'], p['text']),
+        ],
+        [
+          ('1ページ', '# 避難所一覧\n#7119'),
+          (
+            '2ページ',
+            '地区 | 避難所 | 電話 | 収容人数\n'
+                '中央 | みなと小学校 / 体育館 | 000-111 | 350\n'
+                '中央 | 東公民館 | | 80',
+          ),
+        ],
+      );
+      expect(notes.single, contains('page 2: table cells'));
+      expect(draftProblems(d), isEmpty);
+    });
+
+    test('PDFs without a name for their type; other files', () async {
+      expect((await readPage('$base/unnamed.pdf')).pdf!.title, '避難所一覧');
+      Matcher error(String text) => throwsA(
+        isA<PageError>().having((e) => e.message, 'm', contains(text)),
+      );
+      await expectLater(readPage('$base/zip'), error('not a web page or PDF'));
+      await expectLater(readPage('$base/large.pdf'), error('larger than 5 MB'));
+    });
+  });
+}
