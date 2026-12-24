@@ -434,9 +434,13 @@ class _Cell {
   @override
   int get hashCode => Object.hash(top, bottom, left, right);
 
-  /// Whether [other], of another grid, has the same lines above and below.
+  /// Whether [other], of another grid, has the same lines above and below,
+  /// and no shorter line was passed over for it.
   bool isAt(_Cell? other) =>
-      other != null && other.upper == upper && other.lower == lower;
+      other != null &&
+      !other.stretched &&
+      other.upper == upper &&
+      other.lower == lower;
 
   /// The height of its text.
   late final double textUpper = glyphs

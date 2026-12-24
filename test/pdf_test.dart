@@ -1200,6 +1200,15 @@ void main() {
           '南小学校 | 113',
         ], reason: '$from');
       }
+      // A line that nearly fills one column, and none in the other.
+      final left = await readPdf(
+        pdfPages([
+          '${box([50, 200, 350])}${rule(60, 640, 190, 640)}'
+              '${at(55, 680, '東小学校')}${at(205, 636, '111')}'
+              '${at(55, 600, '西小学校')}',
+        ]),
+      );
+      expect(left.pages.single.lines, ['東小学校', '111', '西小学校']);
       // One that nearly reaches the middle is an edge, and nothing is open.
       final near = await readPdf(
         pdfPages([
@@ -1295,7 +1304,7 @@ void main() {
     test('text beyond a shorter line does not make a table', () async {
       // An upright line cuts the heading: the frame is no table, however
       // much text with a line under it stands below.
-      final row = 'あ' * 28;
+      final row = 'あ' * 26;
       final text = await readPdf(
         pdfPages([
           [
@@ -1305,7 +1314,7 @@ void main() {
             at(80, 670, '避難所の一覧表'),
             for (var i = 0; i < 4; i++)
               at(60, 635 - 14 * i, row) +
-                  rule(60, 633 - 14 * i, 340, 633 - 14 * i),
+                  rule(60, 633 - 14 * i, 320, 633 - 14 * i),
           ].join(),
         ]),
       );
