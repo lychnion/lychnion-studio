@@ -186,12 +186,12 @@ bool _beside(
   return false;
 }
 
-/// Whether an edge that was looked for beyond a shorter line can be wrong, as
+/// Whether an edge beyond a shorter line or an underline can be wrong, as
 /// that line may be the edge: the cell reaches over several rows, or its text
 /// stands higher or lower than all text of a cell beside it.
 bool _overRows(List<_Cell> table) => table.any(
   (a) =>
-      a.stretched &&
+      a.guessed > 0 &&
       table.any(
         (b) =>
             b.upper < a.upper + 1 &&

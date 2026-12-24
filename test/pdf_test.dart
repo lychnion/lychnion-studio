@@ -1209,6 +1209,28 @@ void main() {
         ]),
       );
       expect(left.pages.single.lines, ['東小学校', '111', '西小学校']);
+      // Words that fill their columns, so that the lines between the rows look
+      // like underlines; the first row has no number, the second no name.
+      for (final (lines, apart) in [
+        (rule(56, 686, 100, 686) + rule(112, 686, 144, 686), true),
+        // Exactly as long as the words.
+        (rule(58, 686, 98, 686) + rule(113, 686, 143, 686), true),
+        // Nearer to the words, like an underline: only the note is left.
+        (rule(58, 687, 98, 687) + rule(113, 687, 143, 687), false),
+        (rule(58, 686, 98, 686), false),
+      ]) {
+        final full = await readPdf(
+          pdfPages([
+            '50 672 100 28 re S\n${rule(106, 672, 106, 700)}$lines'
+                '${at(58, 689.5, '東小学校')}${at(113, 675.5, '２２２')}',
+          ]),
+        );
+        if (apart) {
+          expect(full.pages.single.lines, ['東小学校', '２２２']);
+        } else {
+          expect(full.notes.single, contains('columns or a table'));
+        }
+      }
       // One that nearly reaches the middle is an edge, and nothing is open.
       final near = await readPdf(
         pdfPages([
