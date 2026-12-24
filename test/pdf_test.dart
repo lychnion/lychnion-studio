@@ -1217,6 +1217,7 @@ void main() {
         (rule(58, 686, 98, 686) + rule(113, 686, 143, 686), true),
         // Nearer to the words, like an underline: only the note is left.
         (rule(58, 687, 98, 687) + rule(113, 687, 143, 687), false),
+        (rule(58, 687, 98, 687), false),
         (rule(58, 686, 98, 686), false),
       ]) {
         final full = await readPdf(
