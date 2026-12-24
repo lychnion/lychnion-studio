@@ -24,8 +24,8 @@ final _windowsDevice = RegExp(
 );
 
 /// What is wrong with [id], or null. The app's rule for signed records
-/// (lychnion_format, `_safeName`): the same file on every system, so the
-/// desktop app signs the guide.
+/// (lychnion_format, `_safeName`): the same file on every system. The app
+/// may still refuse an id that is taken on that computer.
 String? _idProblem(String id) {
   if (!_id.hasMatch(id)) {
     return 'letters, digits, . _ - (at most 121, not starting with a dot)';

@@ -37,9 +37,9 @@ not filed.
   `https-certificates-checked`; the proxy picked from the environment is a
   deliberate side effect in §1.5, §1.8 and §1.9.
   `key-guidance-matches-app` became security-critical. Two claimed
-  properties are not fully kept by today's code or docs, and say so:
+  properties were not fully kept by the code or docs of that day:
   `draft-shape-before-build` (issue 1 below) and `key-guidance-matches-app`
-  (issue 19).
+  (issue 19). Both are fixed since.
 - The app model (`lychnion/lychnion`, bound to `be565e8`) is the sibling:
   signing, the desktop app, the publisher key in use, key statements,
   attestations and phones stay there. This model takes the part its §1.3

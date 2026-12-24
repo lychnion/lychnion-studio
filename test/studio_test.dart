@@ -399,6 +399,7 @@ void main() {
       'Aux.kobe',
       'com1.x',
       'lpt0',
+      'PRN.x',
       'x.',
       'x..',
       '.x',
@@ -416,6 +417,10 @@ void main() {
       );
       expect(tmp.listSync(), isEmpty, reason: id);
     }
+    // Each says why.
+    expect(draftProblems({...good, 'id': 'x.'}).single, contains('end with'));
+    expect(draftProblems({...good, 'id': 'con.x'}).single, contains('"con"'));
+    expect(draftProblems({...good, 'id': '.x'}).single, contains('letters'));
     // Only the first part counts, and only as a whole word.
     for (final id in ['nullable', 'jp.con', 'com10', 'console.x', 'a' * 121]) {
       expect(draftProblems({...good, 'id': id}), isEmpty, reason: id);
