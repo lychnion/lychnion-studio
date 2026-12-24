@@ -799,6 +799,19 @@ void main() {
         ('$lines$sides$text', 'one column'),
         ('$lines$text', 'only lines between the rows'),
         ('50 628 350 72 re S $text', 'a frame around all'),
+        (
+          [
+            text,
+            for (final (i, r) in rows.indexed)
+              rule(55, 684 - 18 * i, 55 + 10 * r.length, 684 - 18 * i),
+          ].join(),
+          'each underlined',
+        ),
+
+        (
+          '50 628 350 172 re S ${rule(60, 720, 300, 720)}$text',
+          'a frame with a shorter line under its heading',
+        ),
       ]) {
         final pdf = await readPdf(pdfPages([page]));
         expect(pdf.pages.single.lines, rows, reason: reason);
@@ -871,6 +884,33 @@ void main() {
           'long lines of different lengths',
           [first, end, second.substring(1), '', third.substring(2)],
         ),
+        (
+          'names with their addresses in brackets',
+          [
+            'あおばこどもえん（東京都千代田区霞が関一丁目二番三号中央合同庁舎）',
+            'ひまわりほいくえん（大阪府大阪市北区中之島一丁目三番二十号別館内）',
+            'さくらのもり（北海道札幌市中央区北三条西六丁目一番地本庁舎一階北）',
+            'みどりのいえ。',
+          ],
+        ),
+        (
+          'the same with a word after the brackets',
+          [
+            'あおばこどもえん（東京都千代田区霞が関一丁目二番三号中央庁舎）の中',
+            'ひまわりほいくえん（大阪府大阪市北区中之島一丁目三番二十号）の一階',
+            'さくらのもり（北海道札幌市中央区北三条西六丁目一番地本庁舎）のとこ',
+            'みどりのいえ。',
+          ],
+        ),
+        (
+          'entries that end with a short note',
+          [
+            'こどもたちがあそぶひろばのとなりにあるあおばのいえのなか（二階）',
+            'ひまわりがたくさんさくおかのうえのほいくえんのにわとへや（東側）',
+            'さくらのもりのみずうみのそばにあるおおきなやねのあるいえ（一階）',
+            'みどりのいえ。',
+          ],
+        ),
       ]) {
         expect(await read(rows), [
           for (final r in rows)
@@ -941,6 +981,159 @@ void main() {
         ]),
       );
       expect(entries.pages.single.lines, [first, second, entry, last]);
+    });
+
+    test('a line shorter than its cell is not the edge of a row', () async {
+      // A table of two columns, [side] wide the first; [open]: no outer sides.
+      Future<PdfText> table(
+        List<(num, String)> names,
+        String extra, {
+        num side = 200,
+        bool open = false,
+      }) => readPdf(
+        pdfPages([
+          [
+            for (final y in [700, 670, 630]) rule(50, y, 350, y),
+            for (final x in open ? [side] : [50, side, 350])
+              rule(x, 630, x, 700),
+            at(55, 680, '避難所'),
+            at(side + 5, 680, '電話'),
+            for (final (y, n) in names) at(55, y, n),
+            at(side + 5, 646, '119'),
+            extra,
+          ].join(),
+        ]),
+      );
+      const one = [(646, '中央小学校')];
+      const two = [(653, '中央小学校'), (638, '体育館')];
+      for (final (reason, extra) in [
+        ('underlined', rule(55, 644, 105, 644)),
+        ('underlined further than the word', rule(55, 644, 140, 644)),
+        ('crossed out', rule(55, 650, 105, 650)),
+        ('the number underlined', rule(205, 644, 220, 644)),
+        ('the heading underlined', rule(55, 678, 85, 678)),
+        ('two lines', rule(55, 644, 105, 644) + rule(55, 640, 140, 640)),
+      ]) {
+        for (final open in [false, true]) {
+          final text = await table(one, extra, open: open);
+          expect(text.pages.single.lines, [
+            '避難所 | 電話',
+            '中央小学校 | 119',
+          ], reason: reason);
+          expect(text.notes, isEmpty, reason: reason);
+        }
+      }
+      // A wrapped name with each line underlined is still one cell, also when
+      // the lines nearly fill it.
+      final under = rule(55, 651, 105, 651) + rule(55, 636, 85, 636);
+      for (final (side, open) in [(200, false), (200, true), (109, false)]) {
+        final text = await table(two, under, side: side, open: open);
+        expect(text.pages.single.lines, [
+          '避難所 | 電話',
+          '中央小学校 / 体育館 | 119',
+        ], reason: '$side $open');
+        expect(text.notes.single, contains('several rows'));
+      }
+      final longer = await table(two, rule(55, 650, 140, 650), open: true);
+      expect(longer.pages.single.lines, contains('中央小学校 / 体育館 | 119'));
+      // A line drawn up to the sides, or nearly, divides rows, also when it is
+      // as long as the word.
+      for (final (side, open, line) in [
+        (109, false, rule(50, 650, 109, 650)),
+        (109, false, rule(51, 650, 108, 650)),
+        (109, false, rule(51, 650, 105, 650)),
+        (109, false, rule(55, 650, 108, 650)),
+        (105, true, rule(55, 650, 105, 650)),
+      ]) {
+        final rows = await table(two, line, side: side, open: open);
+        expect(rows.pages.single.lines, [
+          '避難所 | 電話',
+          '中央小学校 | 119',
+          '体育館 | 119',
+        ], reason: line);
+      }
+    });
+
+    test('an edge beyond a shorter line does not cut a word', () async {
+      final text = await readPdf(
+        pdfPages([
+          [
+            for (final y in [700, 600]) rule(50, y, 350, y),
+            for (final x in [50, 200, 350]) rule(x, 600, x, 700),
+            rule(55, 650, 150, 650),
+            at(55, 680, '東小学校'),
+            at(205, 680, '１２０人'),
+            at(160, 620, '市役所の電話番号'),
+            // Much other text, so that one cut word is little of it.
+            for (var i = 0; i < 9; i++)
+              at(205, 690 - 6 * i, '１２３４５６７８９０人', size: 5),
+          ].join(),
+        ]),
+      );
+      expect(text.pages.single.lines, contains('市役所の電話番号'));
+      expect(text.notes.single, contains('columns or a table'));
+    });
+
+    test('a character missing in its row is named', () async {
+      final text = await readPdf(
+        pdfPages([
+          [
+            for (final y in [700, 670, 640]) rule(50, y, 350, y),
+            for (final x in [50, 200, 350]) rule(x, 640, x, 700),
+            at(55, 680, '避難所') + at(205, 680, '電話'),
+            at(55, 650, '東小学校') + at(222, 650, '119'),
+            // The number has a frame of its own.
+            '210 645 40 18 re S\n',
+          ].join(),
+        ]),
+      );
+      expect(text.pages.single.lines, ['避難所 | 電話', '東小学校', '119']);
+      expect(text.notes.single, contains('columns or a table'));
+    });
+
+    test('tables whose lines do not show the cells are named', () async {
+      const names = ['第一東部小学校体育館', '第二西部中学校体育館', '県立南高校武道館前庭'];
+      // Upright lines through the names.
+      var text = await readPdf(
+        pdfPages([
+          [
+            for (final y in [700, 670, 640, 610]) rule(50, y, 350, y),
+            for (final x in [50, 200, 350]) rule(x, 610, x, 700),
+            for (final (i, n) in names.indexed) at(150, 680 - 30 * i, n),
+            at(300, 680, '１'),
+          ].join(),
+        ]),
+      );
+      for (final n in names) {
+        expect(text.pages.single.lines.join('/'), contains(n));
+      }
+      expect(text.notes.single, contains('columns or a table'));
+
+      // Lines only between the rows, the numbers beside wrapped names.
+      Future<PdfText> flat(List<num> ys, String more) => readPdf(
+        pdfPages([
+          [
+            for (final y in ys) rule(50, y, 350, y),
+            at(55, 680, '避難所'),
+            at(205, 680, '電話'),
+            at(55, 655, '第一小学校'),
+            at(205, 648, '119'),
+            at(55, 640, '体育館'),
+            more,
+          ].join(),
+        ]),
+      );
+      text = await flat([700, 670, 630], '');
+      expect(text.notes.single, contains('columns or a table'));
+      // A line of text with a gap elsewhere is no table.
+      for (final (ys, more) in [
+        ([700, 670], ''),
+        ([700, 300, 200], ''),
+        ([660, 640, 630], ''),
+      ]) {
+        text = await flat(ys, more);
+        expect(text.notes, isEmpty, reason: '$ys');
+      }
     });
 
     test('a table with lines through its words is not joined either', () async {
