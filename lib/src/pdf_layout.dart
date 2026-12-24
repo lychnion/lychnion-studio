@@ -20,7 +20,7 @@ const lineMark = ' / ';
 /// The lines of a page; whether it has columns without ruled lines, for
 /// which nobody can tell from the PDF what belongs to one row; whether a
 /// character seems to be drawn as a picture; and whether cells side by side
-/// have several lines each ([lineMark]).
+/// have several lines ([lineMark]).
 typedef PageLines = ({
   List<String> lines,
   bool looseColumns,
@@ -98,7 +98,7 @@ PageLines layOut(PageContent page) {
         if (l.trim().isNotEmpty) l.trim(),
     ],
     looseColumns: bands.length >= 2,
-    stacked: cells.any((c) => c.stacked),
+    stacked: tableOf.keys.any((c) => c.text.contains(lineMark)),
     drawn: _drawnCharacter(page, glyphs),
   );
 }
@@ -168,7 +168,7 @@ List<Glyph> _readable(List<Glyph> glyphs) {
               (o.x - g.x).abs() < 0.2 * g.size &&
               // Narrow digits: the same one twice is no copy.
               (g.vertical ||
-                  (o.x - g.x).abs() <= 0.3 * math.min(o.width, g.width)) &&
+                  (o.x - g.x).abs() <= 0.45 * math.min(o.width, g.width)) &&
               (o.y - g.y).abs() < 0.2 * g.size,
         );
     if (copy) continue;
@@ -252,44 +252,50 @@ class _Cell {
   @override
   int get hashCode => Object.hash(top, bottom, left, right);
 
-  /// Its lines can be rows of their own: a cell beside it has lines at the
-  /// same heights.
+  /// Its lines can be rows of their own.
   bool stacked = false;
 
   late final lines = _sortedLines(glyphs);
 
-  /// Whether each line but the last fills the cell, so that the text had to
-  /// wrap.
-  late final bool wraps = () {
-    if (right < 0) return false;
-    final edge = grid.verticals[right].at;
-    return lines
-        .take(math.max(0, lines.length - 1))
-        .every((l) => l.right > edge - 1.7 * l.size);
-  }();
+  /// Sentences: their full lines go on in the next one.
+  late final bool _prose = lines.any((l) => l.text.contains(RegExp('[。、]')));
 
-  /// Whether [l] is a line of running text that had to wrap: a full line of
-  /// more than ten kanji.
+  /// Whether [l] is a full line of more than ten kanji.
   bool _long(_CellLine l) =>
       right >= 0 &&
       l.right > grid.verticals[right].at - 1.7 * l.size &&
       l.right - l.left > 10 * l.size;
 
-  /// Whether this and [o] have two lines at the same heights, and not both
-  /// because their text wraps.
-  bool level(_Cell o) =>
-      !(wraps && o.wraps) &&
-      lines.where((l) {
-            return o.lines.any((k) => (k.y - l.y).abs() < 0.4 * l.size);
-          }).length >
-          1;
+  /// Whether the cells [beside] this one show that its lines are one text
+  /// that wrapped: one has its text between two of them, or ruled rows
+  /// stand beside it (a district and its shelters), and none has text at the
+  /// height of one of them. A name written downwards, one character in each
+  /// line, beside ruled rows is always one text.
+  bool wrapped(Iterable<_Cell> beside) {
+    // Two cells above each other.
+    final first = <double, _Cell>{};
+    var spans = false;
+    for (final o in beside) {
+      final f = first.putIfAbsent(o.start, () => o);
+      spans = spans || f.lower >= o.upper - 1 || o.lower >= f.upper - 1;
+    }
+    if (spans && lines.every((l) => l.text.runes.length == 1)) return true;
+    var between = spans;
+    for (final o in beside) {
+      for (final k in o.lines) {
+        if (lines.any((l) => (k.y - l.y).abs() < 0.3 * l.size)) return false;
+        between = between || k.y < lines.first.y && k.y > lines.last.y;
+      }
+    }
+    return between;
+  }
 
   late final String text = () {
     var out = '';
     for (final (i, l) in lines.indexed) {
       if (i == 0) {
         out = l.text;
-      } else if (stacked && !_long(lines[i - 1])) {
+      } else if (stacked && !(_prose && _long(lines[i - 1]))) {
         out = '$out$lineMark${l.text}';
       } else if (_digit.hasMatch(out[out.length - 1]) &&
           _digit.hasMatch(l.text[0])) {
@@ -427,17 +433,14 @@ List<List<_Cell>> _tables(Set<_Cell> cells) {
 
 /// The rows of a table from top to bottom.
 Iterable<String> _rows(List<_Cell> table) sync* {
-  final several = [
-    for (final c in table)
-      if (c.lines.length > 1) c,
-  ];
-  for (final a in several) {
-    a.stacked = several.any(
-      (b) =>
-          a != b &&
-          math.min(a.upper, b.upper) - math.max(a.lower, b.lower) > 1 &&
-          a.level(b),
-    );
+  for (final a in table) {
+    if (a.lines.length < 2) continue;
+    a.stacked = !a.wrapped([
+      for (final b in table)
+        if (a != b &&
+            math.min(a.upper, b.upper) - math.max(a.lower, b.lower) > 1)
+          b,
+    ]);
   }
   final filled = [
     for (final c in table)

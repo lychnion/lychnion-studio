@@ -510,6 +510,11 @@ void main() {
             at(50, 700, '本文') + at(290, 20, '${i + 4}'),
           at(50, 700, '救急の番号') + at(50, 40, '119'),
           at(50, 760, '110') + at(50, 700, '警察'),
+          // They count along, but on two pages only.
+          for (final n in ['118', '119']) at(50, 700, '番号') + at(50, 40, n),
+          // Three that count along, but not in the margin.
+          for (var i = 0; i < 3; i++)
+            at(50, 780, '1月') + at(50, 700, '定員') + at(50, 400, '${120 + i}'),
         ]),
       );
       expect(text.pages.map((p) => p.lines), [
@@ -518,6 +523,9 @@ void main() {
         ['本文'],
         ['救急の番号', '119'],
         ['110', '警察'],
+        ['番号', '118'],
+        ['番号', '119'],
+        for (var i = 0; i < 3; i++) ['1月', '定員', '${120 + i}'],
       ]);
     });
 
@@ -547,6 +555,13 @@ void main() {
       final text = await readPdf(pages('4 0 R', kids: '99 0 R 3 0 R'));
       expect(text.pages.single.number, 2);
       expect(text.notes, ['page 1: left out, damaged.']);
+      // A group whose pages are missing.
+      expect(
+        (await readPdf(
+          pages('4 0 R', kids: '<< /Type /Pages /Kids 99 0 R >> 3 0 R'),
+        )).notes,
+        ['page 1: left out, damaged.'],
+      );
       // A drawing that is not there.
       expect(
         (await readPdf(pdfPages(['${at(50, 700, '本文')}/X Do']))).notes.single,
@@ -563,7 +578,8 @@ void main() {
       [content],
       resources:
           '/XObject << /I 5 0 R >> '
-          '/ExtGState << /G << /ca 0.3 >> /M << /BM /Multiply >> >>',
+          '/ExtGState << /G << /ca 0.3 >> /M << /BM /Multiply >> '
+          '/N << /BM /Normal >> /A << /ca 1 >> >>',
       more: [image],
     );
 
@@ -602,11 +618,103 @@ void main() {
           '${at(50, 660, '透ける')}q /G gs 45 655 100 20 re f Q\n'
           '${at(50, 620, '重ねる')}q /M gs 45 615 100 20 re f Q\n'
           '${at(50, 580, '枠の中')}40 570 200 30 re 41 571 198 28 re f*\n'
-          '${at(50, 540, '取り消し')}50 543 40 1 re f\n',
+          '${at(50, 540, '取り消し')}50 543 40 1 re f\n'
+          // One setting does not undo another.
+          '${at(50, 500, '透明のまま')}q /G gs /N gs 45 495 100 20 re f Q\n'
+          '${at(50, 460, '混ぜたまま')}q /M gs /A gs 45 455 100 20 re f Q\n'
+          // Lines apart are no box, and text can cut a shape out.
+          '20 400 m 300 400 l 20 750 m 300 750 l 20 760 m 300 760 l f\n'
+          'q BT /F1 10 Tf 7 Tr 50 300 Td ${utf16Hex('東')} Tj ET '
+          '0 0 600 800 re f Q\n',
         ),
       );
-      expect(text.pages.single.lines, ['背景', '透ける', '重ねる', '枠の中', '取り消し']);
+      expect(text.pages.single.lines, [
+        '背景',
+        '透ける',
+        '重ねる',
+        '枠の中',
+        '取り消し',
+        '透明のまま',
+        '混ぜたまま',
+      ]);
       expect(text.notes, isEmpty);
+    });
+
+    test('a page without text to see, and a round box on text', () async {
+      final text = await readPdf(
+        pdfPages([
+          '${at(50, 700, '定員500人')}'
+              '45 695 m 145 695 l 150 695 150 715 145 715 c 45 715 l f\n',
+          'q 0 0 10 10 re W n ${at(50, 700, '切れた')}Q',
+        ]),
+      );
+      expect(text.pages.single.lines, ['定員500人']);
+      expect(text.notes, [
+        startsWith('page 2: left out, all text is cut off'),
+        startsWith('page 1: something is drawn over text'),
+      ]);
+    });
+
+    test('a page with very many boxes is read', () async {
+      final text = await readPdf(
+        pdfPages([
+          at(50, 750, '避難所') +
+              [
+                for (var i = 0; i < 21000; i++)
+                  '${i % 100 * 5} ${i ~/ 100 * 3} 3 3 re f\n',
+              ].join(),
+        ]),
+      );
+      expect(text.pages.single.lines, ['避難所']);
+      expect(text.notes.single, contains('drawn over text'));
+    });
+
+    test('lines of a cell are only joined when it is sure', () async {
+      Future<PdfText> cells(List<(int, String)> a, List<(int, String)> b) =>
+          readPdf(
+            pdfPages([
+              [
+                for (final y in [700, 600]) rule(50, y, 350, y),
+                for (final x in [50, 200, 350]) rule(x, 600, x, 700),
+                for (final (y, t) in a) at(55, y, t),
+                for (final (y, t) in b) at(205, y, t),
+              ].join(),
+            ]),
+          );
+      // Only one row has a number.
+      var text = await cells([(680, '東小学校'), (640, '西小学校')], [(680, '１２０人')]);
+      expect(text.pages.single.lines, ['東小学校 / 西小学校 | １２０人']);
+      expect(text.notes.single, contains('several rows'));
+      // Lines that fill the cell.
+      text = await cells(
+        [(680, '第一東部小学校体育館前広場'), (640, '第二西部中学校体育館前広場')],
+        [(680, '東町一丁目'), (640, '西町三丁目')],
+      );
+      expect(text.pages.single.lines, [
+        '第一東部小学校体育館前広場 / 第二西部中学校体育館前広場 | 東町一丁目 / 西町三丁目',
+      ]);
+      expect(text.notes.single, contains('several rows'));
+      // The number stands between them: one row.
+      text = await cells([(660, '東小学校'), (640, '体育館')], [(650, '１２０人')]);
+      expect(text.pages.single.lines, ['東小学校体育館 | １２０人']);
+      expect(text.notes, isEmpty);
+      // A district written downwards beside two ruled rows.
+      expect(
+        await linesOf(
+          pdfPages([
+            [
+              for (final y in [700, 600]) rule(50, y, 350, y),
+              rule(80, 650, 350, 650),
+              for (final x in [50, 80, 350]) rule(x, 600, x, 700),
+              at(55, 670, '玉'),
+              at(55, 620, '津'),
+              at(85, 670, '東小学校'),
+              at(85, 620, '西小学校'),
+            ].join(),
+          ]),
+        ),
+        ['玉津 | 東小学校', '玉津 | 西小学校'],
+      );
     });
 
     test(
@@ -629,7 +737,7 @@ void main() {
       },
     );
 
-    test('dotted lines divide rows; two numbers never become one', () async {
+    test('dotted lines divide rows', () async {
       final text = await readPdf(
         pdfPages([
           [

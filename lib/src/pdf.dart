@@ -160,6 +160,8 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
   var pages = <PdfPageText>[];
   final folios = <int, List<_Folio>>{};
   final covered = <int>[];
+  final maybe = <int>[];
+  final hidden = <int>[];
   final notes = <int>[];
   final turned = <int>[];
   final large = <int>[];
@@ -190,6 +192,8 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
     if (shown.trim().isEmpty) {
       if (page.cut) {
         damaged.add(i + 1);
+      } else if (page.covered && page.pictures < 0.5) {
+        hidden.add(i + 1);
       } else if (page.hasPicture) {
         pictures.add(i + 1);
       }
@@ -203,6 +207,7 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
     final (:lines, :looseColumns, :drawn, :stacked) = layOut(page);
     if (stacked) several.add(i + 1);
     if (page.covered) covered.add(i + 1);
+    if (page.maybeCovered) maybe.add(i + 1);
     if (page.turned.isNotEmpty) turned.add(i + 1);
     if (page.pictures > 0.1) large.add(i + 1);
     if (drawn) shapes.add(i + 1);
@@ -220,6 +225,11 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
     }
     if (damaged.isNotEmpty) {
       throw const PdfProblem('the pages of the PDF are damaged');
+    }
+    if (hidden.isNotEmpty) {
+      throw const PdfProblem(
+        'all text of the PDF is cut off or has a box drawn over it',
+      );
     }
     throw const PdfProblem(
       'the PDF has no text, only pictures (a scan?); this tool cannot read '
@@ -241,6 +251,12 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
       if (damaged.isNotEmpty) '${list(damaged)}: left out, damaged.',
       if (cut.isNotEmpty)
         '${list(cut)}: damaged, text may be missing: compare with the PDF.',
+      if (hidden.isNotEmpty)
+        '${list(hidden)}: left out, all text is cut off or has a box drawn '
+            'over it.',
+      if (maybe.isNotEmpty)
+        '${list(maybe)}: something is drawn over text, and the tool cannot '
+            'tell whether the text can still be seen: compare with the PDF.',
       if (covered.isNotEmpty)
         '${list(covered)}: text under a box or picture, or cut off, was left '
             'out: compare with the PDF.',
@@ -248,8 +264,8 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
         '${list(large)}: large pictures. Text in them is not read: type what '
             'people need from there.',
       if (notes.isNotEmpty)
-        '${list(notes)}: notes, stamps or filled-in fields on top of the '
-            'page are not read: type what people need from there.',
+        '${list(notes)}: notes, stamps, marks or filled-in fields on top '
+            'of the page are not read: type what people need from there.',
       if (turned.isNotEmpty)
         '${list(turned)}: text on its side stands at the end of the page: '
             'move it to where it belongs.',
@@ -361,48 +377,64 @@ bool oddKanji(List<String> lines) {
   return all >= 20 && odd > 0.2 * all;
 }
 
-/// A number that stands alone in the top or bottom margin of a page, and
-/// the index of its line; [marked] as `- 3 -` or `p. 3`.
-typedef _Folio = ({int line, int number, bool marked});
+/// A number that stands alone in the top or bottom margin of a page, how
+/// high, and the index of its line; [marked] as `- 3 -`.
+typedef _Folio = ({int line, int number, double y, bool marked});
 
-final _folio = RegExp(
-  r'^([-‐－–ー]?)\s*([pP]\.?)?\s*([0-9０-９]{1,3})\s*([-‐－–ー]?)$',
-);
+final _folio = RegExp(r'^([-‐－–ー]?)(?:[pP]\.?)?([0-9０-９]{1,3})([-‐－–ー]?)$');
 
 List<_Folio> _folios(PageContent page, List<String> lines) {
+  if (lines.isEmpty) return const [];
   final margin = 0.1 * (page.top - page.bottom);
-  bool inMargin(String digit, bool top) => page.glyphs.any(
-    (g) =>
-        g.text == digit &&
-        (top ? g.y > page.top - margin : g.y < page.bottom + margin),
-  );
+  // The rows of characters in the margins, by height.
+  final rows = <int, List<Glyph>>{};
+  for (final g in page.glyphs) {
+    if (g.y < page.bottom + margin || g.y > page.top - margin) {
+      if (g.text.trim().isNotEmpty) (rows[g.y.round()] ??= []).add(g);
+    }
+  }
+  final heights = <String, double>{
+    for (final r in rows.values)
+      (r..sort((a, b) => a.left.compareTo(b.left))).map((g) => g.text).join():
+          r.first.y,
+  };
+  // Text on its side stands after the last line.
+  final last = lines.length - 1 - page.turned.length;
   return [
-    for (final i in {0, lines.length - 1})
+    for (final i in {0, last})
       if (i >= 0)
-        if (_folio.firstMatch(lines[i]) case final m?)
-          if (inMargin(m[3]![0], true) || inMargin(m[3]![0], false))
+        if (lines[i].replaceAll(' ', '') case final text)
+          if ((_folio.firstMatch(text), heights[text]) case (
+            final m?,
+            final y?,
+          ))
             (
               line: i,
               number: int.parse(
                 String.fromCharCodes([
-                  for (final c in m[3]!.codeUnits) c > 0xff ? c - 0xfee0 : c,
+                  for (final c in m[2]!.codeUnits) c > 0xff ? c - 0xfee0 : c,
                 ]),
               ),
-              marked: m[2] != null || m[1]!.isNotEmpty && m[4]!.isNotEmpty,
+              y: y,
+              marked: m[1]!.isNotEmpty && m[3]!.isNotEmpty,
             ),
   ];
 }
 
 /// [pages] without their own numbers. A number alone can also be an
-/// emergency number (119): it goes only when it is written as a page number
-/// or counts along with a page next to it.
+/// emergency number (119): it goes only when it is written as a page number,
+/// or counts along at the same height on three pages in a row.
 List<PdfPageText> _withoutFolios(
   List<PdfPageText> pages,
   Map<int, List<_Folio>> folios,
 ) {
-  bool counts(int page, _Folio f) => [-1, 1].any(
-    (d) => (folios[page + d] ?? const []).any((o) => o.number == f.number + d),
-  );
+  bool counts(int page, _Folio f) {
+    bool at(int d) => (folios[page + d] ?? const []).any(
+      (o) => o.number == f.number + d && (o.y - f.y).abs() < 3,
+    );
+    return at(-1) && at(1) || at(1) && at(2) || at(-1) && at(-2);
+  }
+
   return [
     for (final p in pages)
       if ({

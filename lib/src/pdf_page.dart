@@ -83,6 +83,10 @@ class PageContent {
   /// cut off.
   bool covered = false;
 
+  /// Whether something is drawn over text and it is not known if the text
+  /// can still be seen.
+  bool maybeCovered = false;
+
   /// Its lower and upper edge.
   double bottom = 0;
   double top = 0;
@@ -108,7 +112,9 @@ class _State {
       mode = s.mode,
       clip = s.clip,
       clipIsBox = s.clipIsBox,
-      clear = s.clear,
+      strength = s.strength,
+      blends = s.blends,
+      masked = s.masked,
       pattern = s.pattern,
       group = s.group;
 
@@ -127,12 +133,14 @@ class _State {
   Box? clip;
   bool clipIsBox = true;
 
-  /// What it draws can be seen through: by its own setting, a pattern, or
-  /// that of the drawing it is part of.
-  bool clear = false;
+  /// What it draws can be seen through: by one of these settings, a pattern,
+  /// or those of the drawing it is part of.
+  double strength = 1;
+  bool blends = false;
+  bool masked = false;
   bool pattern = false;
   bool group = false;
-  bool get opaque => !clear && !pattern && !group;
+  bool get opaque => strength >= 1 && !blends && !masked && !pattern && !group;
 }
 
 /// Reads the pages of [document].
@@ -154,8 +162,13 @@ class PageReader {
     while (open.isNotEmpty && out.length <= most) {
       final (o, above) = open.removeLast();
       final node = cos.resolve(o);
+      final kids = node is CosDictionary ? cos.resolve(node['Kids']) : null;
       if (node is! CosDictionary ||
-          cos.resolve(node['Kids']) is CosArray && !seen.add(node)) {
+          // A group without its pages, or one that is in itself.
+          kids is! CosArray &&
+              (node['Kids'] != null ||
+                  _name(cos.resolve(node['Type'])) == 'Pages') ||
+          kids is CosArray && !seen.add(node)) {
         out.add(null);
         continue;
       }
@@ -164,7 +177,6 @@ class PageReader {
         for (final k in inherited)
           if (node[k] case final v? when cos.resolve(v) is! CosNull) k: v,
       };
-      final kids = cos.resolve(node['Kids']);
       if (kids is CosArray) {
         for (final k in kids.items.reversed) {
           open.add((k, here));
@@ -189,7 +201,8 @@ class PageReader {
   late List<_Run> _runs;
 
   /// Boxes that hide what was drawn before them: how many [_runs] that is.
-  late List<(int, Box)> _covers;
+  /// Those that are not [sure] have another shape inside the box.
+  late List<({int before, Box box, bool sure})> _covers;
   late PageContent _out;
   var _operations = 0;
   var _characters = 0;
@@ -320,6 +333,10 @@ class PageReader {
         _rules(path, boxes, s.ctm, stroke: stroke, fill: fill);
         if (fill && round == null) _cover(path, boxes, s);
         if (round case final r?) {
+          if (fill && s.opaque) {
+            final around = _around(path, boxes, r, s.ctm)!;
+            _addCover(_both(around, s.clip), sure: false);
+          }
           _out.hasPicture = true;
           _shape(r);
         }
@@ -497,7 +514,8 @@ class PageReader {
             ]).concat(s.ctm);
           }
           inner.group = !s.opaque;
-          inner.clear = inner.pattern = false;
+          inner.strength = 1;
+          inner.blends = inner.masked = inner.pattern = false;
           final box = cos.resolve(x.dictionary['BBox']);
           if (box is CosArray && box.length >= 4) {
             final b = [for (final v in box.items.take(4)) _num(cos.resolve(v))];
@@ -545,6 +563,8 @@ class PageReader {
       }
       return text;
     }
+    // From 4 on the text also cuts off what follows, in its own shape.
+    if (s.mode >= 4) s.clipIsBox = false;
     // 3: invisible, 7: only cuts out a shape.
     final seen = !hidden && s.mode != 3 && s.mode != 7;
     final start = PdfMatrix(
@@ -608,6 +628,14 @@ class PageReader {
     );
   }
 
+  /// Whether a point is in [b], [by] from its edges. For text this keeps a
+  /// line through it from being a cover.
+  static bool _inside(Box b, double x, double y, double by) =>
+      x > b.left + by &&
+      x < b.right - by &&
+      y > b.bottom + by &&
+      y < b.top - by;
+
   /// What [a] and [b] share, or an empty box.
   static Box _both(Box a, Box? b) {
     if (b == null) return a;
@@ -621,18 +649,20 @@ class PageReader {
     );
   }
 
-  /// Cuts off what follows outside a path. For other shapes than one box,
-  /// the box around them: rather too much text than too little.
-  void _clip(
+  /// The box around a whole path, on the page.
+  static Box? _around(
     List<(double, double, double, double)> path,
     List<(double, double, double, double)> boxes,
     Box? round,
-    _State s,
+    PdfMatrix m,
   ) {
-    var around = round;
-    void add(Box b) {
-      final a = around;
-      around = a == null
+    var out = round;
+    for (final (x, y, w, h) in [
+      ...boxes,
+      for (final (x0, y0, x1, y1) in path) (x0, y0, x1 - x0, y1 - y0),
+    ]) {
+      final (a, b) = (out, _onPage(x, y, w, h, m));
+      out = a == null
           ? b
           : (
               left: math.min(a.left, b.left),
@@ -641,14 +671,18 @@ class PageReader {
               top: math.max(a.top, b.top),
             );
     }
+    return out;
+  }
 
-    for (final (x, y, w, h) in boxes) {
-      add(_onPage(x, y, w, h, s.ctm));
-    }
-    for (final (x0, y0, x1, y1) in path) {
-      add(_onPage(x0, y0, x1 - x0, y1 - y0, s.ctm));
-    }
-    final b = around;
+  /// Cuts off what follows outside a path. For other shapes than one box,
+  /// the box around them: rather too much text than too little.
+  void _clip(
+    List<(double, double, double, double)> path,
+    List<(double, double, double, double)> boxes,
+    Box? round,
+    _State s,
+  ) {
+    final b = _around(path, boxes, round, s.ctm);
     if (b == null) return;
     s.clip = _both(b, s.clip);
     s.clipIsBox =
@@ -711,29 +745,37 @@ class PageReader {
     for (final (x, y, w, h) in boxes) {
       final b = _both(_onPage(x, y, w, h, s.ctm), s.clip);
       if (b.right - b.left < 2 || b.top - b.bottom < 2) continue;
-      if (_covers.length >= _maxRules) throw const PageTooLarge();
-      _covers.add((_runs.length, b));
+      _addCover(b, sure: true);
     }
+  }
+
+  void _addCover(Box b, {required bool sure}) {
+    if (_runs.isEmpty) return;
+    if (_covers.length >= _maxRules) {
+      // A map can have more; they are not looked at.
+      _out.maybeCovered = true;
+      return;
+    }
+    _covers.add((before: _runs.length, box: b, sure: sure));
   }
 
   /// Notes whether what is drawn with [state] can be seen through.
   void _seeThrough(CosDictionary state, _State s) {
+    // Each setting stays until it is set again.
     final strength = cos.resolve(state['ca']);
+    if (strength is! CosNull) s.strength = _num(strength);
     final blend = cos.resolve(state['BM']);
-    final mask = cos.resolve(state['SMask']);
-    if (strength is! CosNull || blend is! CosNull || mask is! CosNull) {
+    if (blend is! CosNull) {
       final mode = blend is CosArray && blend.length > 0
           ? cos.resolve(blend[0])
           : blend;
-      s.clear =
-          strength is! CosNull && _num(strength) < 1 ||
-          mode is! CosNull &&
-              !const {'Normal', 'Compatible'}.contains(_name(mode)) ||
-          mask is CosDictionary;
+      s.blends = !const {'Normal', 'Compatible'}.contains(_name(mode));
     }
+    final mask = cos.resolve(state['SMask']);
+    if (mask is! CosNull) s.masked = _name(mask) != 'None';
   }
 
-  /// Whether [page] has notes, stamps or filled-in fields on top.
+  /// Whether [page] has notes, stamps, marks or filled-in fields on top.
   bool hasNotes(CosDictionary page) {
     final list = cos.resolve(page['Annots']);
     if (list is! CosArray) return false;
@@ -747,7 +789,9 @@ class PageReader {
         note['V'] ?? (parent is CosDictionary ? parent['V'] : null),
       );
       return switch (_name(cos.resolve(note['Subtype']))) {
-        'FreeText' || 'Stamp' => true,
+        'FreeText' || 'Stamp' || 'Text' || 'Redact' || 'StrikeOut' => true,
+        'Square' || 'Circle' || 'Polygon' || 'PolyLine' => true,
+        'Line' || 'Ink' || 'Caret' => true,
         'Widget' =>
           value is CosString && value.bytes.isNotEmpty ||
               value is CosName && value.value != 'Off',
@@ -825,14 +869,19 @@ class PageReader {
   ) {
     if (path.length < 3 || path.length > 5) return null;
     var (x0, y0, x1, y1) = (path[0].$1, path[0].$2, path[0].$1, path[0].$2);
-    for (final (ax, ay, bx, by) in path) {
+    for (final (i, (ax, ay, bx, by)) in path.indexed) {
       if (ax != bx && ay != by) return null;
+      // One line after the other, not several apart.
+      if (i > 0 && (ax != path[i - 1].$3 || ay != path[i - 1].$4)) return null;
       for (final (x, y) in [(ax, ay), (bx, by)]) {
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
         if (y < y0) y0 = y;
         if (y > y1) y1 = y;
       }
+    }
+    for (final (x, y, _, _) in path) {
+      if (x != x0 && x != x1 || y != y0 && y != y1) return null;
     }
     return (x0, y0, x1 - x0, y1 - y0);
   }
@@ -859,12 +908,12 @@ class PageReader {
     _out
       ..bottom = math.min(y0, y1)
       ..top = math.max(y0, y1);
+    // The first box drawn after the run.
+    var next = 0;
     for (final (i, r) in _runs.indexed) {
-      // The boxes drawn after it.
-      final covers = [
-        for (final (before, b) in _covers)
-          if (before > i) b,
-      ];
+      while (next < _covers.length && _covers[next].before <= i) {
+        next++;
+      }
       final side = StringBuffer();
       for (final (text, at, width) in r.shapes) {
         final (px, py) = r.vertical ? r.m.apply(0, at) : r.m.apply(at, 0);
@@ -874,9 +923,18 @@ class PageReader {
             py > _box.top + 1) {
           continue;
         }
-        if (text.trim().isNotEmpty && r.hidden(px, py, width, covers)) {
-          _out.covered = true;
-          continue;
+        if (text.trim().isNotEmpty) {
+          final (x, y) = r.middle(px, py, width);
+          final clip = r.clip;
+          var hidden = clip != null && !_inside(clip, x, y, -1);
+          for (var c = next; c < _covers.length && !hidden; c++) {
+            if (!_inside(_covers[c].box, x, y, 0.2 * r.size)) continue;
+            _covers[c].sure ? hidden = true : _out.maybeCovered = true;
+          }
+          if (hidden) {
+            _out.covered = true;
+            continue;
+          }
         }
         if (r.quarter != main) {
           side.write(text);
@@ -993,21 +1051,14 @@ class _Run {
   /// What is outside is cut off.
   final Box? clip;
 
-  /// Whether the shape at [x], [y] on the page cannot be seen: its middle is
-  /// cut off, or one of [covers] lies over it. A line through it is no cover.
-  bool hidden(double x, double y, double width, List<Box> covers) {
+  /// The middle of the shape at [x], [y] on the page.
+  (double, double) middle(double x, double y, double width) {
     final (right, up) = vertical ? (0.0, -0.5) : (width / 2, 0.35);
     final PdfMatrix(:a, :b) = m;
-    final (ux, uy) = (-b / along * size, a / along * size);
-    final cx = x + a * right + ux * up;
-    final cy = y + b * right + uy * up;
-    bool inside(Box o, double by) =>
-        cx > o.left + by &&
-        cx < o.right - by &&
-        cy > o.bottom + by &&
-        cy < o.top - by;
-    if (clip case final c? when !inside(c, -1)) return true;
-    return covers.any((o) => inside(o, 0.2 * size));
+    return (
+      x + a * right - b / along * size * up,
+      y + b * right + a / along * size * up,
+    );
   }
 
   /// The length of one font size along the line, on the page.
