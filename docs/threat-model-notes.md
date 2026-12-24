@@ -6,7 +6,7 @@ contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
-not filed. File and line numbers are those of commit `d8bd5ab`.
+not filed. Issue 23 breaks one too and is still open. File and line numbers are those of commit `d8bd5ab`.
 
 ## How the first version was made (2026-12-16)
 
@@ -105,9 +105,9 @@ not filed. File and line numbers are those of commit `d8bd5ab`.
 - Ruleset 29688763 was read again with `gh api`: not changed since
   2026-12-16.
 - Update of 2026-12-25: bound to `d8bd5ab`, the merge of PR #25. Lines of a
-  cell always stay apart, a word written downwards is joined and named,
+  cell stay apart, a word written downwards is joined and named,
   letters that only cut out a shape are left out and named unless something
-  is painted there, rows between thin ruled lines are not joined. Each was
+  is painted there (only the box around it is looked at), rows between thin ruled lines are not joined. Each was
   tried with small PDFs, also at `5513e21` for issue 22. Issue 22 is fixed,
   issue 26 is new, and no question was added.
 
@@ -272,7 +272,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 
 22. **Lines of a table cell were joined silently in cells with sentences**
     (fixed by PR #25). At `5513e21` one `、` or `。` in a cell was enough to
-    join a full line to the next, with no note. Now the lines always stay
+    join a full line to the next, with no note. Now the lines stay
     apart with ` / ` (`lib/src/pdf_layout.dart:269`), and the page is named.
     The same PR stopped joining the rows of a ruled list with one column.
 23. **A cut part packed in two ways is not noticed** (confirmed by running;
@@ -298,11 +298,13 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     with one-byte codes that names no encoding is read as plain letters,
     unless it is in the file and marked as symbolic, is made of drawings
     (Type 3) or is a symbol font (`lib/src/pdf_font.dart:97`), while the README says "never a guess".
-26. **Two entries of a list without ruled lines can become one line** (confirmed
+26. **Two entries of a list can become one line** (confirmed
     by running at `d8bd5ab`; medium, a shelter name can be wrong; disclaimed
     in `pdf-tables-and-order`). A line more than 12 kanji wide is joined with
     the next one, as in a wrapped sentence (`lib/src/pdf_layout.dart:666`),
-    and no page is named. Coloured rows and thick bars do not stop it. PR #25
+    and no page is named. Coloured rows, thick filled bars and boxes with
+    round corners do not stop it. A table with only horizontal lines has the
+    same problem: two shelters in one cell became one name. PR #25
     left this open; the guide asks the publisher to check every list.
     Possible hardening: name these pages, or keep short lists apart.
 

@@ -1751,7 +1751,7 @@ downstream_responsibilities:
     date: 2026-12
 - id: r-compare-with-pdf
   component: pdf
-  statement: Compare the draft with the PDF, above all the pages draft names; look for text the PDF does not show, and type
+  statement: Compare the draft with the PDF, above all the pages draft names, and every list, also in a box: two entries can be one line there, and draft does not name these pages; look for text the PDF does not show, and type
     what is missing.
   enforces:
   - ob-compare-with-pdf
