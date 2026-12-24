@@ -108,6 +108,7 @@ The commands below are the same on macOS and Windows.
      through its words, or text in columns, cannot be read for certain.
      `draft` names the pages where it notices this: check that every address
      and number is in the row of the right place.
+     Check also that no name or number stands alone before or after a table.
    - In a flow chart or poster the boxes can come in another order.
    - Some PDFs draw a character (①, a rare kanji in a name) as a small
      picture. It is then missing; `draft` names the pages where this may

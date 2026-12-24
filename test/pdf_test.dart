@@ -1376,44 +1376,229 @@ void main() {
             for (final x in [50, 200, 350]) rule(x, 640, x, 700),
             at(55, 680, '避難所') + at(205, 680, '電話'),
             at(55, 650, '東小学校') + at(222, 650, '119'),
-            // The number has a frame of its own.
-            '210 645 40 18 re S\n',
+            at(272, 650, '120'),
+            // The number has a frame of its own, beside another one.
+            '210 645 40 18 re S\n260 645 40 18 re S\n',
           ].join(),
         ]),
       );
-      expect(text.pages.single.lines, ['避難所 | 電話', '東小学校', '119']);
+      expect(text.pages.single.lines, ['避難所 | 電話', '東小学校', '119 | 120']);
       expect(text.notes.single, contains('columns or a table'));
     });
 
-    test('a column with every text in a small frame is named', () async {
+    test('a text in a small frame stays in its row', () async {
       const names = ['東小学校', '西小学校', '南小学校'];
-      // The frames in the last or in the first column.
-      for (final last in [true, false]) {
-        for (final underlined in [true, false]) {
-          final (a, b, c) = last ? (55, 175, 300) : (175, 300, 55);
+      for (final columns in [2, 3, 4]) {
+        // Which column has the frames, and how large they are.
+        for (var framed = 0; framed < columns; framed++) {
+          for (final (width, height) in [(44, 13), (60, 16), (95, 24)]) {
+            for (final underlined in [true, false]) {
+              String text(int row, int column) =>
+                  column == 0 ? names[row] : '$column${row}5';
+              final result = await readPdf(
+                pdfPages([
+                  [
+                    for (var r = 0; r < 4; r++)
+                      rule(50, 700 - 30 * r, 50 + 110 * columns, 700 - 30 * r),
+                    for (var c = 0; c <= columns; c++)
+                      rule(50 + 110 * c, 610, 50 + 110 * c, 700),
+                    for (var r = 0; r < 3; r++) ...[
+                      for (var c = 0; c < columns; c++)
+                        at(60 + 110 * c, 682 - 30 * r, text(r, c)),
+                      '${57 + 110 * framed} ${680 - 30 * r - (height - 13) / 2} '
+                          '$width $height re S\n',
+                      if (underlined && framed != 0)
+                        rule(60, 680 - 30 * r, 100, 680 - 30 * r),
+                    ],
+                  ].join(),
+                ]),
+              );
+              final reason = '$columns $framed $width $underlined';
+              expect(result.pages.single.lines, [
+                for (var r = 0; r < 3; r++)
+                  [for (var c = 0; c < columns; c++) text(r, c)].join(' | '),
+              ], reason: reason);
+              expect(result.notes, isEmpty, reason: reason);
+            }
+          }
+        }
+      }
+    });
+
+    test('a small frame gives no number to another row', () async {
+      const names = ['東小学校', '西小学校', '南小学校', '北小学校'];
+      Future<List<String>> read(Set<int> numbers, Set<int> frames) async {
+        final result = await readPdf(
+          pdfPages([
+            [
+              for (var r = 0; r <= 4; r++)
+                rule(50, 700 - 30 * r, 350, 700 - 30 * r),
+              for (final x in [50, 200, 350]) rule(x, 580, x, 700),
+              for (final (i, name) in names.indexed) at(55, 682 - 30 * i, name),
+              for (final i in numbers) at(215, 682 - 30 * i, '11$i'),
+              for (final i in frames) '210 ${677 - 30 * i} 50 18 re S\n',
+            ].join(),
+          ]),
+        );
+        return result.pages.single.lines;
+      }
+
+      final gap = ['東小学校 | 110', '西小学校', '南小学校 | 112', '北小学校 | 113'];
+      expect(await read({0, 2, 3}, {0, 2, 3}), gap);
+      // With an empty frame.
+      expect(await read({0, 2, 3}, {0, 1, 2, 3}), gap);
+      expect(await read({1, 2}, {1, 2}), [
+        '東小学校',
+        '西小学校 | 111',
+        '南小学校 | 112',
+        '北小学校',
+      ]);
+    });
+
+    test('numbers in no cell beside a table are named', () async {
+      // The lines between the rows are drawn in each column, and the first and
+      // the last row have no number; the numbers in the last or first column.
+      for (final (name, can, number) in [(57, 177, 257), (177, 257, 57)]) {
+        final result = await readPdf(
+          pdfPages([
+            [
+              for (final y in [700, 620]) rule(50, y, 350, y),
+              for (final x in [50, 170, 250, 350]) rule(x, 620, x, 700),
+              for (final y in [680, 660, 640])
+                for (final (from, to) in [(52, 168), (172, 248), (252, 348)])
+                  rule(from, y, to, y),
+              for (final (i, text) in [
+                '東小学校',
+                '西小学校',
+                '南小学校',
+                '北小学校',
+              ].indexed) ...[
+                at(name, 686 - 20 * i, text) + at(can, 686 - 20 * i, '可'),
+                if (i == 1 || i == 2) at(number, 686 - 20 * i, '11$i'),
+              ],
+            ].join(),
+          ]),
+        );
+        expect(
+          result.notes,
+          contains(contains('columns or a table')),
+          reason: '$number',
+        );
+      }
+    });
+
+    test('text beside a table with one longer line is not in it', () async {
+      for (final (from, to, y, x) in [
+        (50, 550, 700, 350),
+        (50, 550, 610, 350),
+        (50, 550, 670, 350),
+        (10, 290, 700, 12),
+      ]) {
+        final result = await readPdf(
+          pdfPages([
+            [
+              for (final h in [700, 670, 640, 610])
+                h == y ? rule(from, h, to, h) : rule(50, h, 290, h),
+              for (final v in [50, 170, 290]) rule(v, 610, v, 700),
+              for (final (i, name) in ['東小学校', '西小学校', '南小学校'].indexed)
+                at(55, 680 - 30 * i, name) + at(175, 680 - 30 * i, '中央町'),
+              at(x, 620, '注'),
+            ].join(),
+          ]),
+        );
+        expect(result.notes, isEmpty, reason: '$from $to $y');
+      }
+    });
+
+    test('frames that may be more than a frame stay lines', () async {
+      final table = [
+        for (final y in [700, 670, 640]) rule(50, y, 350, y),
+        for (final x in [50, 200, 350]) rule(x, 640, x, 700),
+        at(55, 680, '避難所') + at(205, 680, '電話') + at(55, 650, '東小学校'),
+        '${at(222, 650, '119')}210 645 40 18 re S\n',
+      ].join();
+      expect((await readPdf(pdfPages([table]))).notes, isEmpty);
+      // Another line meets the frame.
+      for (final line in [
+        rule(200, 655, 210, 655),
+        rule(250, 655, 350, 655),
+        rule(230, 663, 230, 670),
+      ]) {
+        final result = await readPdf(pdfPages(['$table$line']));
+        expect(
+          result.notes,
+          contains(contains('columns or a table')),
+          reason: line,
+        );
+      }
+      // The cell around it has no right side.
+      final open = await readPdf(
+        pdfPages([table.replaceAll(rule(350, 640, 350, 700), '')]),
+      );
+      expect(open.notes, contains(contains('columns or a table')));
+    });
+
+    test('a word in a small frame is not torn', () async {
+      // The line above the frame begins in its middle.
+      final result = await readPdf(
+        pdfPages([
+          [
+            for (final y in [730, 640, 610, 580]) rule(50, y, 450, y),
+            for (final x in [50, 350, 450]) rule(x, 580, x, 730),
+            rule(105, 700, 350, 700),
+            for (final (i, name) in ['東小学校', '西小学校'].indexed)
+              at(55, 622 - 30 * i, name) + at(360, 622 - 30 * i, '11$i'),
+            '80 660 60 18 re S\n${at(90, 665, '避難所長')}${at(360, 665, '119')}',
+          ].join(),
+        ]),
+      );
+      expect(result.pages.single.lines, contains('避難所長'));
+    });
+
+    test('text in small frames does not speak for a table', () async {
+      // A sentence goes through the line in the middle.
+      final row = 'あ' * 25;
+      final result = await readPdf(
+        pdfPages([
+          [
+            for (var r = 0; r <= 5; r++)
+              rule(50, 700 - 30 * r, 350, 700 - 30 * r),
+            for (final x in [50, 200, 350]) rule(x, 550, x, 700),
+            for (var r = 0; r < 4; r++)
+              for (final x in [60, 210])
+                '${at(x + 2, 682 - 30 * r, row, size: 5)}'
+                    '$x ${677 - 30 * r} 130 18 re S\n',
+            at(155, 562, '地震の時は火を消す'),
+          ].join(),
+        ]),
+      );
+      expect(result.pages.single.lines, contains('地震の時は火を消す'));
+    });
+
+    test(
+      'several small frames in a cell are left as they are, and named',
+      () async {
+        for (final last in [true, false]) {
+          final (a, b) = last ? (55, 205) : (205, 55);
           final result = await readPdf(
             pdfPages([
               [
-                for (final y in [700, 670, 640, 610]) rule(50, y, 400, y),
-                for (final x in [50, 170, 290, 400]) rule(x, 610, x, 700),
-                for (final (i, name) in names.indexed) ...[
+                for (final y in [700, 670, 640]) rule(50, y, 350, y),
+                for (final x in [50, 200, 350]) rule(x, 640, x, 700),
+                for (final (i, name) in ['東小学校', '西小学校'].indexed) ...[
                   at(a, 680 - 30 * i, name),
-                  at(b, 680 - 30 * i, '中央町'),
-                  at(c, 680 - 30 * i, '11$i'),
-                  '${c - 4} ${676 - 30 * i} 40 16 re S\n',
-                  if (underlined) rule(a, 678 - 30 * i, a + 40, 678 - 30 * i),
+                  at(b + 5, 680 - 30 * i, '11$i') +
+                      at(b + 65, 680 - 30 * i, '22$i'),
+                  '$b ${676 - 30 * i} 40 16 re S\n',
+                  '${b + 60} ${676 - 30 * i} 40 16 re S\n',
                 ],
               ].join(),
             ]),
           );
-          expect(
-            result.notes,
-            contains(contains('columns or a table')),
-            reason: '$last $underlined',
-          );
+          expect(result.notes, contains(contains('columns or a table')));
         }
-      }
-    });
+      },
+    );
 
     test('tables whose lines do not show the cells are named', () async {
       const names = ['第一東部小学校体育館', '第二西部中学校体育館', '県立南高校武道館前庭'];
