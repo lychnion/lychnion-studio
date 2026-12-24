@@ -83,8 +83,7 @@ not filed. File and line numbers are those of commit `5513e21`.
   unchanged.
 - The claims rest on the README ("PDFs are untrusted input"),
   `docs/publishing.md` (step 1, "PDFs") and comments in `lib/src/pdf*.dart`.
-  What none of them says became Q21 to Q23 and only escalates; Q24 asks to
-  confirm the tiers. The model is under maintainer review until they are
+  What none of them says became Q21 to Q24 and only escalates. The model is under maintainer review until they are
   answered.
 - Tried with small PDFs made for it: white, fully transparent and tiny
   text, zero-width and direction-changing characters, a font table that
@@ -96,7 +95,7 @@ not filed. File and line numbers are those of commit `5513e21`.
   or connections itself. It unpacks through the package `archive`, which
   was not read.
 - Checks run: `dart analyze` and `dart test` (87 tests pass) on macOS. The
-  validator passes with the same warning about length (about 12,500 words).
+  validator passes with the same warning about length (about 12,800 words).
   Each file and line number was compared by a script with the line it
   named at `a0760a4`.
 - Ruleset 29688763 was read again with `gh api`: not changed since
@@ -260,6 +259,36 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     shows (`lib/src/pdf.dart:457`). Zero-width and direction-changing
     characters stay, as for web pages (issue 2). Only comparing the draft
     with the PDF finds this; `docs/publishing.md` could say so.
+
+22. **Lines of a table cell are joined silently in cells with sentences**
+    (confirmed by running; medium, a shelter name can be wrong;
+    `pdf-no-silent-loss`, a claimed property that is not fully kept). When
+    a cell holds `、` or `。` and a line fills the cell, the next line is
+    joined to it, and no page is named (`lib/src/pdf_layout.dart:262`). Names
+    written downwards are joined without a note too. The pull request #25
+    changes this; it was open and not merged on 2026-12-24, and this model
+    does not describe it.
+23. **A cut part packed in two ways is not noticed** (confirmed by running;
+    low; `pdf-no-silent-loss`, not fully kept). The check for a part that
+    ends too early looks only at parts packed once with Flate in files that
+    are not encrypted (`lib/src/pdf_page.dart:268`). A page packed with
+    ASCIIHex and Flate and cut at two thirds lost half of its lines and was
+    not named. From reading: the same holds for encrypted files.
+24. **Text covered in other ways than by one upright box stays without a
+    note** (confirmed by running; low; `pdf-text-as-drawn`, Q21). Turned
+    boxes and pictures, polygons, overlapping boxes, shadings, inline and
+    masked pictures, almost opaque boxes, clips that are not a box and
+    layers with a visibility expression (`lib/src/pdf_page.dart:751`).
+    `docs/publishing.md` says that text cut off or under a box or picture is
+    left out: narrow the sentence, or name these pages.
+25. **Small silent losses in PDFs** (confirmed by running; low; outside
+    `pdf-no-silent-loss` as worded). The fixed lines of web sites (`印刷`,
+    `関連リンク`) are dropped from PDFs too (`lib/src/draft.dart:171`); text in
+    fill patterns is lost; a watermark note or a list field with several
+    chosen values is not named (`lib/src/pdf_page.dart:786`); a table
+    without ruled lines that is drawn column by column is not named; a font
+    that is not in the file and names no encoding is read as plain letters
+    (`lib/src/pdf_font.dart:97`), while the README says "never a guess".
 
 ## What the app model may want to change
 

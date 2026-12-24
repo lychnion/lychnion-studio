@@ -14,8 +14,9 @@ and text that language models read.
    and host side effects.
 2. Frame each question as a proposed answer ("we believe X — confirm or
    correct").
-3. Record an answer as *(maintainer, YYYY-MM)* in the model, keep §1.18
-   empty, and regenerate `threat-model.yaml` and `threat-model.json`.
+3. Record an answer as *(maintainer, YYYY-MM)* in the model, empty §1.18
+   once all are answered, and regenerate `threat-model.yaml` and
+   `threat-model.json`.
 4. Keep the ruling here, so the next revision does not ask again.
 
 ## Ruling record (2026-12-16)
@@ -81,6 +82,7 @@ on 2026-12-16. It mirrors lychnion-data's Q20.
 ## Revision: PDFs (2026-12-24)
 
 `draft` reads PDFs since `5513e21`. Q21 to Q24 are open; they stand, with
-proposed answers, in §1.18 of [threat-model.md](../threat-model.md). When
-they are answered, record the rulings here. The next revision continues at
-Q25.
+proposed answers, in §1.18 of [threat-model.md](../threat-model.md). Q1
+(calls with other parameters are unsupported) is taken to cover the new
+parameters `pdfLimits` and `limits`. When Q21 to Q24 are answered,
+record the rulings here. The next revision continues at Q25.

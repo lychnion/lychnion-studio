@@ -35,7 +35,7 @@
 - **Status**: under maintainer review, since 2026-12-24. The version of
   2026-12-16 was accepted, and its rulings (Q1 to Q20) still stand. The PDF
   revision adds claims that rest on public documents, and a few
-  **assumption** and **inferred** claims that wait for Q21 to Q23. The
+  **assumption** and **inferred** claims that wait for Q21 to Q24. The
   closure constraint holds: an **inferred** claim may escalate a report but
   never close it, and an **assumption** closes nothing under the declared
   policy.
@@ -49,7 +49,7 @@
   rulings are in `docs/threat-model-questions.md`, Q1 to Q20); *(assumption, QN)* = a
   conservative default applied until question `QN` is answered;
   *(inferred, QN)* = read from code and still open as `QN`. The last two
-  appear only in claims about PDFs (Q21 to Q23).
+  appear only in claims about PDFs (Q21 to Q24).
 - **Glossary**: a *disposition* is the label a triager gives a report
   (§1.17). A *sink* is the code that consumes attacker input. A *disclaimed
   property* is a protection the project says it does not give (§1.12).
@@ -61,7 +61,7 @@
   guides with its own key in the Lychnion desktop app. *The app* is
   `lychnion/lychnion`; *the pin* is the commit of
   `packages/lychnion_guide` this repository uses.
-- **Confidence** (counts of the tags in this prose, not of YAML entries): 123 documented / 108 maintainer / 1 inferred / 3 assumption.
+- **Confidence** (counts of the tags in this prose, not of YAML entries): 124 documented / 108 maintainer / 1 inferred / 6 assumption.
 - **Backtest note** (first version): routed 48 items in 22 clusters across all 6
   in-model component families, all 8 required contract dimensions and the
   3 project dimensions. 25 carry a real outcome: 17 fixes in this
@@ -83,12 +83,14 @@
   repository (#119) routes to the sibling model. No contradiction with a
   historical outcome.
 - **Backtest note** (PDF revision, 2026-12-24): the 48 items were not
-  routed again; the properties they rest on kept their meaning. 13 PDF cases
-  were routed by hand. 6 are real, all found in the reviews of PR #24 and
-  fixed before the merge (repeated narrow digits dropped, the `#` of `#7119`
+  routed again; the properties they rest on kept their meaning. 15 PDF cases
+  were routed by hand. 8 are real. 6 were found in the reviews of PR #24
+  before the merge (repeated narrow digits dropped, the `#` of `#7119`
   deleted, table rows merged, a lone 119 taken for a page number, missing
-  parts not noticed, two shelters in one cell joined): all 6 route `VALID`
-  to `pdf-no-silent-loss`. 7 are synthesized: a reader still busy after 60 s
+  parts not noticed, two shelters in one cell joined) and 2 after it (lines
+  of a cell with sentences still joined, a cut part packed in two ways not
+  noticed; issues 22 and 23 of the notes): all 8 route `VALID` to
+  `pdf-no-silent-loss`. 7 are synthesized: a reader still busy after 60 s
   and text on a switched-off layer in a passage route `VALID`; a part packed
   twice that gets past the size check routes `KNOWN-NON-FINDING`; white text
   on white and a mixed-up table without ruled lines route `BY-DESIGN:
@@ -301,9 +303,10 @@ Reachability preconditions:
   docs/publishing.md section Your key)*.
 - **Pages**: web pages in UTF-8, Shift_JIS (code page 932) or EUC-JP,
   saved text files in UTF-8, and PDFs with text. Other charsets, text that
-  does not fit its charset, scanned PDFs, PDFs locked with a password and
-  PDFs whose text nobody can name are refused with a hint what to do
-  instead *(documented, lib/src/fetch.dart `readPage` doc comment)*.
+  does not fit its charset, and scanned PDFs are refused with a hint what to
+  do instead *(documented, lib/src/fetch.dart `readPage` doc comment)*. So
+  are PDFs that do not say which characters they show *(documented,
+  docs/publishing.md "If no page can be read")*.
 
 No-surprise side-effects inventory. Scanned: `bin/` and `lib/`. The pinned
 `lychnion_guide` writes the guide through a `.building` file next to it,
@@ -323,7 +326,7 @@ temporary journal files; `check` only reads *(maintainer, 2026-12)*.
 | Listening sockets | absent | all commands | *(maintainer, 2026-12)* |
 | Environment variables | present | deliberate; `fetch`: `HttpClient` keeps its default proxy choice (`lib/src/fetch.dart:37`), which reads `http_proxy`, `https_proxy` and `no_proxy` (also in capitals) and sends requests through the proxy they name; `docs/publishing.md` step 1 says so; studio code reads no other variable | *(maintainer, 2026-12)* |
 | Telemetry, update checks | absent | studio code; the Dart SDK's own tool settings are the SDK's | *(maintainer, 2026-12)* |
-| stdout and stderr | present | one line per result or problem; addresses and paths as given; for PDFs, the pages to compare | *(maintainer, 2026-12)*; for PDFs *(documented, docs/publishing.md "`draft` names those pages")* |
+| stdout and stderr | present | one line per result or problem; addresses and paths as given | *(maintainer, 2026-12)* |
 
 The absent rows are deliberate (Q4 in `docs/threat-model-questions.md`):
 a change that adds one of these effects needs a revision of this model.
@@ -360,8 +363,8 @@ what these rows pass on.
 | `readPage` | a saved `.html`, `.htm`, `.txt` or `.pdf` file | no, the publisher's choice; its content is as the page was | data, size | none — `fetch-limits` | *(documented, lib/src/fetch.dart `readPage` doc comment)* |
 | `readPdf` | the file's objects, packed parts, number of pages, commands and nesting | yes, whoever makes the PDF | data, size, object-topology | none — `pdf-limits` | *(documented, README.md "PDFs are untrusted input")* |
 | `readPdf` | fonts and the tables that name their characters | yes, whoever makes the PDF | data | compare the draft with the PDF | *(documented, docs/publishing.md "Compare it with the PDF")* |
-| `readPdf` | text drawn invisibly, on a layer that is off, outside the page, cut off, or under a box or picture | yes, whoever makes the PDF | data | none — `pdf-hidden-dropped` | *(documented, docs/publishing.md "text nobody can see")* |
-| `readPdf` | other text people may not see (white on white), and the title in the PDF's properties | yes, whoever makes the PDF | data | review every passage | *(documented, docs/publishing.md "Review")* |
+| `readPdf` | text drawn invisibly, on a layer that is off, outside the page or its clip box, or under one upright opaque box or picture | yes, whoever makes the PDF | data | none — `pdf-hidden-dropped` | *(documented, docs/publishing.md "text nobody can see")* |
+| `readPdf` | other text people may not see (white on white, or covered in another way), and the title in the PDF's properties | yes, whoever makes the PDF | data | review every passage | *(documented, docs/publishing.md "Review")* |
 | `pageText` | visible text, headings, title | yes, whoever writes the page | data | review every passage | *(maintainer, 2026-12)* |
 | `pageText` | text hidden by CSS, off screen, in form fields, or by invisible characters | yes, whoever writes the page | data | review every passage | *(maintainer, 2026-12)* |
 | `pageText` | elements marked `hidden` or `aria-hidden`, scripts, styles, menus, ruby text, struck text | yes | data | none — `marked-hidden-dropped` | *(documented, lib/src/extract.dart `_skip` comment "Never text people read")* |
@@ -384,7 +387,8 @@ comment)*; a short piece that ends the passage before it is joined to it,
 so a kept passage can be a little longer than 420 (`lib/src/extract.dart:294`)
 *(maintainer, 2026-12)*. Of a PDF nothing is dropped for being short
 *(documented, lib/src/draft.dart `_pdfPassages` doc comment "it can be the
-last row of a table")*. Drafts and guide files have no size
+last row of a table")*, but the few fixed lines that web sites repeat, such
+as `印刷`, go there too. Drafts and guide files have no size
 limit *(maintainer, 2026-12)*.
 
 Contract-dimension matrix. Every in-scope family has one row per required
@@ -401,15 +405,15 @@ dimension, plus the project dimensions where they apply.
 | fetch | concurrency/reentrancy | N/A | pages are read one after another | §1.7 | *(maintainer, 2026-12)* |
 | fetch | resource complexity | claimed | one deadline for the whole page; a byte now and then cannot hold the tool | §1.11 `fetch-limits` | *(documented, lib/src/fetch.dart `readPage` comment "One deadline for everything")* |
 | fetch | x-outbound-requests | claimed | https certificates are always checked; which hosts are contacted is disclaimed (`outbound-request-reach`); a proxy named in the environment is used (§1.5) | §1.11 `https-certificates-checked` | *(maintainer, 2026-12)* |
-| pdf | numeric domain | claimed | 300 pages, 64 MB for one unpacked part, 256 MB in all, 1 GB more memory, 60 s | §1.11 `pdf-limits` | *(documented, README.md "PDFs are untrusted input")* |
+| pdf | numeric domain | claimed | 300 pages, 64 MB for one unpacked part, 256 MB in all (without pictures), 1 GB more memory, 60 s | §1.11 `pdf-limits` | *(documented, README.md "PDFs are untrusted input")* |
 | pdf | failure atomicity | claimed | a PDF that cannot be read stops the run before a draft is written; pages that cannot be read are left out and named | §1.11 `pdf-no-silent-loss` | *(documented, docs/publishing.md "are left out and named")* |
 | pdf | recursive/cyclic topology | claimed | a list of pages or a drawing that contains itself ends: a group of pages is visited once, drawings nest at most 12 deep | §1.11 `pdf-limits` | *(documented, lib/src/pdf_page.dart comment "one that is in itself")* |
 | pdf | callback execution | unresolved | no script engine, and nothing a PDF links or embeds is opened; whether this is a promise is open | §1.18 Q23 | *(inferred, Q23)* |
-| pdf | serialization/reconstruction | claimed | a character the PDF does not name becomes U+FFFD, never a guess | §1.11 `pdf-no-silent-loss` | *(documented, README.md "never a guess")* |
+| pdf | serialization/reconstruction | claimed | a character the PDF does not name becomes U+FFFD | §1.11 `pdf-no-silent-loss` | *(documented, README.md "never a guess")* |
 | pdf | reference lifecycle | claimed | one isolate per PDF, stopped after the answer or at a limit | §1.11 `pdf-limits` | *(documented, lib/src/pdf.dart header comment "stopped when it takes too long or too much memory")* |
 | pdf | concurrency/reentrancy | N/A | the isolate shares no memory with the rest and sends one answer | §1.7 | *(documented, lib/src/pdf.dart header comment "an isolate of its own")* |
 | pdf | resource complexity | claimed | the size limits are a first look that can be tricked; then the limits for memory and time stop the reader | §1.11 `pdf-limits` | *(documented, lib/src/pdf.dart `_checkUnpacked` doc comment "It is a first look only and can be tricked")* |
-| pdf | x-untrusted-pdf | claimed | text drawn invisibly, on a layer that is off, outside the page, cut off or covered is dropped; other text people do not see stays (`pdf-visible-text-only`, `pdf-text-as-drawn`) | §1.11 `pdf-hidden-dropped` | *(documented, docs/publishing.md "text nobody can see")* |
+| pdf | x-untrusted-pdf | claimed | text drawn invisibly, on a layer that is off, outside the page or its clip box, or under one upright opaque box or picture is dropped; other text people do not see stays (`pdf-visible-text-only`, `pdf-text-as-drawn`) | §1.11 `pdf-hidden-dropped` | *(documented, docs/publishing.md "text nobody can see")* |
 | extract | numeric domain | claimed | passages cut near 420 characters at sentence ends; a short closing piece may be joined | §1.11 `deep-pages-no-crash` | *(documented, lib/src/extract.dart header comment)* |
 | extract | failure atomicity | N/A | pure functions over a string | §1.7 | *(maintainer, 2026-12)* |
 | extract | recursive/cyclic topology | claimed | loops, not recursion, at any depth | §1.11 `deep-pages-no-crash` | *(documented, lib/src/extract.dart `_walk` doc comment)* |
@@ -464,7 +468,7 @@ dimension, plus the project dimensions where they apply.
 | `draft.json` name, notice, sources | `draft` | Built from the options: the publisher's name, a default notice, the address without user name or password (`draft-defaults`, `source-url-no-credentials`) | That the notice fits the guide, or that the address hides its query string | *(documented, docs/publishing.md "Review")* |
 | `<id>.sqlite` guide | `build` | As untrusted as the reviewed draft. Only `meta`, `sources` and `passages` are filled; `alerts` stays empty; no `vectors` or translations. The app shows the text under the publisher's name without vetting it, and takes safety lines only from Lychnion | That `check` passing means the content is safe or right, or that the app uses every table | *(documented, lychnion threat-model.md §1.12 publisher-content and §1.11 safety-line-lychnion-only)* |
 | `check` result line | `build` | `ok` with id, version and counts, or one reason | That `ok` means more than "the app at the pin can open it" (`check-means-safe`) | *(documented, bin/lychnion_studio.dart usage text "says whether the app can use it")* |
-| stdout and stderr | `fetch`, `draft`, `build` | One line per result or problem; it repeats addresses and paths as typed, and server status codes; for PDFs the pages to compare; around a lost character up to 25 characters of the draft, control characters replaced by spaces | That an address with a user name and password is masked in these lines | *(maintainer, 2026-12)*; for lost characters *(documented, lib/src/draft.dart `lostCharacters` doc comment "where it is, the first place and what to do")* |
+| stdout and stderr | `fetch`, `draft`, `build` | One line per result or problem; it repeats addresses and paths as typed, and server status codes; for PDFs the pages to compare; around a lost character up to 25 characters of the draft, control characters replaced by spaces | That an address with a user name and password is masked in these lines | *(maintainer, 2026-12)*; for PDFs *(documented, docs/publishing.md "`draft` names those pages")*; for lost characters *(documented, lib/src/draft.dart `lostCharacters` doc comment "where it is, the first place and what to do")* |
 | Requests to web hosts | `fetch` | A GET with user agent `lychnion-studio`; the host, and a proxy named in the environment, see the publisher's IP address, the address and when the page was read (a proxy sees the full address only for `http://`) | That reading a page is anonymous, or that it goes straight to the host | *(maintainer, 2026-12)* |
 
 ## 1.9 Assumptions about dependencies
@@ -526,9 +530,9 @@ pages over the internet, before a disaster.
 - **`source-url-no-credentials`** (`draft`): an address given with a user name or password is written as the source without them, and a saved file's local path is never written as an address; its `url` stays empty for the publisher to fill in (`lib/src/draft.dart:77`, `lib/src/draft.dart:123`). *Violation symptom*: info-leak. *Tier*: security-critical. *Voided by*: nothing removes it; it covers the user name and password only, not the query string or fragment (§1.12 `url-query-published`). *(documented, lib/src/draft.dart `_publicUrl` doc comment "without a user name or password in it")*
 - **`pinned-guide-check`** (`build`, `supply-path`): `build` and `check` use `lychnion_guide` at the commit `pubspec.yaml` names, a commit on the app's `main`, and `pubspec.lock` records it; CI installs with `--enforce-lockfile`. *Violation symptom*: integrity-bypass. *Tier*: security-critical. *Voided by*: editing the `ref` (`pubspec.yaml:25`) and running `dart pub upgrade lychnion_guide`, as the README describes for moving the pin; a `ref` that is not on the app's `main` is unsupported (§1.6). *(documented, README.md "pubspec.yaml pins it to a commit")*
 - **`fetch-limits`** (`fetch`): a page is read only from an `http` or `https` address or a saved `.html`, `.htm`, `.txt` or `.pdf` file; at most 5 MB is read, by `Content-Length` and while it arrives; getting the page has one 30 s deadline (reading a PDF after that has its own, `pdf-limits`); a status other than 200, a type other than HTML, XHTML, plain text or PDF when the server sends a type (`application/octet-stream` is read only when it starts like a PDF; a response without a type is read as a PDF when it starts like one, else as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, and a redirect to anything but `http` or `https` are refused. *Violation symptom*: hang, unbounded-allocation. *Tier*: correctness-only: it protects the publisher's own run. Threshold: a hang or reading past 5 MB is a bug; slow is not. *Voided by*: the `timeout` parameter of `readPage` (`lib/src/fetch.dart:31`), which the command line leaves at 30 s; the size cap is applied at `lib/src/fetch.dart:154` and `lib/src/fetch.dart:114`. *(documented, lib/src/fetch.dart `readPage` doc comment)*
-- **`pdf-limits`** (`pdf`): a PDF is read in an isolate of its own, and the tool stops it and refuses the PDF when it has more than 300 pages, when a part unpacks to more than 64 MB or all parts together to more than 256 MB, when the memory of the program grows by more than 1 GB, or after 60 s; a page with more than 3,000,000 commands, 200,000 characters or 20,000 ruled lines, or with drawings nested more than 12 deep, is refused too. The limits for unpacked size are a first look that a tricky file can get around (packed twice, LZW, encrypted); then the limits for memory and time stop it. Memory is looked at every 20 ms (`lib/src/pdf.dart:98`), so it can go over the limit for a moment (§1.12 `pdf-hard-memory-limit`). *Violation symptom*: hang, crash, unbounded-allocation. *Tier*: correctness-only: it protects the publisher's own run. Threshold: a run that goes on after the 60 s, or memory that keeps growing after the 1 GB, is a bug; getting past a size limit alone is not. *Voided by*: other `PdfLimits` given to `readPage` or `readPdf` (`lib/src/pdf.dart:23`), which the command line never does (§1.6). *(documented, README.md "PDFs are untrusted input")*
-- **`pdf-hidden-dropped`** (`pdf`): text of a PDF that is drawn invisibly (`lib/src/pdf_page.dart:570`), on a layer that is switched off, outside the page, cut off, or under an opaque box or picture does not reach a passage. Where the tool cannot tell whether something hides the text, the text stays and `draft` names the page. *Violation symptom*: wrong-output. *Tier*: correctness-only. *Voided by*: no switch. Other text people do not see stays (§1.12 `pdf-visible-text-only`, `pdf-text-as-drawn`). *(documented, docs/publishing.md "text nobody can see")*
-- **`pdf-no-silent-loss`** (`pdf`, `draft`): what the tool cannot read in a PDF is marked or named, not guessed and not dropped without a word: a character the PDF does not name becomes U+FFFD, and `build` refuses the draft until it is typed or deleted; pages that are only pictures, are damaged or do not say which characters they show are left out and named; text left out because it is covered or cut off is named by page; lines of one table cell stay apart with ` / `. If no page can be read, the PDF is refused. Left out without a note, on purpose: text drawn invisibly, on a layer that is off or outside the page, furigana, the second copy of a character drawn twice, and page numbers (only as `- 3 -`, or counting along on three pages in a row). *Violation symptom*: wrong-output. *Tier*: correctness-only. *Voided by*: no switch. The notes go to the terminal only, not into the draft (`bin/lychnion_studio.dart:119`). *(documented, README.md "never a guess"; docs/publishing.md "are left out and named")*
+- **`pdf-limits`** (`pdf`): each PDF is read in an isolate of its own, and the tool stops it and refuses the PDF when it has more than 300 pages, when a part other than a picture unpacks to more than 64 MB or all such parts together to more than 256 MB (pictures are never unpacked), when the memory of the program grows by more than 1 GB, or after 60 s; a page with more than 3,000,000 commands, 200,000 characters or 20,000 ruled lines, or with drawings nested more than 12 deep, is refused too. The limits for unpacked size are a first look that a tricky file can get around (packed twice, LZW, encrypted); then the limits for memory and time stop it. Memory is looked at every 20 ms (`lib/src/pdf.dart:98`), so it can go over the limit for a moment (§1.12 `pdf-hard-memory-limit`). *Violation symptom*: hang, crash, unbounded-allocation. *Tier*: correctness-only *(assumption, Q24)*: it protects the publisher's own run. Threshold: a run that goes on after the 60 s for one PDF, or memory that keeps growing after the 1 GB, is a bug; getting past a size limit alone is not. *Voided by*: other `PdfLimits` given to `readPage` or `readPdf` (`lib/src/pdf.dart:23`), which the command line never does (§1.6). *(documented, README.md "PDFs are untrusted input")*
+- **`pdf-hidden-dropped`** (`pdf`): text of a PDF does not reach a passage when it is drawn in the invisible mode (`lib/src/pdf_page.dart:570`), on a layer that the PDF's own settings switch off, outside the page, outside the box around a clip, or under one upright, fully opaque box or picture without a mask. A curved shape drawn over text, a path of more than 100 boxes, or text used only to cut out its shape leaves the text in, and `draft` names the page. Text covered or cut off in another way stays without a note (§1.12 `pdf-text-as-drawn`), and so does white text (§1.12 `pdf-visible-text-only`). *Violation symptom*: wrong-output. *Tier*: correctness-only *(assumption, Q24)*. *Voided by*: no switch. *(documented, docs/publishing.md "text nobody can see")*
+- **`pdf-no-silent-loss`** (`pdf`, `draft`): what the tool cannot read in a PDF is marked or named: a character the PDF does not name becomes U+FFFD, and `build` refuses the draft until it is typed or deleted; pages that are only pictures, are damaged, do not say which characters they show or (in a Japanese guide) are full of kanji Japanese does not use are left out and named; a page with a damaged part is named; pages where text was left out because it is covered or cut off are named; lines of one cell of a ruled table stay apart with ` / `, and the page is named. If no page can be read, the PDF is refused. Left out or changed without a note, outside this property: text drawn invisibly, on a layer that is off or outside the page (also when it is all a page has), furigana, the second copy of a character drawn twice, page numbers (only as `- 3 -`, or counting along on three pages in a row), the few fixed lines that web sites repeat, text in fill patterns, and some kinds of notes on top of a page; lines outside a ruled table can be joined as one paragraph, and a font that is not in the file and names no encoding is read as plain letters. *Violation symptom*: wrong-output. *Tier*: correctness-only *(assumption, Q24)*. *Voided by*: no switch. Two known defects are open (issues 22 and 23 in `docs/threat-model-notes.md`); reports of them are `VALID`. The notes go to the terminal only, not into the draft (`bin/lychnion_studio.dart:119`). *(documented, docs/publishing.md "are left out and named")*
 - **`marked-hidden-dropped`** (`extract`): text inside `script`, `style`, `noscript`, `template`, `svg`, `nav`, ruby text (`rt`, `rp`), struck text (`del`, `s`), `select`, `button`, `iframe` and `object`, and inside any element with the `hidden` attribute or `aria-hidden="true"`, never reaches a passage; the page header and footer are left out when no main part is marked. *Violation symptom*: wrong-output. *Tier*: correctness-only. *Voided by*: nothing; one check at `lib/src/extract.dart:193`. Text hidden in other ways is kept (§1.12 `visible-text-only`). *(documented, lib/src/extract.dart `_skip` comment "Never text people read")*
 - **`deep-pages-no-crash`** (`extract`): deeply nested pages and very long lines do not overflow the stack or take time that grows faster than the page: the tree is walked in loops, text sizes are counted once, and a long line is cut in one pass. *Violation symptom*: crash, hang. *Tier*: correctness-only. Threshold: a crash or super-linear time on a page within 5 MB is a bug. *Voided by*: no switch. *(documented, lib/src/extract.dart `_walk` doc comment "deeply nested pages cannot overflow the stack")*
 - **`draft-defaults`** (`draft`): each page becomes one source with the publisher's name as publisher, attribution and licence holder; source ids are `<id>/s<n>`, unique beyond the guide because the app merges the sources of all guides; the default notice names the publisher and says to follow its announcements, and names Japan's emergency numbers 119 and 110 only when the region is `JP` or `JP-…`. *Violation symptom*: wrong-output. *Tier*: correctness-only. *Voided by*: the publisher's edits to the draft, which `build` takes as they are. *(documented, lib/src/draft.dart `defaultNotice` doc comment "Emergency numbers only for Japan")*
@@ -561,10 +565,10 @@ precedence: §1.12 `fetched-page-integrity` would also close it, but the
 | --- | --- | --- | --- | --- | --- |
 | `page-content-vetting` | Any check that page text is true, current, complete, the publisher's own, or free of instructions aimed at the app's AI | `extract`, `draft`: text people can see on the page; the publisher's review is the only control | security-critical | no | *(maintainer, 2026-12)* |
 | `visible-text-only` | Removal of text people do not see: text hidden by CSS or placed off screen, form fields, zero-width and direction-changing characters | `extract`: everything not covered by `marked-hidden-dropped`; the `pageText` doc comment now says so | security-critical | **yes** | *(maintainer, 2026-12)* |
-| `pdf-visible-text-only` | Removal of all text of a PDF that people do not see: white text on white stays | `pdf`: everything not covered by `pdf-hidden-dropped`; the guide says so | security-critical | **yes** | *(documented, docs/publishing.md "White text on white is")* |
-| `pdf-text-as-drawn` | That the text taken from a PDF is the text its pages show. A PDF says itself which characters its shapes stand for, so it can show one text and hand over another; fully transparent and tiny text, invisible characters and a title only in the PDF's properties are taken too | `pdf`: the font files in a PDF are never opened; tried on made-up PDFs, no page was named | security-critical | **yes** | *(assumption, Q21)* |
+| `pdf-visible-text-only` | Removal of all text of a PDF that people do not see: white text on white stays | `pdf`: the tool does not look at colours; the guide says so | security-critical | **yes** | *(documented, docs/publishing.md "White text on white is")* |
+| `pdf-text-as-drawn` | That the text taken from a PDF is the text its pages show. A PDF says itself which characters its shapes stand for, so it can show one text and hand over another; fully transparent and tiny text, invisible characters and a title only in the PDF's properties are taken too, and so is text under a turned, almost opaque, masked or inline picture or box, a polygon, overlapping boxes or a shading, text cut off by a shape that is not a box, and text on a layer hidden by an expression | `pdf`: everything `pdf-hidden-dropped` does not list, except white text; the font files in a PDF are never opened; tried on made-up PDFs, no page was named | security-critical | **yes** | *(assumption, Q21)* |
 | `pdf-hard-memory-limit` | A hard wall for memory, or size limits that every file respects: memory is looked at every 20 ms and can go over 1 GB for a moment | `pdf`: Dart cannot limit the memory of an isolate; a computer with little free memory can feel it | correctness-only | no | *(documented, lib/src/pdf.dart comment "Dart cannot limit the memory of an isolate, so this looks at it")* |
-| `pdf-tables-and-order` | The right row, column or order for every text of a PDF: tables without ruled lines, columns, flow charts and posters | `pdf`: pages with columns or tables without ruled lines are named, a flow chart in another order is not; text in pictures, notes, stamps and form fields is not read | correctness-only | no | *(documented, docs/publishing.md "cannot be read for certain")* |
+| `pdf-tables-and-order` | The right row, column or order for every text of a PDF: tables without ruled lines, columns, flow charts and posters | `pdf`: pages where the tool sees wide gaps in two or more lines are named; a table drawn column by column, with narrow gaps or with one row is not, and neither is a flow chart in another order; text in pictures, notes, stamps and form fields is not read | correctness-only | no | *(documented, docs/publishing.md "cannot be read for certain")* |
 | `fetched-page-integrity` | Protection of a page on the way beyond what https gives: `http://` addresses are read, a redirect from https to http is followed, and a proxy named in the environment (§1.5) or anyone else on the path can change an `http://` page | `fetch`: the usage text accepts `http://` addresses; refusing the downgrade redirect is an open enhancement | security-critical | no | *(maintainer, 2026-12)* |
 | `check-means-safe` | That `ok` from `check` means the guide is right, safe, signed or used in full by the app | `build`: `check` says only that the app at the pin can open it; the app drops a non-Lychnion guide's safety lines and the desktop app checks again | security-critical | **yes** | *(documented, bin/lychnion_studio.dart usage text "says whether the app can use it")* |
 | `draft-authenticity` | Any signature or hash on a draft; `build` trusts whatever the draft says | `draft`, `build`: a draft is meant to be edited by hand; a draft from someone else is the publisher's choice | security-critical | no | *(documented, docs/publishing.md "Open draft.json in a text editor and check")* |
@@ -707,11 +711,13 @@ one of them escalates.
 
 - **Q21** — Text a PDF does not show. A PDF names its characters itself, so
   it can show "open" and hand over "closed"; fully transparent or tiny text,
-  zero-width characters and the title in its properties also reach the
-  draft, and no page is named. *Proposed answer*: disclaim it as
+  zero-width characters, the title in its properties, and text covered or
+  cut off in a way the tool does not notice (a turned box, a polygon) also
+  reach the draft, and no page is named. The guide says more than that: it
+  calls text "cut off, or under a box or picture" left out. *Proposed answer*: disclaim it as
   `pdf-text-as-drawn`, security-critical, like `visible-text-only` (Q7); the
-  publisher's review is the control. Warning about transparent text is a
-  possible hardening.
+  publisher's review is the control. The guide's sentence should be
+  narrowed. Warning about transparent text is a possible hardening.
   Lands in: §1.12.
 - **Q22** — `pdf_cos`. *Proposed answer*: a defect in it goes upstream like
   the other dependencies (Q17), but a PDF that gets past `pdf-limits` is a
@@ -725,7 +731,8 @@ one of them escalates.
 - **Q24** — Tiers. *Proposed answer*: `pdf-limits`, `pdf-hidden-dropped` and
   `pdf-no-silent-loss` are correctness-only, like `fetch-limits` and
   `marked-hidden-dropped` for web pages, because the publisher reviews every
-  draft.
+  draft; the disclaimer `pdf-visible-text-only` is security-critical, like
+  `visible-text-only`.
   Lands in: §1.11.
 
 ## 1.19 Machine-readable companions
