@@ -475,7 +475,7 @@
       "property": "key-guidance-matches-app",
       "violation_symptom": "wrong-output",
       "severity_tier": "security",
-      "conditions": "the steps in docs/publishing.md for creating, backing up, restoring, replacing and revoking the key and for getting statements to phones match what the desktop app at the app model's binding does, and no step tells a publisher to share, upload or copy the plain key file. Intended; today's guide does not keep it yet: the recovery gaps of issue #11 (candidate issue 19 in docs/threat-model-notes.md). A change to docs/publishing.md merged past CI with the admin bypass is a VALID report against this property",
+      "conditions": "the steps in docs/publishing.md for creating, backing up, restoring, replacing and revoking the key and for getting statements to phones match what the desktop app at the app model's binding does, and no step tells a publisher to share, upload or copy the plain key file. A change to docs/publishing.md merged past CI with the admin bypass is a VALID report against this property",
       "provenance": "documented",
       "source": "maintainer ruling, 2026-12"
     },

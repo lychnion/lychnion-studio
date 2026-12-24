@@ -5,8 +5,8 @@ and the candidate issues found on the way. The model describes the
 contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
-a claimed property are filed (#17) or tracked (#11); the rest are not
-filed.
+a claimed property were filed as #17 (open) and #11 (fixed); the rest
+are not filed.
 
 ## How the first version was made (2026-12-16)
 
@@ -198,7 +198,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 
 ### Break a claimed property (after the answers)
 
-19. **The key guide misses recovery steps** (confirmed by reading; medium;
+19. **The key guide missed recovery steps** (confirmed by reading; medium;
     `key-guidance-matches-app`, now security-critical, Q18; tracked in #11).
     Issue #11
     lists them: after a theft, republishing the catalog with the
@@ -206,7 +206,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     records of the revoked key; a forgotten passphrase; a file and
     passphrase leaked together; a revocation you did not make; and
     `publisher/keys.json` not being in the backup, so a restore loses
-    earlier statements. Fix: the steps in #11.
+    earlier statements. Fixed: the guide now has these steps.
 
 ## What the app model may want to change
 
