@@ -105,9 +105,9 @@ PageLines layOut(PageContent page) {
     for (final l in lines) {
       if (l.columns > 1) {
         bands.update(l.y.round(), (n) => n + 1, ifAbsent: () => 1);
-        rowsOnly = rowsOnly || _inRows(l, ruled);
       }
     }
+    rowsOnly = rowsOnly || _inRows(lines, ruled);
     out.addAll(_paragraphs(lines, framed, ruled.horizontal));
     free.clear();
   }
@@ -132,6 +132,7 @@ PageLines layOut(PageContent page) {
         bands.length >= 2 ||
         wrong.isNotEmpty ||
         tables.length < all.length ||
+        tables.any(_overRows) ||
         _beside(tables, glyphs, tableOf, cellOf) ||
         rowsOnly,
     stacked: tableOf.keys.any((c) => c.lines.length > 1 && !c.downwards),
@@ -177,28 +178,52 @@ bool _beside(
   return false;
 }
 
-/// Whether [l], a line with a wide gap, is in a table that has only lines
-/// between its rows: one above, one below and a third as wide as it, and no
-/// upright line that meets them.
-bool _inRows(_Line l, _Grid grid) {
-  final wide = [
-    for (final r in grid.horizontal)
-      if (r.from < l.left + 1 && r.to > l.right - 1) r,
-  ];
-  final y = l.glyphs.first.centerY;
-  final above = wide.indexWhere((r) => r.at > y);
-  if (wide.length < 3 || above < 1) return false;
-  return [wide[above], wide[above - 1]].every(
-    (r) =>
-        (r.at - y).abs() < 6 * l.size &&
-        !grid.verticals.any(
-          (v) =>
-              v.from < r.at + 1 &&
-              v.to > r.at - 1 &&
-              v.at > r.from - 1 &&
-              v.at < r.to + 1,
-        ),
+/// Whether an edge that was looked for beyond a shorter line reaches over
+/// several rows: then the shorter line may have been the edge.
+bool _overRows(List<_Cell> table) => table.any(
+  (a) =>
+      a.stretched &&
+      table.any(
+        (b) =>
+            b.upper < a.upper + 1 &&
+            b.lower > a.lower - 1 &&
+            b.upper - b.lower < a.upper - a.lower - 1,
+      ),
+);
+
+/// Whether [lines] have a table that has only lines between its rows: at
+/// least three below each other, no upright line that meets them, and texts
+/// with a wide gap between them in one row.
+bool _inRows(List<_Line> lines, _Grid grid) {
+  final rows = <(Rule, Rule), List<_Line>>{};
+  for (final l in lines) {
+    if (l.vertical) continue;
+    final wide = [
+      for (final r in grid.horizontal)
+        if (r.from < l.left + 1 && r.to > l.right - 1) r,
+    ];
+    final y = l.glyphs.first.centerY;
+    final above = wide.indexWhere((r) => r.at > y);
+    if (wide.length < 3 || above < 1) continue;
+    final (low, high) = (wide[above - 1], wide[above]);
+    if (high.at - y > 6 * l.size || y - low.at > 6 * l.size) continue;
+    (rows[(low, high)] ??= []).add(l);
+  }
+  bool open(Rule r) => !grid.verticals.any(
+    (v) =>
+        v.from < r.at + 1 &&
+        v.to > r.at - 1 &&
+        v.at > r.from - 1 &&
+        v.at < r.to + 1,
   );
+  return rows.entries.any((e) {
+    final gap =
+        e.value.any((l) => l.columns > 1) ||
+        e.value.map((l) => l.left).reduce(math.max) >
+            e.value.map((l) => l.right).reduce(math.min) +
+                2 * e.value.first.size;
+    return gap && open(e.key.$1) && open(e.key.$2);
+  });
 }
 
 /// The lines of [grid] under or through words: as long as the words, and not
@@ -477,17 +502,25 @@ class _Grid {
     }
     var bottom = next(top, -1);
     top = next(top - 1, 1);
+    if (bottom < 0 || top >= horizontal.length) return null;
+    // Only lines as high as the cell: not strokes or marks inside it.
+    final height = horizontal[top].at - horizontal[bottom].at;
+    var (left, right) = _around(verticals, x, y, length: 0.8 * height);
+    if (left < 0 && right < 0) return null;
+    // Pieces of one upright line are the same side.
+    while (left > 0 && verticals[left - 1].at == verticals[left].at) {
+      left--;
+    }
+    while (right > 0 && verticals[right - 1].at == verticals[right].at) {
+      right--;
+    }
+    bool short(Rule r) =>
+        left >= 0 && r.from > verticals[left].at + 5 ||
+        right >= 0 && r.to < verticals[right].at - 5;
     // A line shorter than the cell is not its edge: a line under some words,
-    // or the edge of an arrow. Then the edge is further away.
+    // or the edge of an arrow. Then the edge is further away. The sides stay:
+    // a longer cell could reach over the next column.
     for (var tries = 0; tries < 10; tries++) {
-      if (bottom < 0 || top >= horizontal.length) return null;
-      // Only lines as high as the cell: not strokes or marks inside it.
-      final height = horizontal[top].at - horizontal[bottom].at;
-      final (left, right) = _around(verticals, x, y, length: 0.8 * height);
-      if (left < 0 && right < 0) return null;
-      bool short(Rule r) =>
-          left >= 0 && r.from > verticals[left].at + 5 ||
-          right >= 0 && r.to < verticals[right].at - 5;
       final (above, below) = (
         short(horizontal[top]),
         short(horizontal[bottom]),
@@ -497,6 +530,7 @@ class _Grid {
       }
       if (above) top = next(top, 1);
       if (below) bottom = next(bottom, -1);
+      if (bottom < 0 || top >= horizontal.length) return null;
     }
     return null;
   }

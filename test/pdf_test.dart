@@ -1054,6 +1054,45 @@ void main() {
       }
     });
 
+    test('a cell beyond a shorter line keeps its sides', () async {
+      Future<PdfText> read(List<String> parts) async =>
+          readPdf(pdfPages([parts.join()]));
+      // The line between the two names is only as high as the row.
+      var text = await read([
+        for (final y in [700, 640]) rule(50, y, 350, y),
+        rule(60, 670, 280, 670),
+        for (final x in [50, 300, 350]) rule(x, 640, x, 700),
+        rule(180, 640, 180, 670),
+        at(55, 650, '東小学校') + at(185, 650, '西小学校') + at(305, 650, '119'),
+      ]);
+      expect(text.pages.single.lines, ['東小学校 | 西小学校 | 119']);
+      // Lines between the rows that stop before the sides, and an upright line
+      // in pieces.
+      text = await read([
+        for (final y in [700, 640]) rule(50, y, 350, y),
+        rule(56, 670, 294, 670),
+        for (final x in [50, 300, 350]) rule(x, 640, x, 700),
+        rule(180, 640, 180, 668) + rule(180, 672, 180, 700),
+        at(55, 680, '東小学校') + at(185, 680, '西小学校') + at(305, 680, '111'),
+        at(55, 650, '南小学校') + at(185, 650, '北小学校') + at(305, 650, '119'),
+      ]);
+      expect(text.pages.single.lines, [
+        '東小学校 / 南小学校 | 西小学校 / 北小学校 | 111 / 119',
+      ]);
+      expect(text.notes.single, contains('several rows'));
+      // A line that is an edge for one cell and too short for the next.
+      text = await read([
+        for (final y in [700, 640]) rule(50, y, 350, y),
+        rule(56, 670, 350, 670),
+        for (final x in [50, 300, 350]) rule(x, 640, x, 700),
+        rule(180, 640, 180, 670),
+        at(305, 680, '電話'),
+        at(55, 650, '東小学校') + at(185, 650, '西小学校') + at(305, 650, '119'),
+      ]);
+      expect(text.pages.single.lines, contains('東小学校 | 西小学校 | 119'));
+      expect(text.notes.single, contains('columns or a table'));
+    });
+
     test('an edge beyond a shorter line does not cut a word', () async {
       final text = await readPdf(
         pdfPages([
@@ -1110,14 +1149,18 @@ void main() {
       expect(text.notes.single, contains('columns or a table'));
 
       // Lines only between the rows, the numbers beside wrapped names.
-      Future<PdfText> flat(List<num> ys, String more) => readPdf(
+      Future<PdfText> flat(
+        List<num> ys,
+        String more, {
+        String heading = '避難所',
+        num x = 205,
+      }) => readPdf(
         pdfPages([
           [
             for (final y in ys) rule(50, y, 350, y),
-            at(55, 680, '避難所'),
-            at(205, 680, '電話'),
+            at(55, 680, heading),
             at(55, 655, '第一小学校'),
-            at(205, 648, '119'),
+            at(x, 648, '119'),
             at(55, 640, '体育館'),
             more,
           ].join(),
@@ -1125,14 +1168,24 @@ void main() {
       );
       text = await flat([700, 670, 630], '');
       expect(text.notes.single, contains('columns or a table'));
+      text = await flat([700, 670, 630], '', x: 100);
+      expect(text.notes, isEmpty, reason: 'no wide gap');
+      // A heading with a gap, and nothing else.
+      text = await flat([700, 670, 630], at(205, 680, '電話'), x: 55);
+      expect(text.notes.single, contains('columns or a table'));
+      // The same, drawn in one go.
+      const wide = '避難所　　　　　電話';
+      text = await flat([700, 670, 630], '', heading: wide, x: 55);
+      expect(text.notes.single, contains('columns or a table'));
       // A line of text with a gap elsewhere is no table.
       for (final (ys, more) in [
         ([700, 670], ''),
         ([700, 300, 200], ''),
-        ([660, 640, 630], ''),
+        ([800, 670, 630], ''),
+        ([700, 670, 630], rule(350, 600, 350, 800)),
       ]) {
-        text = await flat(ys, more);
-        expect(text.notes, isEmpty, reason: '$ys');
+        text = await flat(ys, more, heading: wide, x: 55);
+        expect(text.notes, isEmpty, reason: '$ys $more');
       }
     });
 
