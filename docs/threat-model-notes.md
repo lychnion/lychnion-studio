@@ -6,7 +6,8 @@ contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
-not filed. Issue 23 breaks one too and is still open. File and line numbers are those of commit `fa25f05`.
+not filed. Issue 23 breaks one too and is still open. File and line
+numbers are those of commit `fa25f05`.
 
 ## How the first version was made (2026-12-16)
 
@@ -104,17 +105,16 @@ not filed. Issue 23 breaks one too and is still open. File and line numbers are 
   named at `a0760a4`.
 - Ruleset 29688763 was read again with `gh api`: not changed since
   2026-12-16.
-- Update of 2026-12-25: bound to `fa25f05`, the merge of PR #28,
-  which also holds PR #25. Lines of a
-  cell stay apart, a word written downwards is joined and named,
-  letters that only cut out a shape are left out and named unless something
-  is painted there (only the box around it is looked at), rows between thin ruled lines are not joined. Each was
-  tried with small PDFs, also at `5513e21` for issue 22. Issue 22 is fixed,
-  issue 26 is new, and no question was added. PR #28 made
-  issue 26 rare: its rule was read in the code and tried with 18 small PDFs
-  (lists with and without `、`, `。`, thin lines, a frame and coloured rows,
-  and tables with only horizontal lines). `dart analyze` is clean and all
-  93 tests pass on macOS.
+- Update of 2026-12-25: bound to `fa25f05`, the merge of PR #28, which also
+  holds PR #25. Lines of a cell stay apart; a word written downwards is
+  joined and named; letters that only cut out a shape are left out and named
+  unless something is painted there (only the box around it is looked at);
+  rows between thin ruled lines are not joined. Each was tried with small
+  PDFs, also at `5513e21` for issue 22. Issue 22 is fixed, issues 26 to 28
+  are new, and no question was added. PR #28 made issue 26 rare: its rule was
+  read in the code and tried with small PDFs (lists with and without `、`,
+  `。`, brackets, thin lines, a frame and coloured rows, and tables with only
+  horizontal lines). `dart analyze` is clean and all 93 tests pass on macOS.
 
 To regenerate the companions after editing the prose: rebuild
 `threat-model.yaml` from the prose tables, run the plugin's `export_json.py`,
@@ -304,21 +304,35 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     unless it is in the file and marked as symbolic, is made of drawings
     (Type 3) or is a symbol font (`lib/src/pdf_font.dart:97`), while the README says "never a guess".
 26. **Two entries of a list can become one line** (confirmed by running at
-    `fa25f05`; low since PR #28, medium before; a shelter name can be wrong;
+    `fa25f05`; medium but rare since PR #28, a shelter name can be wrong;
     disclaimed in `pdf-tables-and-order`). At `d8bd5ab` every line more than
     12 kanji wide could be joined with the next one. Now only two cases are
-    left (`lib/src/pdf_layout.dart:705`): an entry of more than 12
-    characters that ends with `、`, and entries that read like sentences
-    without `。`, each about 30 kanji wide or more, before a line with `。`.
-    Coloured rows do not stop it, and no page is named; the guide tells the
-    publisher to check such lists. The price of the new rule: many real
+    left (`lib/src/pdf_layout.dart:705`). One is an entry more than 12 kanji
+    wide, counting its spaces, that ends with `、`. The other is an entry
+    about 30 kanji wide or more that looks like part of a sentence, when the
+    next line does too and a `。` stands in that line or in the lines joined
+    after it; the next line can be a short entry. Text in brackets is not
+    counted (`lib/src/pdf_layout.dart:677`), so three names with hiragana and
+    long addresses in brackets became one line. Coloured rows do not stop it,
+    and no page is named. The guide tells the publisher to check lists with
+    long entries; for entries that end with `、` it only describes the rule
+    and could ask for a check too. The price of the new rule: many real
     sentences keep a line break, also inside a word, so a search can miss
     that word; the guide says to join such lines by hand.
 27. **In a table with only horizontal lines a phone number can stand on a
     line of its own** (confirmed by running at `fa25f05`; low; disclaimed in
-    `pdf-tables-and-order`). It happens when the number is centred beside a
-    name of two lines. The page is named only if two other lines have wide
-    gaps.
+    `pdf-tables-and-order`). It happens when a name has two lines and the
+    number is centred beside it, or is drawn after the whole name. If all
+    names have two lines, only the heading has a wide gap, and the page is
+    not named.
+28. **A short line inside a frame, or a line through words, switches the
+    protection off** (confirmed by running at `fa25f05`; low). In a frame
+    with a shorter line under its heading, the lines below count as not
+    framed and can be joined as in issue 26 (`lib/src/pdf_layout.dart:332`).
+    A ruled table whose lines run through its words is read as plain text,
+    without ` / ` and not always named (`lib/src/pdf_layout.dart:62`).
+    `pdf-no-silent-loss` now says both. Possible hardening: look for the
+    frame beyond a shorter line, and name the pages with such tables.
 
 ## What the app model may want to change
 

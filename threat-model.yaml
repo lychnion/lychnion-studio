@@ -1,7 +1,7 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:59dfb85dab1e1d51256809e743601f13ee024d30daa1dfe0c2c25596e9031292
+prose_version: threat-model.md@sha256:3d544da1e840416728ef1e88bdc84adadd36dd43fca50af40695403121e9b489
 model_status: accepted
 triage_policy: strict
 confidence:
@@ -1033,17 +1033,19 @@ properties_claimed:
     build refuses the draft until it is typed or deleted; pages that are only pictures, are damaged, do not say which characters
     they show or (in a Japanese guide) are full of kanji Japanese does not use are left out and named; a page with a damaged
     part is named; pages where text was left out because it is covered, cut off or not painted are named; lines of one cell
-    of a ruled table (thin lines above, below and on at least one side of the cell, and two or more filled columns) stay apart
-    with  / , and the page is named; the one exception, a word written downwards (one kanji or kana in each line, beside more
-    ruled rows than it has characters), is joined, and the page is named too; lines with a thin, level line between them (dots
-    or dashes close together count), or in a frame of thin straight lines, stay separate lines, without a note. If no page
-    can be read, the PDF is refused. Left out or changed without a note, outside this property: text drawn invisibly, on a
-    layer that is off or outside the page (also when it is all a page has), furigana, the second copy of a character drawn
-    twice, page numbers (only as - 3 -, or counting along on three pages in a row), the few fixed lines that web sites repeat,
-    text in fill patterns, and some kinds of notes on top of a page; outside a table, a line that ends with 、 or looks like
-    part of a printed sentence can be joined with the next one, and a line break inside a sentence or word can stay (§1.12
-    pdf-tables-and-order), and a font with one-byte codes that names no encoding is read as plain letters, unless it is in
-    the file and marked as symbolic, is made of drawings (Type 3) or is a symbol font'
+    of a ruled table (thin lines above, below and on at least one side of the cell, two or more filled columns, and no lines
+    that run through its words) stay apart with  / , and the page is named; the one exception, a word written downwards (one
+    kanji or kana in each line, beside more ruled rows than it has characters), is joined, unless its characters are often
+    entries of their own (such as 大, 内, 東, 可) or stand far apart, and the page is named too; lines with a thin, level line
+    between them (dots or dashes at least 1 pt long and close together count), or in a frame of thin, unbroken straight lines
+    with no shorter line inside it, stay separate lines, without a note. If no page can be read, the PDF is refused. Left
+    out or changed without a note, outside this property: text drawn invisibly, on a layer that is off or outside the page
+    (also when it is all a page has), furigana, the second copy of a character drawn twice, page numbers (only as - 3 -, or
+    counting along on three pages in a row), the few fixed lines that web sites repeat, text in fill patterns, and some kinds
+    of notes on top of a page; outside a table, a line that ends with 、 or looks like part of a printed sentence can be joined
+    with the next one, and a line break inside a sentence or word can stay (§1.12 pdf-tables-and-order), and a font with one-byte
+    codes that names no encoding is read as plain letters, unless it is in the file and marked as symbolic, is made of drawings
+    (Type 3) or is a symbol font'
   violation_symptoms:
   - wrong-output
   provenance:
@@ -1603,17 +1605,20 @@ properties_disclaimed:
   components:
   - pdf
   statement: 'The right row, column or order for every text of a PDF: tables without ruled lines, columns, flow charts and
-    posters; nor that two entries of a list that end with 、 or read like a sentence stay two lines, nor that a wrapped sentence
-    becomes one line again'
+    posters; nor that two entries of a list stay two lines when the first ends with 、 or both look like parts of a sentence,
+    nor that a wrapped sentence becomes one line again'
   conditions: 'pdf: pages where the tool sees wide gaps in two or more lines are named; a table drawn column by column, with
     narrow gaps or with one row is not, and neither is a flow chart in another order; in a table with only horizontal lines
     a phone number can stand on a line of its own; outside a table a line is joined with the next one, also when they are
-    two shelters, and no page is named, in two cases: it is more than 12 kanji wide and ends with 、, or both are part of a
-    sentence that ends with 。, at least a quarter of each is hiragana, and the first is about 30 kanji wide or more, like
-    at least two other lines of the page that end at the same place; a longer next line, much the same words at the same places,
-    a thin, level line between them or a frame of thin straight lines around them stops this; coloured rows, thick filled
-    bars and boxes with round corners do not; all other lines stay apart, also where that cuts a word in two, and no page
-    is named; text in pictures, notes, stamps and form fields is not read'
+    two shelters, in two cases, and no page is named: (1) it is more than 12 kanji wide and ends with 、; (2) both look like
+    parts of a sentence, and the first is about 30 kanji wide or more, like at least two other lines nearby that end at the
+    same place. A line looks like part of a sentence when at least a quarter of it is hiragana, not counting text in brackets
+    (so a name such as みなみ小学校 with a long address in brackets counts too), and a 。 stands in it or in a line that could go
+    on from it. Four things stop a join: a longer next line, many of the same characters at the same places, a thin, level
+    line between the two, or a frame of thin, unbroken straight lines around them with no shorter line inside it, such as
+    one under a heading. Coloured rows, thick filled bars and a box with large round corners do not stop it. All other lines
+    stay apart, also where that cuts a word in two, and no page is named; text in pictures, notes, stamps and form fields
+    is not read'
   tier: correctness-only
   false_friend: false
   provenance:
