@@ -1385,6 +1385,36 @@ void main() {
       expect(text.notes.single, contains('columns or a table'));
     });
 
+    test('a column with every text in a small frame is named', () async {
+      const names = ['東小学校', '西小学校', '南小学校'];
+      // The frames in the last or in the first column.
+      for (final last in [true, false]) {
+        for (final underlined in [true, false]) {
+          final (a, b, c) = last ? (55, 175, 300) : (175, 300, 55);
+          final result = await readPdf(
+            pdfPages([
+              [
+                for (final y in [700, 670, 640, 610]) rule(50, y, 400, y),
+                for (final x in [50, 170, 290, 400]) rule(x, 610, x, 700),
+                for (final (i, name) in names.indexed) ...[
+                  at(a, 680 - 30 * i, name),
+                  at(b, 680 - 30 * i, '中央町'),
+                  at(c, 680 - 30 * i, '11$i'),
+                  '${c - 4} ${676 - 30 * i} 40 16 re S\n',
+                  if (underlined) rule(a, 678 - 30 * i, a + 40, 678 - 30 * i),
+                ],
+              ].join(),
+            ]),
+          );
+          expect(
+            result.notes,
+            contains(contains('columns or a table')),
+            reason: '$last $underlined',
+          );
+        }
+      }
+    });
+
     test('tables whose lines do not show the cells are named', () async {
       const names = ['第一東部小学校体育館', '第二西部中学校体育館', '県立南高校武道館前庭'];
       // Upright lines through the names.

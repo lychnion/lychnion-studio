@@ -163,8 +163,22 @@ bool _beside(
   ];
   if (free.isEmpty) return false;
   for (final t in tables) {
-    final left = t.map((c) => c.start).reduce(math.min);
-    final right = t.map((c) => c.end).reduce(math.max);
+    // Also as far as the lines above and below the cells go: a column whose
+    // texts all stand in small frames of their own has no cell here.
+    final lines = [
+      for (final c in t) ...[
+        c.grid.horizontal[c.top],
+        c.grid.horizontal[c.bottom],
+      ],
+    ];
+    final left = math.min(
+      t.map((c) => c.start).reduce(math.min),
+      lines.map((r) => r.from).reduce(math.min),
+    );
+    final right = math.max(
+      t.map((c) => c.end).reduce(math.max),
+      lines.map((r) => r.to).reduce(math.max),
+    );
     // The heights with cells, without overlaps.
     final rows = <(double, double)>[];
     for (final c in [...t]..sort((a, b) => a.lower.compareTo(b.lower))) {
