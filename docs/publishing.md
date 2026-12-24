@@ -144,10 +144,12 @@ it).
 **Keep a copy of `publisher/keys.json` with the backup.** The file is
 there once you have replaced or revoked a key. It lists those statements
 and holds no private key. The key backup does not contain them, so copy
-the file again after each replacement or revocation. You need the copy
-for your catalog on the internet, which must keep every statement (see
-"Tell phones about it"). The app does not read the copy: USB sticks and a
-base made on a new computer do not carry your older statements. People
+the file again after each replacement or revocation. Put the date in the
+name of each copy and never overwrite an older one: the file on a new
+computer does not have your older statements. Your catalog on the
+internet must keep the statements of all copies (see "Tell phones about
+it"). USB sticks and a base made on a new computer do not carry the older
+statements, even if you copy the file there. People
 who added an older key of yours, and do not get your catalog, then have
 to remove your publisher and add your current code.
 
@@ -167,8 +169,12 @@ opens with the old one.
   with that old backup: on another computer, or in another user account,
   that has no publisher key, choose "Revoke a lost key from a backup".
   Then add the statement from the `publisher/keys.json` there to your
-  catalog. Your current key stays valid for people who added it. People
-  who added the old one have to add your current code.
+  catalog, and destroy the old backup once the catalog is published. Your
+  current key stays valid for people who added it. People who added the
+  old one have to add your current code. The USB sticks and the base of
+  your own computer do not carry this revocation: if you have no catalog
+  on the internet, ask people who added the old code to remove your
+  publisher and add the current one.
 
 **New computer.** "Restore from a backup" works only on a computer that
 has no key yet; it never replaces a key. A wrong passphrase or a damaged
@@ -207,7 +213,8 @@ your key or a backup of it. Then:
    version of each. If a guide has no new record there, for example after
    a restore, publish it again with a higher version.) Make your USB
    sticks again too.
-2. Save a new key backup and a new copy of `publisher/keys.json`. Once
+2. Save a new key backup and a new copy of `publisher/keys.json`, next to
+   the older copies. Once
    the catalog is published, destroy every backup of the revoked key.
 3. Take down your old QR code and link everywhere (posters, website,
    emails): a phone that adds the old one trusts the stolen key until
@@ -215,8 +222,8 @@ your key or a backup of it. Then:
 4. Show your new QR code or link, only in person or on your official
    website, where people can see it is really yours. Phones
    cannot tell you from the thief, so each person decides by adding
-   your new code. Until then your publisher shows as revoked there, and
-   your old code is refused. If a phone says that your publisher is
+   your new code. Until then, phones that added the revoked key show
+   your publisher as revoked and refuse its code. If a phone says that your publisher is
    already added with another key, it knows an older key of yours: remove
    your publisher there, then add the new code.
 
@@ -228,7 +235,7 @@ restore your backup instead: see "New computer".)
    your newest backup. It uses the ready-made revocation in the file; it
    needs no passphrase and cannot be undone. The app saves the
    revocation in `publisher/keys.json`. Your catalog needs it together
-   with the statements in your copy of that file.
+   with the statements in your copies of that file.
 2. Choose "Create publisher key", with exactly the same publisher name as
    before. Under another name, phones refuse your guides as belonging to
    someone else.
@@ -241,7 +248,9 @@ restore your backup instead: see "New computer".)
 
 If you already created a key on the new computer, the button for a lost
 key is not shown there: do step 1 on another computer or in another user
-account, and add the statement to your catalog.
+account, and add the statement to your catalog. Sticks and the base of
+your new computer then do not carry it: without a catalog on the
+internet, ask people to remove your publisher and add your new code.
 
 An older backup revokes only its older key. People who added your newer
 key keep trusting the lost one. If you have no backup of the newest key,
