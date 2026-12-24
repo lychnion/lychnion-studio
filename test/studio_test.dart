@@ -196,7 +196,7 @@ void main() {
             refused('looks like EUC-JP'),
           );
           await expectLater(readPage('$base/big5'), refused('"big5"'));
-          await expectLater(readPage('$base/pdf'), refused('PDFs'));
+          await expectLater(readPage('$base/pdf'), refused('damaged'));
           await expectLater(readPage('$base/missing'), refused('404'));
           await expectLater(readPage('$base/file'), refused('redirected'));
           await expectLater(
@@ -403,7 +403,7 @@ void main() {
         publisher: 'サンプル市',
         sources: ['x'],
         read: (_) async =>
-            (text: _page, isHtml: true, url: 'https://example.org/'),
+            (text: _page, isHtml: true, url: 'https://example.org/', pdf: null),
       );
       return d;
     }
@@ -560,7 +560,8 @@ void main() {
     r = await run(['build', '${tmp.path}/none/draft.json']);
     expect(r.exitCode, 1);
     expect(r.stderr, isNot(contains('#0')));
-  });
+    // It starts Dart several times, which is slow on a busy computer.
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   group('review fixes', () {
     test('notices name 119 and 110 only for Japan', () {

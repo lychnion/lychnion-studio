@@ -8,9 +8,10 @@ pages they come from, a name and a notice. You make it from your own web
 pages, check it, sign it with your publisher key, and pass it on. Phones
 trust it because of your signature, not because of where it came from.
 
-What the tools can read today: web pages and text files. **PDFs not
-yet** (shelter lists and hazard maps are often PDFs): copy their text into
-a text file for now (see step 1).
+What the tools can read today: web pages, text files and PDFs with text.
+Scanned PDFs and the pictures in a PDF (the map of a hazard map, for
+example) cannot be read: type what people need into a text file (see
+step 1).
 
 ## What makes a good guide
 
@@ -80,8 +81,28 @@ The commands below are the same on macOS and Windows.
 
    Saved text files (`.txt`) must be UTF-8.
 
-   For a page the tool cannot read, a PDF, or a page that needs a browser
-   to show its text:
+   **PDFs** (an address or a saved `.pdf` file, at most 5 MB and 300
+   pages): the text of each page goes under the heading `1ページ`,
+   `2ページ` and so on (`Page 1` in other languages), so you can find it
+   again. Compare it with the PDF:
+   - A table with ruled lines becomes one line per row, with ` | `
+     between the cells. A cell that spans several rows is repeated in
+     each; an empty cell stays an empty place.
+   - A table **without** ruled lines, or text in columns, cannot be read
+     for certain. `draft` names those pages: check that every address
+     and number is in the row of the right place.
+   - In a flow chart or poster the boxes can come in another order.
+   - Some PDFs draw a character (①, a rare kanji in a name) as a small
+     picture. It is then missing; `draft` names the pages where this may
+     be so.
+   - Furigana, hidden text and page numbers are left out.
+   - Pages that are only pictures, are damaged, or do not say which
+     characters they show are left out and named. If no page can be read,
+     `draft` stops and says why.
+   - For a saved PDF, fill in its web address (`url`) in the draft.
+
+   For a page the tool cannot read, or one that needs a browser to show
+   its text:
    1. Open it in the browser, select its text and copy it.
    2. Paste it into a text editor (Notepad on Windows, TextEdit in plain
       text mode on macOS) and put `## ` in front of each heading.
@@ -330,6 +351,6 @@ in the app repository for how signing, versions and nodes work.
 
 ## Not yet
 
-PDFs (copy their text, see step 1), translation with a larger model, a
+Text in pictures (scanned PDFs), translation with a larger model, a
 desktop window for the whole studio, and publishing to your node from the
 studio.

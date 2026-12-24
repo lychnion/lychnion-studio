@@ -1,0 +1,576 @@
+import 'dart:math' as math;
+
+import 'pdf_page.dart';
+
+// Turns the characters of a page into lines of text. A PDF only says where
+// each character is, so this decides what belongs together:
+//
+// - A table with ruled lines: one line per row, its cells joined with " | ",
+//   also when a cell's text wraps. A cell that spans several rows (a
+//   district beside its shelters) is repeated in each.
+// - Other text: in the order the PDF draws it, which keeps columns apart.
+//   Wide gaps become " | ". Lines a paragraph wrapped are joined.
+
+/// Between the cells of a table row.
+const cellMark = ' | ';
+
+/// The lines of a page; whether it has columns without ruled lines, for
+/// which nobody can tell from the PDF what belongs to one row; and whether
+/// a character seems to be drawn as a picture.
+typedef PageLines = ({List<String> lines, bool looseColumns, bool drawn});
+
+/// Lays out [page] as lines of text.
+PageLines layOut(PageContent page) {
+  final glyphs = _readable(page.glyphs);
+  final grid = _Grid(page.horizontal, page.verticals);
+  // Which characters stand in the cells of a table.
+  final cells = <_Cell>{};
+  final cellOf = <_Cell?>[];
+  final byKey = <_Cell, _Cell>{};
+  for (final g in glyphs) {
+    var cell = grid.cellAt(g.centerX, g.centerY);
+    if (cell != null) {
+      cell = byKey.putIfAbsent(cell, () => cell!);
+      cell.glyphs.add(g);
+      cells.add(cell);
+    }
+    cellOf.add(cell);
+  }
+  final cut = <_Cell, int>{};
+  for (var i = 1; i < glyphs.length; i++) {
+    final (a, b) = (cellOf[i - 1], cellOf[i]);
+    if (a == b || !_touch(glyphs[i - 1], glyphs[i])) continue;
+    for (final c in [?a, ?b]) {
+      cut.update(c, (n) => n + 1, ifAbsent: () => 1);
+    }
+  }
+  // Lines that go through words are not those of a table.
+  final tables = [
+    for (final t in _tables(cells))
+      if (t.fold(0, (n, c) => n + (cut[c] ?? 0)) <=
+          0.02 * t.fold(0, (n, c) => n + c.glyphs.length))
+        t,
+  ];
+  final tableOf = {
+    for (final t in tables)
+      for (final c in t) c: t,
+  };
+
+  final out = <String>[];
+  final done = <List<_Cell>>{};
+  final free = <Glyph>[];
+  final bands = <int, int>{};
+  void flush() {
+    if (free.isEmpty) return;
+    final lines = _freeLines(free);
+    for (final l in lines) {
+      if (l.columns > 1) {
+        bands.update(l.y.round(), (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    out.addAll(_paragraphs(lines));
+    free.clear();
+  }
+
+  for (final (i, g) in glyphs.indexed) {
+    final table = tableOf[cellOf[i]];
+    if (table == null) {
+      free.add(g);
+    } else if (done.add(table)) {
+      flush();
+      out.addAll(_rows(table));
+    }
+  }
+  flush();
+  out.addAll(page.turned);
+  return (
+    lines: [
+      for (final l in out)
+        if (l.trim().isNotEmpty) l.trim(),
+    ],
+    looseColumns: bands.length >= 3,
+    drawn: _drawnCharacter(page, glyphs),
+  );
+}
+
+/// Whether [b] follows [a] within a word.
+bool _touch(Glyph a, Glyph b) =>
+    !a.vertical &&
+    !b.vertical &&
+    a.text.trim().isNotEmpty &&
+    b.text.trim().isNotEmpty &&
+    (a.y - b.y).abs() < 0.1 * a.size &&
+    (b.left - a.right).abs() < 0.1 * a.size;
+
+/// Whether a small drawing of [page] stands in or beside a line of text,
+/// as large as its characters: often ① or a rare kanji in a name, drawn
+/// because the font did not have it.
+bool _drawnCharacter(PageContent page, List<Glyph> glyphs) {
+  final lines = <int, List<Glyph>>{};
+  for (final g in glyphs) {
+    if (!g.vertical && g.text.trim().isNotEmpty) {
+      (lines[g.centerY ~/ 10] ??= []).add(g);
+    }
+  }
+  return page.shapes.any((s) {
+    final (x, y) = ((s.left + s.right) / 2, (s.bottom + s.top) / 2);
+    final (width, height) = (s.right - s.left, s.top - s.bottom);
+    var beside = false;
+    for (var k = y ~/ 10 - 1; k <= y ~/ 10 + 1; k++) {
+      for (final g in lines[k] ?? const <Glyph>[]) {
+        if ((g.centerY - y).abs() > 0.35 * g.size) continue;
+        if (height < 0.6 * g.size || height > 1.3 * g.size) continue;
+        if (width < 0.6 * g.size || width > 1.6 * g.size) continue;
+        // Around a character: a mark for it, and it can be read.
+        if (x > g.left && x < g.right) return false;
+        if ((g.centerX - x).abs() < 2 * g.size) beside = true;
+      }
+    }
+    return beside;
+  });
+}
+
+/// [glyphs] without the second copy of characters drawn twice (a cheap way
+/// to make them bold), and without furigana, which `draft` leaves out of web
+/// pages too.
+List<Glyph> _readable(List<Glyph> glyphs) {
+  final seen = <(int, int), List<Glyph>>{};
+  (int, int) place(double x, double y) => (x ~/ 12, y ~/ 12);
+  Iterable<Glyph> near(double x, double y) sync* {
+    final (cx, cy) = place(x, y);
+    for (var i = -2; i <= 2; i++) {
+      for (var j = -3; j <= 1; j++) {
+        yield* seen[(cx + i, cy + j)] ?? const [];
+      }
+    }
+  }
+
+  final once = <Glyph>[];
+  for (final g in glyphs) {
+    if (!g.x.isFinite || !g.y.isFinite || !g.size.isFinite) continue;
+    if (g.x.abs() > 1e6 || g.y.abs() > 1e6) continue;
+    final copy =
+        g.text.trim().isNotEmpty &&
+        near(g.x, g.y).any(
+          (o) =>
+              o.text == g.text &&
+              (o.x - g.x).abs() < 0.2 * g.size &&
+              (o.y - g.y).abs() < 0.2 * g.size,
+        );
+    if (copy) continue;
+    once.add(g);
+    (seen[place(g.x, g.y)] ??= []).add(g);
+  }
+  return [
+    for (final g in once)
+      if (g.vertical || !_kana(g.text) || !near(g.x, g.y).any(_reads(g))) g,
+  ];
+}
+
+/// Whether a character is the kanji that the small kana [g] above it spells.
+bool Function(Glyph) _reads(Glyph g) =>
+    (o) =>
+        !o.vertical &&
+        o.size >= 1.7 * g.size &&
+        _kanji(o.text) &&
+        g.y > o.y + 0.7 * o.size &&
+        g.y < o.y + 1.4 * o.size &&
+        g.centerX > o.left - 0.5 * g.size &&
+        g.centerX < o.right + 0.5 * g.size;
+
+bool _kana(String s) =>
+    s.isNotEmpty && s.codeUnits.every((c) => c >= 0x3041 && c <= 0x30ff);
+
+bool _kanji(String s) {
+  if (s.isEmpty) return false;
+  final c = s.runes.first;
+  return c >= 0x3400 && c <= 0x9fff ||
+      c >= 0xf900 && c <= 0xfaff ||
+      c == 0x3005;
+}
+
+/// Written without spaces between words: kana, kanji, and their
+/// punctuation and wide letters.
+bool _wide(String s, {bool last = false}) {
+  if (s.isEmpty) return false;
+  final c = last ? s.runes.last : s.runes.first;
+  return c >= 0x2e80 && c <= 0xa4cf ||
+      c >= 0xf900 && c <= 0xfaff ||
+      c >= 0xfe30 && c <= 0xfe4f ||
+      c >= 0xff00 && c <= 0xffef ||
+      c >= 0x20000 && c <= 0x3ffff;
+}
+
+/// [a] and [b] as one text: a space only between words that need one.
+String _join(String a, String b) {
+  final (l, r) = (a.trimRight(), b.trimLeft());
+  if (l.isEmpty || r.isEmpty) return '$l$r';
+  return _wide(l, last: true) || _wide(r) ? '$l$r' : '$l $r';
+}
+
+/// A cell of a table: the ruled lines around it, as numbers of [_Grid]
+/// lines. A side without a line is -1.
+class _Cell {
+  _Cell(this.top, this.bottom, this.left, this.right, this.grid);
+
+  final int top;
+  final int bottom;
+  final int left;
+  final int right;
+  final _Grid grid;
+  final glyphs = <Glyph>[];
+
+  double get upper => grid.horizontal[top].at;
+  double get lower => grid.horizontal[bottom].at;
+  double get start =>
+      left < 0 ? double.negativeInfinity : grid.verticals[left].at;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Cell &&
+      other.top == top &&
+      other.bottom == bottom &&
+      other.left == left &&
+      other.right == right;
+
+  @override
+  int get hashCode => Object.hash(top, bottom, left, right);
+
+  late final String text = () {
+    var out = '';
+    for (final l in _sortedLines(glyphs)) {
+      out = _join(out, l);
+    }
+    return out.replaceAll(cellMark.trim(), '｜');
+  }();
+}
+
+/// The ruled lines of a page.
+class _Grid {
+  _Grid(List<Rule> horizontal, List<Rule> verticals)
+    : horizontal = _merge(horizontal),
+      verticals = _merge(verticals);
+
+  final List<Rule> horizontal;
+  final List<Rule> verticals;
+
+  /// Lines that lie on each other or continue each other as one, sorted.
+  static List<Rule> _merge(List<Rule> rules) {
+    final sorted = [
+      for (final r in rules)
+        if (r.at.isFinite && r.from.isFinite && r.to.isFinite) r,
+    ]..sort((a, b) => a.at.compareTo(b.at));
+    final out = <Rule>[];
+    for (var i = 0; i < sorted.length;) {
+      var j = i + 1;
+      while (j < sorted.length && sorted[j].at - sorted[j - 1].at < 1) {
+        j++;
+      }
+      final group = sorted.sublist(i, j)
+        ..sort((a, b) => a.from.compareTo(b.from));
+      var last = group.first;
+      final at = group.first.at;
+      for (final r in group.skip(1)) {
+        if (r.from <= last.to + 2) {
+          if (r.to > last.to) last = (at: at, from: last.from, to: r.to);
+        } else {
+          out.add((at: at, from: last.from, to: last.to));
+          last = r;
+        }
+      }
+      out.add((at: at, from: last.from, to: last.to));
+      i = j;
+    }
+    return [
+      for (final r in out)
+        if (r.to - r.from >= 6) r,
+    ];
+  }
+
+  /// The cell around a point, or null when there is none: a line above and
+  /// below, and at least one at its side.
+  _Cell? cellAt(double x, double y) {
+    final (bottom, top) = _around(horizontal, y, x);
+    if (bottom < 0 || top < 0) return null;
+    // Only lines as high as the cell: not strokes or marks inside it.
+    final height = horizontal[top].at - horizontal[bottom].at;
+    final (left, right) = _around(verticals, x, y, length: 0.8 * height);
+    if (left < 0 && right < 0) return null;
+    // And lines above and below along all of it: not the edge of an arrow.
+    if (left >= 0 && right >= 0) {
+      for (final r in [horizontal[top], horizontal[bottom]]) {
+        if (r.from > verticals[left].at + 3) return null;
+        if (r.to < verticals[right].at - 3) return null;
+      }
+    }
+    return _Cell(top, bottom, left, right, this);
+  }
+
+  /// The nearest lines before and after [at] that pass [across].
+  static (int, int) _around(
+    List<Rule> rules,
+    double at,
+    double across, {
+    double length = 0,
+  }) {
+    var (before, after) = (-1, -1);
+    for (final (i, r) in rules.indexed) {
+      if (r.to - r.from < length) continue;
+      if (across < r.from - 1 || across > r.to + 1) continue;
+      if (r.at <= at) {
+        before = i;
+      } else {
+        after = i;
+        break;
+      }
+    }
+    return (before, after);
+  }
+}
+
+/// The tables among [cells]: groups that share ruled lines and have at
+/// least one row with two cells. A frame around text is not a table.
+List<List<_Cell>> _tables(Set<_Cell> cells) {
+  final parent = <int, int>{};
+  int find(int i) {
+    while (parent[i] != null && parent[i] != i) {
+      i = parent[i]!;
+    }
+    return i;
+  }
+
+  for (final c in cells) {
+    parent.putIfAbsent(c.top, () => c.top);
+    parent.putIfAbsent(c.bottom, () => c.bottom);
+    parent[find(c.top)] = find(c.bottom);
+  }
+  final groups = <int, List<_Cell>>{};
+  for (final c in cells) {
+    (groups[find(c.top)] ??= []).add(c);
+  }
+  return [
+    for (final g in groups.values)
+      if (g.any(
+        (a) => g.any(
+          (b) =>
+              a.start != b.start &&
+              math.min(a.upper, b.upper) - math.max(a.lower, b.lower) > 1,
+        ),
+      ))
+        g,
+  ];
+}
+
+/// The rows of a table from top to bottom.
+Iterable<String> _rows(List<_Cell> table) sync* {
+  final filled = [
+    for (final c in table)
+      if (c.text.isNotEmpty) c,
+  ]..sort((a, b) => a.start.compareTo(b.start));
+  final start = table.map((c) => c.start).reduce(math.min);
+  // A row is as high as its lowest cells; higher cells span several.
+  final bands = {for (final c in filled) (c.upper, c.lower)}.toList()
+    ..sort((a, b) => b.$1.compareTo(a.$1));
+  for (final (upper, lower) in bands) {
+    if (bands.any(
+      (b) => b != (upper, lower) && b.$1 <= upper + 1 && b.$2 >= lower - 1,
+    )) {
+      continue;
+    }
+    final middle = (upper + lower) / 2;
+    final row = [
+      for (final c in filled)
+        if (c.upper > middle && c.lower < middle) c,
+    ];
+    // Empty cells stay as empty places, or the next cell would seem to
+    // stand under another heading.
+    final cells = <String>[];
+    var edge = start;
+    for (final c in row) {
+      final grid = c.grid;
+      while (edge.isFinite && edge < c.start - 3) {
+        final empty = grid.cellAt(edge + 2, middle);
+        if (empty == null || empty.right < 0) break;
+        final next = grid.verticals[empty.right].at;
+        if (next > c.start + 3) break;
+        cells.add('');
+        edge = next;
+      }
+      cells.add(c.text);
+      edge = c.right < 0 ? double.infinity : grid.verticals[c.right].at;
+    }
+    yield cells.join(cellMark).trim();
+  }
+}
+
+/// The lines of text inside one cell, by place.
+List<String> _sortedLines(List<Glyph> glyphs) {
+  final vertical = glyphs.where((g) => g.vertical).length * 2 > glyphs.length;
+  double line(Glyph g) => vertical ? -g.centerX : -g.centerY;
+  final sorted = [...glyphs]..sort((a, b) => line(a).compareTo(line(b)));
+  final out = <String>[];
+  for (var i = 0; i < sorted.length;) {
+    var j = i + 1;
+    while (j < sorted.length &&
+        line(sorted[j]) - line(sorted[j - 1]) < 0.35 * sorted[j].size) {
+      j++;
+    }
+    final one = sorted.sublist(
+      i,
+      j,
+    )..sort((a, b) => vertical ? b.y.compareTo(a.y) : a.left.compareTo(b.left));
+    out.add(_text(one, columns: false));
+    i = j;
+  }
+  return out;
+}
+
+/// The text of the characters of one line, with a space or a [cellMark]
+/// where they stand apart.
+String _text(List<Glyph> line, {required bool columns}) {
+  final out = StringBuffer();
+  Glyph? last;
+  var space = false;
+  for (final g in line) {
+    final text = g.text.trim();
+    if (text.isEmpty) {
+      space = true;
+      continue;
+    }
+    if (last != null) {
+      final gap =
+          (g.vertical ? last.y - last.size - g.y : g.left - last.right) /
+          math.max(g.size, last.size);
+      final wide = _wide(last.text, last: true) && _wide(g.text);
+      if (columns && gap > 2) {
+        out.write(cellMark);
+      } else if (gap > (wide ? 0.8 : 0.2) || space && gap > -0.5) {
+        out.write(' ');
+      }
+    }
+    out.write(g.text.trim());
+    last = g;
+    space = false;
+  }
+  return '$out';
+}
+
+/// A line of text outside tables.
+class _Line {
+  _Line(this.glyphs, this.text);
+  final List<Glyph> glyphs;
+  final String text;
+
+  late final double left = glyphs.map((g) => g.left).reduce(math.min);
+  late final double right = glyphs.map((g) => g.right).reduce(math.max);
+  late final double y = glyphs.first.y;
+  late final double size = glyphs.map((g) => g.size).reduce(math.max);
+  late final bool vertical = glyphs.first.vertical;
+  late final int columns = cellMark.allMatches(text).length + 1;
+}
+
+/// The lines of [glyphs], in drawing order.
+List<_Line> _freeLines(List<Glyph> glyphs) {
+  final out = <_Line>[];
+  var line = <Glyph>[];
+  void end() {
+    final text = _text(line, columns: true);
+    final shown = [
+      for (final g in line)
+        if (g.text.trim().isNotEmpty) g,
+    ];
+    if (shown.isNotEmpty) out.add(_Line(shown, text));
+    line = [];
+  }
+
+  for (final g in glyphs) {
+    if (line.isNotEmpty) {
+      final last = line.last;
+      final size = math.max(last.size, g.size);
+      final same =
+          g.vertical == last.vertical &&
+          (g.vertical
+              ? (g.x - last.x).abs() < 0.5 * size && g.y < last.y + 0.5 * size
+              : (g.y - last.y).abs() < 0.5 * size &&
+                    g.left > last.right - 1.5 * size);
+      if (!same) end();
+    }
+    line.add(g);
+  }
+  end();
+  return _interleaved(out);
+}
+
+/// [lines] with those joined that were drawn in several goes, one filling
+/// the gaps of the other: a line with some words in bold.
+List<_Line> _interleaved(List<_Line> lines) {
+  final out = <_Line>[];
+  final at = <int, List<int>>{};
+  for (final l in lines) {
+    final key = l.y.round();
+    var joined = false;
+    for (final i in [for (var k = key - 1; k <= key + 1; k++) ...?at[k]]) {
+      final o = out[i];
+      if (l.vertical || o.vertical) continue;
+      if ((l.y - o.y).abs() > 0.2 * l.size) continue;
+      // They reach into each other, and no two characters overlap.
+      if (l.left > o.right || o.left > l.right) continue;
+      final all = [...o.glyphs, ...l.glyphs]
+        ..sort((a, b) => a.left.compareTo(b.left));
+      var free = true;
+      for (var j = 1; j < all.length && free; j++) {
+        free = all[j].left > all[j - 1].right - 0.4 * all[j].size;
+      }
+      if (!free) continue;
+      out[i] = _Line(all, _text(all, columns: true));
+      joined = true;
+      break;
+    }
+    if (joined) continue;
+    (at[key] ??= []).add(out.length);
+    out.add(l);
+  }
+  return out;
+}
+
+/// A line that starts something new: a list mark, a number, a note.
+final _starts = RegExp(
+  r'^([・•●○◎◆◇■□▪▶▷►★☆※＊*\-－–]|[①-⑳❶-❿Ⅰ-Ⅻ]|[(（]?[0-9０-９]{1,2}[)）.．、 ]|[【〔「『〇])',
+);
+final _ends = RegExp(r'[。．！？!?.:：]$');
+
+/// [lines] with the lines that a paragraph wrapped joined again.
+List<String> _paragraphs(List<_Line> lines) {
+  final out = <String>[];
+  // The right edge of the paragraph so far.
+  var edge = 0.0;
+  _Line? last;
+  for (final l in lines) {
+    final p = last;
+    last = l;
+    final joins =
+        p != null &&
+        !l.vertical &&
+        !p.vertical &&
+        l.columns == 1 &&
+        p.columns == 1 &&
+        (l.size - p.size).abs() < 0.1 * p.size &&
+        p.y - l.y > 0 &&
+        p.y - l.y < 2.2 * p.size &&
+        (l.left - p.left).abs() < 2.5 * p.size &&
+        !_starts.hasMatch(l.text) &&
+        !_ends.hasMatch(p.text) &&
+        // The line before is full: as long as the longest, or this one is
+        // not longer.
+        p.right >= math.max(edge, l.right) - 1.5 * p.size &&
+        p.right - p.left > 12 * p.size;
+    if (joins) {
+      out.last = _join(out.last, l.text);
+      edge = math.max(edge, p.right);
+    } else {
+      out.add(l.text);
+      edge = 0;
+    }
+  }
+  return out;
+}

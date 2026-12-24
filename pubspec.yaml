@@ -12,6 +12,10 @@ environment:
 
 dependencies:
   html: ^0.15.7
+  # The file format of PDFs: objects, unpacking, decryption. Pure Dart,
+  # Apache-2.0. It reads files from strangers and changes often: an exact
+  # version, moved on purpose.
+  pdf_cos: 16.6.0
   # The guide tables and the app's check, shared with the app. Pinned to a
   # commit: move it on purpose (see README).
   lychnion_guide:
