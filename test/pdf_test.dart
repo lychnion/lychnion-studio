@@ -37,14 +37,24 @@ String get _table => [
   at(405, 620, '80'),
 ].join();
 
+/// A sentence in lines of the same length, as in a printed paragraph.
+const paragraph = [
+  '大雨のときは川の近くに行かないようにして',
+  '早めに高いところへ逃げてください、また家',
+  'の人にも行き先を必ず伝えておくようにしま',
+  'しょう。',
+];
+
 void main() {
   group('the text of a PDF', () {
     test('Japanese, with a wrapped paragraph and the page number', () async {
       final text = await readPdf(
         pdfPages([
           at(50, 750, '地震に備える', size: 16) +
-              at(50, 700, '地震のときは、まず自分の身を守ってください。揺れが収まったら、火の') +
-              at(50, 685, '元を確かめ、出口を開けてください。') +
+              at(50, 700, '地震のときは、まず自分の身を守ってください。揺') +
+              at(50, 685, 'れが収まったら火の元を確かめて出口を開け、家の') +
+              at(50, 670, '人にけがが無いかを見てから、落ち着いて外へ出て') +
+              at(50, 655, 'ください。') +
               at(290, 20, '- 1 -'),
           at(50, 700, '次のページ'),
         ]),
@@ -54,7 +64,8 @@ void main() {
       expect(text.pages.map((p) => p.number), [1, 2]);
       expect(text.pages.first.lines, [
         '地震に備える',
-        '地震のときは、まず自分の身を守ってください。揺れが収まったら、火の元を確かめ、出口を開けてください。',
+        '地震のときは、まず自分の身を守ってください。揺れが収まったら火の元を確かめて出口を開け、'
+            '家の人にけがが無いかを見てから、落ち着いて外へ出てください。',
       ]);
     });
 
@@ -778,24 +789,106 @@ void main() {
     });
 
     test('entries of a list between ruled lines are never joined', () async {
-      const rows = ['市立第一小学校体育館（洪水は不可）', '中央公民館', '北公園'];
+      // Even a sentence, which is joined without the lines.
+      const rows = paragraph;
       final text = [
         for (final (i, r) in rows.indexed) at(55, 687 - 18 * i, r),
       ].join();
       final lines = [
-        for (var i = 0; i < 4; i++) rule(50, 700 - 18 * i, 300, 700 - 18 * i),
+        for (var i = 0; i < 5; i++) rule(50, 700 - 18 * i, 300, 700 - 18 * i),
       ].join();
       final sides = [
-        for (final x in [50, 300]) rule(x, 646, x, 700),
+        for (final x in [50, 300]) rule(x, 628, x, 700),
       ].join();
       for (final (page, reason) in [
         ('$lines$sides$text', 'one column'),
         ('$lines$text', 'only lines between the rows'),
-        ('50 646 250 54 re S $text', 'a frame around all'),
+        ('50 628 250 72 re S $text', 'a frame around all'),
       ]) {
         final pdf = await readPdf(pdfPages([page]));
         expect(pdf.pages.single.lines, rows, reason: reason);
         expect(pdf.notes, isEmpty, reason: reason);
+      }
+    });
+
+    test('lines are joined only within a sentence of a paragraph', () async {
+      Future<PdfText> page(List<String> rows, [String drawn = '']) => readPdf(
+        pdfPages([
+          '$drawn 0 g ${[for (final (i, r) in rows.indexed) at(55, 687 - 18 * i, r)].join()}',
+        ]),
+      );
+      final text = await page(paragraph);
+      expect(text.pages.single.lines, [paragraph.join()]);
+      expect(text.notes, isEmpty);
+      // Something always follows a comma at the end.
+      expect((await page(['持ち物は水と食べ物と懐中電灯、', '薬と現金'])).pages.single.lines, [
+        '持ち物は水と食べ物と懐中電灯、薬と現金',
+      ]);
+
+      const shelters = ['市立第一小学校体育館（洪水は不可）', '中央公民館', '北公園'];
+      const bars = '0.8 g 50 681 250 4 re f 50 663 250 4 re f';
+      const coloured = '0.9 g 50 682 250 18 re f 0.8 g 50 664 250 18 re f';
+      for (final (reason, rows, drawn) in [
+        ('a list', shelters, ''),
+        ('coloured rows', shelters, coloured),
+        ('thick bars', shelters, bars),
+        ('a comma in an entry', ['第一東部小学校体育館、校舎と武道館', '西公民館（1、2階）'], ''),
+        (
+          'names as long as each other, then a sentence',
+          [
+            '東部小学校の体育館と校舎二階',
+            '県立南高校の武道館及び会議室',
+            '中央公民館と隣の駐車場の一部',
+            'どれも水害では使えません。',
+          ],
+          '',
+        ),
+        (
+          'entries with the same words',
+          [
+            '洪水のときは第一小学校へ逃げて',
+            '津波のときは県立南高校へ逃げて',
+            '地震のときは中央公民館へ逃げて',
+            'くわしくは市で聞いてください。',
+          ],
+          '',
+        ),
+        (
+          'a sentence only in brackets',
+          [
+            'ひまわり会館は二階だけ使えます',
+            'みどり保育園のとなりにある広場',
+            'さくら通りの北にあるお寺の本堂',
+            'あおば公園（夜は行けません。）',
+          ],
+          '',
+        ),
+        (
+          'a heading, then entries with the same words',
+          [
+            '避難するときに気をつけることは',
+            '洪水のときは第一小学校へ逃げて',
+            '津波のときは県立南高校へ逃げて',
+            'くわしくは市で聞いてください。',
+          ],
+          '',
+        ),
+        ('two lines', ['ひまわり会館は二階から上だけ使えます', 'あおば公園は夜には行けません。'], ''),
+        (
+          'two lines of the same length',
+          ['みどり保育園のとなりにある広場', 'あおば公園は夜には行けません。'],
+          '',
+        ),
+        (
+          'lines of different lengths',
+          ['ひまわり会館は二階から上だけ使えます', 'あおば公園は夜には行けません。', 'さくら通りの北にあるお寺の本堂'],
+          '',
+        ),
+        ('no end of a sentence', [...paragraph.take(3), 'しょう'], ''),
+      ]) {
+        final text = await page(rows, drawn);
+        expect(text.pages.single.lines, rows, reason: reason);
+        expect(text.notes, isEmpty, reason: reason);
       }
     });
 
