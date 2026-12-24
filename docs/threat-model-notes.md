@@ -6,7 +6,7 @@ contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
-not filed. File and line numbers are those of commit `5513e21`.
+not filed. File and line numbers are those of commit `d8bd5ab`.
 
 ## How the first version was made (2026-12-16)
 
@@ -104,6 +104,12 @@ not filed. File and line numbers are those of commit `5513e21`.
   named at `a0760a4`.
 - Ruleset 29688763 was read again with `gh api`: not changed since
   2026-12-16.
+- Update of 2026-12-25: bound to `d8bd5ab`, the merge of PR #25. Lines of a
+  cell always stay apart, a word written downwards is joined and named,
+  letters that only cut out a shape are left out and named unless something
+  is painted there, rows between thin ruled lines are not joined. Each was
+  tried with small PDFs, also at `5513e21` for issue 22. Issue 22 is fixed,
+  issue 26 is new, and no question was added.
 
 To regenerate the companions after editing the prose: rebuild
 `threat-model.yaml` from the prose tables, run the plugin's `export_json.py`,
@@ -251,7 +257,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 
 20. **Transparent and tiny text of a PDF reaches the draft without a note**
     (confirmed by running; medium; `pdf-text-as-drawn`, Q21). Only text
-    drawn in the invisible mode is dropped (`lib/src/pdf_page.dart:570`).
+    drawn in the invisible mode is dropped (`lib/src/pdf_page.dart:602`).
     The strength a PDF sets for its drawing (`ca`) is used only to decide
     whether a box hides text. `docs/publishing.md` warns about white text
     on white, not about these. Possible hardening: name the pages with text
@@ -260,22 +266,19 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     running; medium; `pdf-text-as-drawn`, Q21). The characters come from
     the font's own table in the PDF, and the shapes are never looked at.
     The title of a source can come from the PDF's properties, which no page
-    shows (`lib/src/pdf.dart:457`). Zero-width and direction-changing
+    shows (`lib/src/pdf.dart:463`). Zero-width and direction-changing
     characters stay, as for web pages (issue 2). Only comparing the draft
     with the PDF finds this; `docs/publishing.md` could say so.
 
-22. **Lines of a table cell are joined silently in cells with sentences**
-    (confirmed by running; medium, a shelter name can be wrong;
-    `pdf-no-silent-loss`, a claimed property that is not fully kept). When
-    a cell holds `、` or `。` and a line fills the cell, the next line is
-    joined to it, and no page is named (`lib/src/pdf_layout.dart:262`). (A name
-    written downwards beside ruled rows is joined on purpose.) The pull request #25
-    changes this; it was open and not merged on 2026-12-24, and this model
-    does not describe it.
+22. **Lines of a table cell were joined silently in cells with sentences**
+    (fixed by PR #25). At `5513e21` one `、` or `。` in a cell was enough to
+    join a full line to the next, with no note. Now the lines always stay
+    apart with ` / ` (`lib/src/pdf_layout.dart:269`), and the page is named.
+    The same PR stopped joining the rows of a ruled list with one column.
 23. **A cut part packed in two ways is not noticed** (confirmed by running;
     low; `pdf-no-silent-loss`, not fully kept). The check for a part that
     ends too early looks only at parts packed once with Flate in files that
-    are not encrypted (`lib/src/pdf_page.dart:268`). A page packed with
+    are not encrypted (`lib/src/pdf_page.dart:283`). A page packed with
     ASCIIHex and Flate and cut at two thirds lost half of its lines and was
     not named. From reading: the same holds for encrypted files.
 24. **Text covered in other ways than by one upright box stays without a
@@ -283,19 +286,25 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     boxes and pictures, polygons, overlapping boxes, boxes drawn in
     one path with other straight-line shapes or inside a clip that is not a box, shadings, inline
     and masked pictures, almost opaque boxes and shapes, clips that are not
-    a box, and layers with a visibility expression (`lib/src/pdf_page.dart:751`).
-    `docs/publishing.md` says that text cut off or under a box or picture is
-    left out: narrow the sentence (accepted with Q21, not done yet, because
-    pull request #25 edits the same sentence), and possibly name these pages.
+    a box, and layers with a visibility expression (`lib/src/pdf_page.dart:815`).
+    The guide promised more than this; PR #25 narrowed the sentence (Q21).
+    Possible hardening: name these pages.
 25. **Small silent losses in PDFs** (confirmed by running; low; outside
     `pdf-no-silent-loss` as worded). The fixed lines of web sites (`印刷`,
     `関連リンク`) are dropped from PDFs too (`lib/src/draft.dart:171`); text in
     fill patterns is lost; a watermark note or a list field with several
-    chosen values is not named (`lib/src/pdf_page.dart:786`); a table
+    chosen values is not named (`lib/src/pdf_page.dart:850`); a table
     without ruled lines that is drawn column by column is not named; a font
     with one-byte codes that names no encoding is read as plain letters,
     unless it is in the file and marked as symbolic, is made of drawings
     (Type 3) or is a symbol font (`lib/src/pdf_font.dart:97`), while the README says "never a guess".
+26. **Two entries of a list without ruled lines can become one line** (confirmed
+    by running at `d8bd5ab`; medium, a shelter name can be wrong; disclaimed
+    in `pdf-tables-and-order`). A line more than 12 kanji wide is joined with
+    the next one, as in a wrapped sentence (`lib/src/pdf_layout.dart:666`),
+    and no page is named. Coloured rows and thick bars do not stop it. PR #25
+    left this open; the guide asks the publisher to check every list.
+    Possible hardening: name these pages, or keep short lists apart.
 
 ## What the app model may want to change
 

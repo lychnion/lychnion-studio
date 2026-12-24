@@ -1,7 +1,7 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:cd8122f0feb7133d9b5050fe9af70394d6752cd9de60cc5b421e1c13076a8bd3
+prose_version: threat-model.md@sha256:b0ce17936ed816b61169ed23ffe82b677045cb852096039646c543c11f0a963e
 model_status: accepted
 triage_policy: strict
 confidence:
@@ -1008,12 +1008,13 @@ properties_claimed:
   components:
   - pdf
   tier: correctness-only
-  conditions: text of a PDF does not reach a passage when it is drawn in the invisible mode (lib/src/pdf_page.dart:570), on
+  conditions: text of a PDF does not reach a passage when it is drawn in the invisible mode (lib/src/pdf_page.dart:602), on
     a layer that the PDF's own settings switch off, outside the page, outside the box around a clip, or under one upright,
     fully opaque box or picture without a mask, drawn alone or with other boxes that do not overlap it (up to 100 in one path),
-    and not inside a clip of another shape. A fully opaque filled shape with curves over text, a path of only boxes with more
-    than 100 of them, or text used only to cut out its shape leaves the text in, and draft names the page. Text covered or
-    cut off in another way stays without a note (§1.12 pdf-text-as-drawn), and so does white text (§1.12 pdf-visible-text-only)
+    and not inside a clip of another shape; nor when its letters only cut out a shape (text mode 7) and nothing is painted
+    there afterwards. A fully opaque filled shape with curves over text, or a path of only boxes with more than 100 of them,
+    leaves the text in, and draft names the page. Text covered or cut off in another way stays without a note (§1.12 pdf-text-as-drawn),
+    and so does white text (§1.12 pdf-visible-text-only)
   violation_symptoms:
   - wrong-output
   provenance:
@@ -1028,14 +1029,16 @@ properties_claimed:
   conditions: 'what the tool cannot read in a PDF is marked or named: a character the PDF does not name becomes U+FFFD, and
     build refuses the draft until it is typed or deleted; pages that are only pictures, are damaged, do not say which characters
     they show or (in a Japanese guide) are full of kanji Japanese does not use are left out and named; a page with a damaged
-    part is named; pages where text was left out because it is covered or cut off are named; lines of one cell of a ruled
-    table stay apart with  / , and the page is named. If no page can be read, the PDF is refused. Left out or changed without
-    a note, outside this property: text drawn invisibly, on a layer that is off or outside the page (also when it is all a
-    page has), furigana, the second copy of a character drawn twice, page numbers (only as - 3 -, or counting along on three
-    pages in a row), the few fixed lines that web sites repeat, text in fill patterns, and some kinds of notes on top of a
-    page; lines outside a ruled table can be joined as one paragraph, a name written downwards beside ruled rows is joined,
-    and a font with one-byte codes that names no encoding is read as plain letters, unless it is in the file and marked as
-    symbolic, is made of drawings (Type 3) or is a symbol font'
+    part is named; pages where text was left out because it is covered, cut off or not painted are named; lines of one cell
+    of a ruled table always stay apart with  / , and the page is named; the one exception, a word written downwards (one kanji
+    or kana in each line, beside more ruled rows than it has characters), is joined, and the page is named too; lines with
+    a thin ruled line across them in between are not joined either. If no page can be read, the PDF is refused. Left out or
+    changed without a note, outside this property: text drawn invisibly, on a layer that is off or outside the page (also
+    when it is all a page has), furigana, the second copy of a character drawn twice, page numbers (only as - 3 -, or counting
+    along on three pages in a row), the few fixed lines that web sites repeat, text in fill patterns, and some kinds of notes
+    on top of a page; a long line without such ruled lines can be joined with the next one (§1.12 pdf-tables-and-order), and
+    a font with one-byte codes that names no encoding is read as plain letters, unless it is in the file and marked as symbolic,
+    is made of drawings (Type 3) or is a symbol font'
   violation_symptoms:
   - wrong-output
   provenance:
@@ -1560,7 +1563,7 @@ properties_disclaimed:
   false_friend: true
   provenance:
     kind: documented
-    source: docs/publishing.md "White text on white is"
+    source: docs/publishing.md "never notices white text on white"
 - id: pdf-text-as-drawn
   components:
   - pdf
@@ -1572,8 +1575,8 @@ properties_disclaimed:
     by an expression
   conditions: 'pdf: everything pdf-hidden-dropped does not list, except white text; the font files in a PDF are never opened;
     tried on made-up PDFs, no page was named. A wrong character that comes from studio code, not from what the PDF says, is
-    not covered here: it is in model (§1.9). docs/publishing.md still says that text cut off or under a box or picture is
-    left out; that sentence is to be narrowed (Q21)'
+    not covered here: it is in model (§1.9). The guide says that text hidden in another way can stay, and that only some of
+    these pages are named'
   tier: security-critical
   false_friend: true
   provenance:
@@ -1594,10 +1597,12 @@ properties_disclaimed:
   components:
   - pdf
   statement: 'The right row, column or order for every text of a PDF: tables without ruled lines, columns, flow charts and
-    posters'
+    posters; nor that two entries of a list without ruled lines stay two lines'
   conditions: 'pdf: pages where the tool sees wide gaps in two or more lines are named; a table drawn column by column, with
-    narrow gaps or with one row is not, and neither is a flow chart in another order; text in pictures, notes, stamps and
-    form fields is not read'
+    narrow gaps or with one row is not, and neither is a flow chart in another order; outside a table a line more than 12
+    kanji wide can be joined with the next one, also when they are two shelters, and no page is named: only a thin straight
+    line between them stops this, coloured rows and thick bars do not; text in pictures, notes, stamps and form fields is
+    not read'
   tier: correctness-only
   false_friend: false
   provenance:
