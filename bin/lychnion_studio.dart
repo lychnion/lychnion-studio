@@ -125,8 +125,10 @@ Future<int> _run(List<String> args) async {
                     'file instead (see docs/publishing.md). Nothing was '
                     'written.'
               : 'No passages left: everything found was left out, for the '
-                    'reasons above. Check your rules, and whether the pages '
-                    'need a browser to show their text (see '
+                    'reasons above. Check your rules, if you gave any, and '
+                    'whether the pages need a browser to show their text. If '
+                    'people need a short line above, write it as a longer '
+                    'sentence into a UTF-8 text file and give that file (see '
                     'docs/publishing.md). Nothing was written.',
         );
         return 1;

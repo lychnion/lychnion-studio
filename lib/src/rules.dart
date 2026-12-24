@@ -27,8 +27,9 @@ class SiteRules {
   final Set<String> dropLines;
 
   /// The first line (or heading) that contains this goes, with everything
-  /// after it. As in lychnion-data, a fixed line that many sites repeat
-  /// ([isFurniture]) does not count, unless the marker is all of it.
+  /// after it. A fixed line that many sites repeat ([isFurniture]) does not
+  /// count, as in lychnion-data; only here it does when the marker is all of
+  /// it.
   final String? endMarker;
 
   /// The rules in [text], the content of a rules file. Throws a
