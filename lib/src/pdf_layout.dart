@@ -35,7 +35,8 @@ typedef PageLines = ({
 PageLines layOut(PageContent page) {
   final glyphs = _readable(page.glyphs);
   final ruled = _Grid(page.horizontal, page.verticals);
-  final grid = ruled.without(_underlines(ruled, glyphs));
+  final underlines = _underlines(ruled, glyphs);
+  final grid = ruled.without(underlines);
   // Which characters stand in the cells of a table.
   final cells = <_Cell>{};
   final cellOf = <_Cell?>[];
@@ -46,6 +47,11 @@ PageLines layOut(PageContent page) {
       final found = cell;
       cell = byKey.putIfAbsent(found, () => found);
       if (found.stretched) cell.stretched = true;
+      if (found.stretched ||
+          underlines.isNotEmpty &&
+              !found.isAt(ruled.cellAt(g.centerX, g.centerY))) {
+        cell.guessed++;
+      }
       cell.glyphs.add(g);
       cells.add(cell);
     }
@@ -79,10 +85,10 @@ PageLines layOut(PageContent page) {
     cut = cuts();
   }
   // Lines that go through words are not those of a table, or the tool reads
-  // them wrong.
+  // them wrong. Characters found beyond a shorter line do not speak for one.
   bool whole(List<_Cell> t) =>
       t.fold(0, (n, c) => n + (cut[c] ?? 0)) <=
-      0.02 * t.fold(0, (n, c) => n + c.glyphs.length);
+      0.02 * t.fold(0, (n, c) => n + c.glyphs.length - c.guessed);
   final all = _tables(cells);
   final tables = [...all.where(whole)];
   final tableOf = {
@@ -180,16 +186,19 @@ bool _beside(
   return false;
 }
 
-/// Whether an edge that was looked for beyond a shorter line reaches over
-/// several rows: then the shorter line may have been the edge.
+/// Whether an edge that was looked for beyond a shorter line can be wrong, as
+/// that line may be the edge: the cell reaches over several rows, or its text
+/// stands higher or lower than all text of a cell beside it.
 bool _overRows(List<_Cell> table) => table.any(
   (a) =>
       a.stretched &&
       table.any(
         (b) =>
             b.upper < a.upper + 1 &&
-            b.lower > a.lower - 1 &&
-            b.upper - b.lower < a.upper - a.lower - 1,
+                b.lower > a.lower - 1 &&
+                b.upper - b.lower < a.upper - a.lower - 1 ||
+            math.min(a.upper, b.upper) - math.max(a.lower, b.lower) > 1 &&
+                (a.textLower > b.textUpper || b.textLower > a.textUpper),
       ),
 );
 
@@ -403,6 +412,9 @@ class _Cell {
 
   /// Whether a shorter line inside it was passed over.
   bool stretched;
+
+  /// How many of its characters were found beyond such a line or an underline.
+  int guessed = 0;
   final glyphs = <Glyph>[];
 
   double get upper => grid.horizontal[top].at;
@@ -421,6 +433,18 @@ class _Cell {
 
   @override
   int get hashCode => Object.hash(top, bottom, left, right);
+
+  /// Whether [other], of another grid, has the same lines above and below.
+  bool isAt(_Cell? other) =>
+      other != null && other.upper == upper && other.lower == lower;
+
+  /// The height of its text.
+  late final double textUpper = glyphs
+      .map((g) => g.centerY + g.size / 2)
+      .reduce(math.max);
+  late final double textLower = glyphs
+      .map((g) => g.centerY - g.size / 2)
+      .reduce(math.min);
 
   late final lines = _sortedLines(glyphs);
 
@@ -522,8 +546,25 @@ class _Grid {
     }
     final start = left < 0 ? null : verticals[left].at;
     final end = right < 0 ? null : verticals[right].at;
-    // Whether a line reaches the sides, null if it is an open question.
-    bool? edge(Rule r) {
+    // Whether the next columns have a line at the same height: the lines
+    // between two rows can be drawn in each column.
+    bool goesOn(int i) {
+      final at = horizontal[i].at;
+      for (final step in [-1, 1]) {
+        for (var k = i + step; k >= 0 && k < horizontal.length; k += step) {
+          final o = horizontal[k];
+          if ((o.at - at).abs() >= 1) break;
+          if (start != null && o.to < start + 1) return true;
+          if (end != null && o.from > end - 1) return true;
+        }
+      }
+      return false;
+    }
+
+    // Whether a line reaches the sides, null if it is an open question. With
+    // one side only it is then taken for the edge.
+    bool? edge(int i) {
+      final r = horizontal[i];
       final before = start == null ? 0.0 : math.max(0.0, r.from - start);
       final after = end == null ? 0.0 : math.max(0.0, end - r.to);
       if (before <= 5 && after <= 5) return true;
@@ -531,16 +572,19 @@ class _Grid {
           (start == null || r.from > start - 1) &&
           (end == null || r.to < end + 1);
       final gaps = before + after;
-      if (inside && gaps > 0.2 * (r.to - r.from + gaps)) return false;
+      if (inside && gaps > 0.2 * (r.to - r.from + gaps) && !goesOn(i)) {
+        return false;
+      }
       return start == null || end == null ? true : null;
     }
 
     // A line much shorter than the cell is not its edge: a line under some
     // words. Then the edge is further away. One that nearly fills the cell, or
-    // goes on in the next column, may be the line between two rows: no cell.
+    // goes on in the next column, may be the line between two rows: no cell,
+    // if it has two sides.
     // The sides stay: a longer cell could reach over the next column.
     for (var tries = 0; tries < 10; tries++) {
-      final (above, below) = (edge(horizontal[top]), edge(horizontal[bottom]));
+      final (above, below) = (edge(top), edge(bottom));
       if (above == null || below == null) {
         unclear = true;
         return null;
