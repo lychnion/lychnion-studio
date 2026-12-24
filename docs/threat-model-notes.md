@@ -280,8 +280,8 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     not named. From reading: the same holds for encrypted files.
 24. **Text covered in other ways than by one upright box stays without a
     note** (confirmed by running; low; `pdf-text-as-drawn`, Q21). Turned
-    boxes and pictures, polygons, overlapping boxes, boxes drawn together
-    with other shapes or inside a clip that is not a box, shadings, inline
+    boxes and pictures, polygons, overlapping boxes, boxes drawn in
+    one path with other straight-line shapes or inside a clip that is not a box, shadings, inline
     and masked pictures, almost opaque boxes and shapes, clips that are not
     a box, and layers with a visibility expression (`lib/src/pdf_page.dart:751`).
     `docs/publishing.md` says that text cut off or under a box or picture is
@@ -293,9 +293,9 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     fill patterns is lost; a watermark note or a list field with several
     chosen values is not named (`lib/src/pdf_page.dart:786`); a table
     without ruled lines that is drawn column by column is not named; a font
-    that names no encoding is read as plain letters, unless it is in the
-    file and marked as symbolic
-    (`lib/src/pdf_font.dart:97`), while the README says "never a guess".
+    with one-byte codes that names no encoding is read as plain letters,
+    unless it is in the file and marked as symbolic, is made of drawings
+    (Type 3) or is a symbol font (`lib/src/pdf_font.dart:97`), while the README says "never a guess".
 
 ## What the app model may want to change
 
