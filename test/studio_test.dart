@@ -378,6 +378,55 @@ void main() {
     });
   });
 
+  // #17: the desktop app refuses to sign these, and Windows changes them.
+  test('ids that are not a safe file name everywhere are refused', () async {
+    Future<Map<String, Object?>> draft(String id) async {
+      final d = await makeDraft(
+        id: id,
+        publisher: 'サンプル市',
+        sources: ['x'],
+        read: (_) async =>
+            (text: _page, isHtml: true, url: 'https://example.org/'),
+      );
+      return d;
+    }
+
+    final good = await draft('jp.city.sample.bousai');
+    expect(draftProblems(good), isEmpty);
+    for (final id in [
+      'NUL',
+      'con',
+      'Aux.kobe',
+      'com1.x',
+      'lpt0',
+      'PRN.x',
+      'x.',
+      'x..',
+      '.x',
+      '',
+      '../x',
+      'a' * 122,
+    ]) {
+      await expectLater(draft(id), throwsFormatException, reason: id);
+      final bad = {...good, 'id': id};
+      expect(draftProblems(bad), [startsWith('id: ')], reason: id);
+      expect(
+        () => buildGuide(bad, tmp),
+        throwsA(isA<BuildError>()),
+        reason: id,
+      );
+      expect(tmp.listSync(), isEmpty, reason: id);
+    }
+    // Each says why.
+    expect(draftProblems({...good, 'id': 'x.'}).single, contains('end with'));
+    expect(draftProblems({...good, 'id': 'con.x'}).single, contains('"con"'));
+    expect(draftProblems({...good, 'id': '.x'}).single, contains('letters'));
+    // Only the first part counts, and only as a whole word.
+    for (final id in ['nullable', 'jp.con', 'com10', 'console.x', 'a' * 121]) {
+      expect(draftProblems({...good, 'id': id}), isEmpty, reason: id);
+    }
+  });
+
   test('the command line: draft, build, check', () async {
     final f = File('${tmp.path}/page.html')..writeAsStringSync(_page);
     Future<ProcessResult> run(List<String> a) => Process.run(

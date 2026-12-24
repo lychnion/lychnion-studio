@@ -5,8 +5,8 @@ and the candidate issues found on the way. The model describes the
 contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
-a claimed property were filed as #17 (open) and #11 (fixed); the rest
-are not filed.
+a claimed property were filed as #17 and #11, both fixed; the rest are
+not filed.
 
 ## How the first version was made (2026-12-16)
 
@@ -37,9 +37,9 @@ are not filed.
   `https-certificates-checked`; the proxy picked from the environment is a
   deliberate side effect in §1.5, §1.8 and §1.9.
   `key-guidance-matches-app` became security-critical. Two claimed
-  properties are not fully kept by today's code or docs, and say so:
+  properties were not fully kept by the code or docs of that day:
   `draft-shape-before-build` (issue 1 below) and `key-guidance-matches-app`
-  (issue 19).
+  (issue 19). Both are fixed since.
 - The app model (`lychnion/lychnion`, bound to `be565e8`) is the sibling:
   signing, the desktop app, the publisher key in use, key statements,
   attestations and phones stay there. This model takes the part its §1.3
@@ -84,15 +84,16 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 
 ### Break a claimed property
 
-1. **Ids `NUL`, `CON` and ids ending in a dot are accepted** (confirmed by
+1. **Ids `NUL`, `CON` and ids ending in a dot were accepted** (confirmed by
    running `draft --id NUL` and `--id x.`; low; `draft-shape-before-build`;
    filed as #17).
-   The studio's id rule (`lib/src/draft.dart:16`) is the app's older
+   The studio's id rule (`lib/src/draft.dart:16`) was the app's older
    record rule. On Windows, `build` writes `NUL.sqlite`, a device name, and
    an id ending in a dot loses the dot in the file name. The app's record
    rule now refuses both, so the desktop app would refuse to sign; the harm
-   is a confusing build on Windows. Fix: refuse them here too, or share
-   the rule (#8, "Share id, version and format rules with the app").
+   is a confusing build on Windows. Fixed: the studio refuses them too, and
+   ids too long for `<id>.sqlite` in a record. Sharing the rule stays in #8
+   ("Share id, version and format rules with the app").
 
 ### Under a disclaimer, worth fixing
 

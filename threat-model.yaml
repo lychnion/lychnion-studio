@@ -1,7 +1,7 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:69563f11107d0d995bd9e69f7b51e411a5c28c0c357a3e7dd777df77a95c949f
+prose_version: threat-model.md@sha256:e93a0e76db7af01c3f1fbd237447f2304703aadc211d9c866d0f63bde209c019
 model_status: accepted
 triage_policy: strict
 confidence:
@@ -905,12 +905,11 @@ properties_claimed:
   - build
   tier: correctness-only
   conditions: 'build writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits,
-    ., _ and - not starting with a dot (at most 128), a dotted version of 1 to 4 numbers, language and region codes, a title,
+    ., _ and - not starting with a dot (at most 121), a dotted version of 1 to 4 numbers, language and region codes, a title,
     the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide''s language, unique source ids,
     each source''s title, publisher, licence, attribution and an http:// or https:// address, and non-empty, non-duplicate
     passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30). Ids end up in file
-    names, so an id is meant to be a safe file name on every platform; today''s code does not keep that yet: it accepts NUL,
-    CON and an id ending in a dot (candidate issue 1 in docs/threat-model-notes.md)'
+    names, so an id is a safe file name on every platform: a Windows device name (NUL, con.x) and an id ending in a dot are refused, as in the app''s newer record rule (lychnion/lychnion issue 76)'
   violation_symptoms:
   - bad-data-accepted
   provenance:
