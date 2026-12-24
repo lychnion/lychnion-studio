@@ -328,19 +328,26 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     line of its own** (confirmed by running at `3405c27`; low; disclaimed in
     `pdf-tables-and-order`). It happens when a name has two lines and the
     number is centred beside it, or is drawn after the whole name. Since
-    PR #29 the page is named when the table has three lines or more
-    (`lib/src/pdf_layout.dart:208`); one row between two lines is still not
-    named.
-28. **A number in a small box can leave its row without a note** (confirmed
-    by running at `3405c27`; medium; `pdf-no-silent-loss`, not fully kept).
-    With three columns and a small frame round every number, the numbers
-    stand alone after the table and no page is named: the check looks only
-    between the cells that hold text (`lib/src/pdf_layout.dart:154`). When
-    only some cells have such a box, the page is named. No number gets a
-    wrong name. When the names are underlined too, this is worse than before
-    PR #29, which read these rows right. The guide does not mention boxes.
-    Possible fix, tried in a copy by a reviewer: also look as far as the
-    lines above and below the cells go.
+    PR #29 the page is named when the table has three lines or more that go
+    across all columns and the rows are not very high
+    (`lib/src/pdf_layout.dart:208`). One row between two lines, or lines
+    drawn separately in each column, are still not named.
+28. **The first or last column of a table can leave its rows without a note**
+    (confirmed by running at `3405c27`; medium; `pdf-no-silent-loss`, not
+    fully kept). The texts of that column, names or numbers, then stand alone
+    before or after the table. No text gets a wrong partner. The check for
+    texts beside a table looks only between the cells that are left in it
+    (`lib/src/pdf_layout.dart:154`). Two drawings do this:
+    (a) three columns or more, no heading over the column, and a small frame
+    round every text in it. When only some cells have such a frame, the page
+    is named. When the names are underlined too, this is worse than before
+    PR #29, which read these rows right.
+    (b) the lines between rows are drawn separately in each column with a
+    small gap, and the cells of the column are empty in the top and bottom
+    row. This was so before PR #29.
+    The guide does not mention either. Possible fix for (a), tried in a copy
+    by a reviewer: also look as far as the lines above and below the cells
+    go.
     This issue was first about underlines: at `fa25f05` a short line in a
     cell moved its text out of the row without a note. PR #29 fixed that.
     Two related limits are disclaimed in `pdf-tables-and-order`. Lines
@@ -348,7 +355,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     (`lib/src/pdf_layout.dart:242`): several rows can become one, or a name in
     one row can stand beside the number in the next. `main` before PR #29
     kept them apart; now the page is named, in every case tried. And when
-    the lines between rows end 6 to 8 points before the sides and the table
+    the lines between rows end more than 5 points before the sides and the table
     is drawn column by column, the columns come one after the other and no
     page is named, as before.
 
