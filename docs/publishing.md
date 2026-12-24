@@ -65,15 +65,31 @@ The commands below are the same on macOS and Windows.
    `draft.json`; an existing `draft.json` is not replaced (add `--force`
    to replace it).
 
-   Pages must be UTF-8. Many Japanese city sites are in Shift_JIS or
-   EUC-JP; the tool says so. For such a page, a PDF, or a page that needs
-   a browser to show its text:
+   Pages can be in UTF-8, Shift_JIS or EUC-JP. The tool goes by the
+   character set that the web server or the page names. If none is named
+   and the page is not UTF-8, or if the text does not fit the named one,
+   it stops and says so instead of guessing: a wrong character in the
+   name of a shelter does harm. It also stops at a Shift_JIS page with
+   characters made for one organisation's own computers (gaiji, 外字).
+
+   A character can also be lost already in the page or in the text you
+   copied: people see `�` or an empty box. This can happen in every
+   character set. `draft` then warns and names the passage and the place,
+   and `build` refuses the draft until you typed the character by hand, or
+   deleted it if it is only an icon.
+
+   Saved text files (`.txt`) must be UTF-8.
+
+   For a page the tool cannot read, a PDF, or a page that needs a browser
+   to show its text:
    1. Open it in the browser, select its text and copy it.
    2. Paste it into a text editor (Notepad on Windows, TextEdit in plain
       text mode on macOS) and put `## ` in front of each heading.
    3. Save it as UTF-8 text (Notepad: Save as → Encoding: UTF-8), for
       example `hinanjo.txt`.
-   4. Give the file instead of the address: `... --publisher "Example
+   4. Look for `�` and empty boxes in the text, above all in names, and
+      type the right character there.
+   5. Give the file instead of the address: `... --publisher "Example
       City" hinanjo.txt`. Then fill in the page's web address (`url`) in
       the draft: people see it with every answer.
 
@@ -82,6 +98,7 @@ The commands below are the same on macOS and Windows.
    - `notice`: what the guide is not for.
    - `sources`: one per page, with its title and address.
    - `passages`: delete menus and anything out of date; fix headings.
+     Check the names of places: they must read as on your page.
    - What the text says: the studio does not check its meaning. It
      drops menus, scripts and text marked hidden, but keeps everything
      else a page holds, including text you do not see in the browser
@@ -313,6 +330,6 @@ in the app repository for how signing, versions and nodes work.
 
 ## Not yet
 
-PDFs and pages in Shift_JIS or EUC-JP (copy their text, see step 1),
-translation with a larger model, a desktop window for the whole studio,
-and publishing to your node from the studio.
+PDFs (copy their text, see step 1), translation with a larger model, a
+desktop window for the whole studio, and publishing to your node from the
+studio.

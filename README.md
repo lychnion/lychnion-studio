@@ -12,9 +12,10 @@ dart run bin/lychnion_studio.dart build draft.json
 dart run bin/lychnion_studio.dart check build/jp.city.example.bousai.sqlite
 ```
 
-- `draft` reads your pages (addresses, or saved `.html` and `.txt` files
-  in UTF-8) and writes `draft.json`: the guide's name, notice, sources
-  and passages. Review and edit it.
+- `draft` reads your pages (addresses, or saved `.html` and `.txt` files)
+  and writes `draft.json`: the guide's name, notice, sources and
+  passages. Review and edit it. Pages can be in UTF-8, Shift_JIS or
+  EUC-JP.
 - `build` writes `build/<id>.sqlite` in the format the app reads, and
   checks it.
 - `check` opens a guide file as the app does.
@@ -33,8 +34,13 @@ newer commit on the app's `main` (never a PR branch: it may disappear)
 and run `dart pub upgrade lychnion_guide`. Pure Dart, no
 Flutter.
 
-Not yet: PDFs and pages in Shift_JIS or EUC-JP (copy their text into a
-UTF-8 text file, see the guide), translation, a desktop window.
+Not yet: PDFs (copy their text into a UTF-8 text file, see the guide),
+translation, a desktop window.
+
+The Shift_JIS and EUC-JP tables (`lib/src/jis_index.dart`) are made from
+the [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/)
+(BSD 3-Clause, notice in the file) by `python3 tool/make_jis_tables.py`,
+which also writes the test fixtures.
 
 ## Licence
 

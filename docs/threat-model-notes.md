@@ -176,7 +176,8 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 14. **A response without a `Content-Type` is read as HTML** (confirmed by
     reading; low; `fetch-limits`). `lib/src/fetch.dart:88` treats a
     missing type as `text/html`, so a PDF or image sent without a type is
-    decoded as UTF-8 and refused only if it is not valid UTF-8. The model
+    decoded as text and refused only if its bytes do not fit the character
+    set (UTF-8, unless it names Shift_JIS or EUC-JP). The model
     now says "when the server sends a type".
 15. **A kept passage can be longer than 420 characters** (confirmed by
     reading; low; `deep-pages-no-crash` wording). A short closing piece is
