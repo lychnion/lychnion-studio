@@ -608,7 +608,7 @@ nesting are covered (`fetch-limits`, `deep-pages-no-crash`, `pdf-limits`).
 For publishers running the studio:
 
 - **`r-review-every-passage`** — Read every passage, the name, the notice and each source before you build; delete text that is not yours, out of date, or not meant for people. Look for text you cannot see on the page. *(maintainer, 2026-12)*
-- **`r-compare-with-pdf`** — Compare the draft with the PDF, above all the pages `draft` names, and every list, also in a box: two entries can be one line there, and `draft` does not name these pages; look for text the PDF does not show, and type what is missing. *(documented, docs/publishing.md "Compare it with the PDF")*
+- **`r-compare-with-pdf`** — Compare the draft with the PDF, above all the pages `draft` names, and every list, also in a box, because two entries can be one line there, and `draft` does not name these pages; look for text the PDF does not show, and type what is missing. *(documented, docs/publishing.md "Compare it with the PDF")*
 - **`r-https-own-pages`** — Give `https://` addresses of your own pages; for any other page, check its licence and that it really is the page you mean. *(maintainer, 2026-12)*
 - **`r-no-secrets-in-addresses`** — Give addresses without tokens or session ids in them: the address is shown with every answer. *(maintainer, 2026-12)*
 - **`r-check-trusted-files`** — Run `check` on your own builds; treat a guide file from someone else like any file from them. *(maintainer, 2026-12)*
