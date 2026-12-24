@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:pdf_cos/pdf_cos.dart';
 
 import 'jis.dart';
+import 'pdf_unpack.dart';
 import 'radicals.dart';
 
 // What the bytes of a PDF text mean. A PDF draws shapes; which characters
@@ -55,6 +56,10 @@ class PdfFont {
           ? cos.resolve(encoding.dictionary['WMode'])
           : null;
       final name = _name(encoding);
+      // Codes of other lengths would be cut at the wrong places.
+      if (_predefined(name) == null && !_twoBytes(cos, encoding)) {
+        names.clear();
+      }
       return PdfFont._(
         names,
         widths,
@@ -164,6 +169,9 @@ class PdfFont {
         space: !_pairs && code == 0x20,
       );
     }
+    if (bytes.length % step != 0) {
+      yield (text: lostCharacter, width: _width, space: false);
+    }
   }
 
   Iterable<Shape> _predefinedShapes(_Cmap cmap, Uint8List bytes) sync* {
@@ -263,6 +271,26 @@ double _number(CosObject? o) => switch (o) {
   _ => 0,
 };
 
+/// Whether all codes of [encoding], a CMap or the name of one, have two
+/// bytes.
+bool _twoBytes(CosDocument cos, CosObject encoding) {
+  final name = _name(encoding);
+  if (name.startsWith('Identity') || name.contains(RegExp('UCS2|UTF16'))) {
+    return true;
+  }
+  if (encoding is! CosStream) return false;
+  final text = latin1.decode(unpack(cos, encoding));
+  final ranges = [
+    for (final m in RegExp(
+      r'begincodespacerange(.*?)endcodespacerange',
+      dotAll: true,
+    ).allMatches(text))
+      ...RegExp(r'<([^>]*)>').allMatches(m[1]!).map((c) => c[1]!),
+  ];
+  return ranges.isNotEmpty &&
+      ranges.every((c) => c.replaceAll(RegExp(r'\s'), '').length == 4);
+}
+
 /// The widths of a font with two-byte codes: `7 [500 600]` from 7 on, or
 /// `7 9 500` from 7 to 9.
 void _cidWidths(CosDocument cos, CosObject? w, Map<int, double> out) {
@@ -296,7 +324,7 @@ Map<int, String> _toUnicode(CosDocument cos, CosObject? table) {
   final out = <int, String>{};
   final stream = cos.resolve(table);
   if (stream is! CosStream) return out;
-  final parser = CosParser(cos.decodeStreamData(stream));
+  final parser = CosParser(unpack(cos, stream));
   int code(Uint8List b) => b.length > 4 ? -1 : b.fold(0, (n, c) => n << 8 | c);
   String text(Uint8List b, [int add = 0]) {
     if (b.length == 1) return String.fromCharCode(b[0] + add);
@@ -389,6 +417,7 @@ String _glyphName(String name) {
 /// Adobe's names for the characters other than plain letters, in the order
 /// of [_namedCharacters].
 const _nameList =
+    'Euro trademark dagger daggerdbl '
     'space exclam quotedbl numbersign dollar percent ampersand quotesingle '
     'parenleft parenright asterisk plus comma hyphen period slash zero one '
     'two three four five six seven eight nine colon semicolon less equal '
@@ -408,7 +437,7 @@ const _nameList =
     'idieresis eth ntilde ograve oacute ocircumflex otilde odieresis divide '
     'oslash ugrave uacute ucircumflex udieresis yacute thorn ydieresis';
 const _namedCharacters =
-    ' !"#\$%&\'()*+,-./0123456789:;<=>?@[\\]^_`{|}~‘’“”–—•…ﬁﬂ−'
+    '€™†‡ !"#\$%&\'()*+,-./0123456789:;<=>?@[\\]^_`{|}~‘’“”–—•…ﬁﬂ−'
     '\u00a0¡¢£¤¥¦§¨©ª«¬®¯°±´µ¶·¸º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞß'
     'àáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ';
 final Map<String, String> _glyphNames = Map.fromIterables(
@@ -423,7 +452,7 @@ final _windows =
     '${latin1.decode([for (var c = 0xa0; c <= 0xff; c++) c])}';
 const _macRoman =
     'ÄÅÇÉÑÖÜáàâäãåçéèêëíìîïñóòôöõúùûü†°¢£§•¶ß®©™´¨≠ÆØ∞±≤≥¥µ∂∑∏π∫ªºΩæø'
-    '¿¡¬√ƒ≈∆«»…\u00a0ÀÃÕŒœ–—“”‘’÷◊ÿŸ⁄€‹›ﬁﬂ‡·‚„‰ÂÊÁËÈÍÎÏÌÓÔ\ufffdÒÚÛÙıˆ˜¯'
+    '¿¡¬√ƒ≈∆«»…\u00a0ÀÃÕŒœ–—“”‘’÷◊ÿŸ⁄\ufffd‹›ﬁﬂ‡·‚„‰ÂÊÁËÈÍÎÏÌÓÔ\ufffdÒÚÛÙıˆ˜¯'
     '˘˙˚¸˝˛ˇ';
 
 /// List marks in the symbol fonts of Windows (Symbol, Wingdings), which

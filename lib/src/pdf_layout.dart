@@ -14,10 +14,19 @@ import 'pdf_page.dart';
 /// Between the cells of a table row.
 const cellMark = ' | ';
 
+/// Between the lines of a cell that can be rows of their own.
+const lineMark = ' / ';
+
 /// The lines of a page; whether it has columns without ruled lines, for
-/// which nobody can tell from the PDF what belongs to one row; and whether
-/// a character seems to be drawn as a picture.
-typedef PageLines = ({List<String> lines, bool looseColumns, bool drawn});
+/// which nobody can tell from the PDF what belongs to one row; whether a
+/// character seems to be drawn as a picture; and whether cells side by side
+/// have several lines each ([lineMark]).
+typedef PageLines = ({
+  List<String> lines,
+  bool looseColumns,
+  bool drawn,
+  bool stacked,
+});
 
 /// Lays out [page] as lines of text.
 PageLines layOut(PageContent page) {
@@ -88,7 +97,8 @@ PageLines layOut(PageContent page) {
       for (final l in out)
         if (l.trim().isNotEmpty) l.trim(),
     ],
-    looseColumns: bands.length >= 3,
+    looseColumns: bands.length >= 2,
+    stacked: cells.any((c) => c.stacked),
     drawn: _drawnCharacter(page, glyphs),
   );
 }
@@ -154,7 +164,11 @@ List<Glyph> _readable(List<Glyph> glyphs) {
         near(g.x, g.y).any(
           (o) =>
               o.text == g.text &&
+              o.run != g.run &&
               (o.x - g.x).abs() < 0.2 * g.size &&
+              // Narrow digits: the same one twice is no copy.
+              (g.vertical ||
+                  (o.x - g.x).abs() <= 0.3 * math.min(o.width, g.width)) &&
               (o.y - g.y).abs() < 0.2 * g.size,
         );
     if (copy) continue;
@@ -201,6 +215,8 @@ bool _wide(String s, {bool last = false}) {
       c >= 0x20000 && c <= 0x3ffff;
 }
 
+final _digit = RegExp('[0-9０-９]');
+
 /// [a] and [b] as one text: a space only between words that need one.
 String _join(String a, String b) {
   final (l, r) = (a.trimRight(), b.trimLeft());
@@ -236,10 +252,52 @@ class _Cell {
   @override
   int get hashCode => Object.hash(top, bottom, left, right);
 
+  /// Its lines can be rows of their own: a cell beside it has lines at the
+  /// same heights.
+  bool stacked = false;
+
+  late final lines = _sortedLines(glyphs);
+
+  /// Whether each line but the last fills the cell, so that the text had to
+  /// wrap.
+  late final bool wraps = () {
+    if (right < 0) return false;
+    final edge = grid.verticals[right].at;
+    return lines
+        .take(math.max(0, lines.length - 1))
+        .every((l) => l.right > edge - 1.7 * l.size);
+  }();
+
+  /// Whether [l] is a line of running text that had to wrap: a full line of
+  /// more than ten kanji.
+  bool _long(_CellLine l) =>
+      right >= 0 &&
+      l.right > grid.verticals[right].at - 1.7 * l.size &&
+      l.right - l.left > 10 * l.size;
+
+  /// Whether this and [o] have two lines at the same heights, and not both
+  /// because their text wraps.
+  bool level(_Cell o) =>
+      !(wraps && o.wraps) &&
+      lines.where((l) {
+            return o.lines.any((k) => (k.y - l.y).abs() < 0.4 * l.size);
+          }).length >
+          1;
+
   late final String text = () {
     var out = '';
-    for (final l in _sortedLines(glyphs)) {
-      out = _join(out, l);
+    for (final (i, l) in lines.indexed) {
+      if (i == 0) {
+        out = l.text;
+      } else if (stacked && !_long(lines[i - 1])) {
+        out = '$out$lineMark${l.text}';
+      } else if (_digit.hasMatch(out[out.length - 1]) &&
+          _digit.hasMatch(l.text[0])) {
+        // Two numbers never become one.
+        out = '$out ${l.text}';
+      } else {
+        out = _join(out, l.text);
+      }
     }
     return out.replaceAll(cellMark.trim(), '｜');
   }();
@@ -248,14 +306,16 @@ class _Cell {
 /// The ruled lines of a page.
 class _Grid {
   _Grid(List<Rule> horizontal, List<Rule> verticals)
-    : horizontal = _merge(horizontal),
+    : horizontal = _merge(horizontal, dashes: 8),
       verticals = _merge(verticals);
 
   final List<Rule> horizontal;
   final List<Rule> verticals;
 
   /// Lines that lie on each other or continue each other as one, sorted.
-  static List<Rule> _merge(List<Rule> rules) {
+  /// Dots and dashes of one line may stand [dashes] apart. Not for upright
+  /// lines: strokes in the rows of a table would join.
+  static List<Rule> _merge(List<Rule> rules, {double dashes = 2}) {
     final sorted = [
       for (final r in rules)
         if (r.at.isFinite && r.from.isFinite && r.to.isFinite) r,
@@ -270,8 +330,12 @@ class _Grid {
         ..sort((a, b) => a.from.compareTo(b.from));
       var last = group.first;
       final at = group.first.at;
+      var short = group.first.to - group.first.from < 12;
       for (final r in group.skip(1)) {
-        if (r.from <= last.to + 2) {
+        final dash = r.to - r.from < 12;
+        final gap = short && dash ? dashes : 2;
+        short = dash;
+        if (r.from <= last.to + gap) {
           if (r.to > last.to) last = (at: at, from: last.from, to: r.to);
         } else {
           out.add((at: at, from: last.from, to: last.to));
@@ -299,8 +363,8 @@ class _Grid {
     // And lines above and below along all of it: not the edge of an arrow.
     if (left >= 0 && right >= 0) {
       for (final r in [horizontal[top], horizontal[bottom]]) {
-        if (r.from > verticals[left].at + 3) return null;
-        if (r.to < verticals[right].at - 3) return null;
+        if (r.from > verticals[left].at + 5) return null;
+        if (r.to < verticals[right].at - 5) return null;
       }
     }
     return _Cell(top, bottom, left, right, this);
@@ -363,6 +427,18 @@ List<List<_Cell>> _tables(Set<_Cell> cells) {
 
 /// The rows of a table from top to bottom.
 Iterable<String> _rows(List<_Cell> table) sync* {
+  final several = [
+    for (final c in table)
+      if (c.lines.length > 1) c,
+  ];
+  for (final a in several) {
+    a.stacked = several.any(
+      (b) =>
+          a != b &&
+          math.min(a.upper, b.upper) - math.max(a.lower, b.lower) > 1 &&
+          a.level(b),
+    );
+  }
   final filled = [
     for (final c in table)
       if (c.text.isNotEmpty) c,
@@ -403,12 +479,21 @@ Iterable<String> _rows(List<_Cell> table) sync* {
   }
 }
 
+/// A line of text in a cell; [y] is its height on the page.
+typedef _CellLine = ({
+  String text,
+  double y,
+  double left,
+  double right,
+  double size,
+});
+
 /// The lines of text inside one cell, by place.
-List<String> _sortedLines(List<Glyph> glyphs) {
+List<_CellLine> _sortedLines(List<Glyph> glyphs) {
   final vertical = glyphs.where((g) => g.vertical).length * 2 > glyphs.length;
   double line(Glyph g) => vertical ? -g.centerX : -g.centerY;
   final sorted = [...glyphs]..sort((a, b) => line(a).compareTo(line(b)));
-  final out = <String>[];
+  final out = <_CellLine>[];
   for (var i = 0; i < sorted.length;) {
     var j = i + 1;
     while (j < sorted.length &&
@@ -419,8 +504,16 @@ List<String> _sortedLines(List<Glyph> glyphs) {
       i,
       j,
     )..sort((a, b) => vertical ? b.y.compareTo(a.y) : a.left.compareTo(b.left));
-    out.add(_text(one, columns: false));
     i = j;
+    final text = _text(one, columns: false);
+    if (text.isEmpty) continue;
+    out.add((
+      text: text,
+      y: vertical ? double.nan : one.first.centerY,
+      left: one.first.left,
+      right: one.map((g) => g.right).reduce(math.max),
+      size: one.first.size,
+    ));
   }
   return out;
 }

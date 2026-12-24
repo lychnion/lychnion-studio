@@ -11,6 +11,7 @@ import 'jis_index.dart';
 import 'pdf_font.dart';
 import 'pdf_layout.dart';
 import 'pdf_page.dart';
+import 'pdf_unpack.dart';
 
 // Reads the text of a PDF, or says why not. A PDF comes from the web like a
 // page does, but its format is far larger: a small file can unpack to
@@ -156,7 +157,13 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
       'as a PDF of their own',
     );
   }
-  final pages = <PdfPageText>[];
+  var pages = <PdfPageText>[];
+  final folios = <int, List<_Folio>>{};
+  final covered = <int>[];
+  final notes = <int>[];
+  final turned = <int>[];
+  final large = <int>[];
+  final several = <int>[];
   final pictures = <int>[];
   final unreadable = <int>[];
   final damaged = <int>[];
@@ -165,8 +172,14 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
   final shapes = <int>[];
   for (var i = 0; i < count; i++) {
     final PageContent page;
+    final dict = all[i];
+    if (dict == null) {
+      damaged.add(i + 1);
+      continue;
+    }
     try {
-      page = reader.read(all[i]);
+      page = reader.read(dict);
+      if (reader.hasNotes(dict)) notes.add(i + 1);
     } on PageTooLarge {
       throw PdfProblem('page ${i + 1} of the PDF holds too much');
     } on Exception {
@@ -187,11 +200,17 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
       continue;
     }
     if (page.cut) cut.add(i + 1);
-    final (:lines, :looseColumns, :drawn) = layOut(page);
+    final (:lines, :looseColumns, :drawn, :stacked) = layOut(page);
+    if (stacked) several.add(i + 1);
+    if (page.covered) covered.add(i + 1);
+    if (page.turned.isNotEmpty) turned.add(i + 1);
+    if (page.pictures > 0.1) large.add(i + 1);
     if (drawn) shapes.add(i + 1);
     if (looseColumns) loose.add(i + 1);
-    pages.add((number: i + 1, lines: _withoutPageNumber(lines)));
+    folios[i + 1] = _folios(page, lines);
+    pages.add((number: i + 1, lines: lines));
   }
+  pages = _withoutFolios(pages, folios);
   if (pages.every((p) => p.lines.isEmpty)) {
     if (unreadable.isNotEmpty) {
       throw const PdfProblem(
@@ -222,6 +241,22 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
       if (damaged.isNotEmpty) '${list(damaged)}: left out, damaged.',
       if (cut.isNotEmpty)
         '${list(cut)}: damaged, text may be missing: compare with the PDF.',
+      if (covered.isNotEmpty)
+        '${list(covered)}: text under a box or picture, or cut off, was left '
+            'out: compare with the PDF.',
+      if (large.isNotEmpty)
+        '${list(large)}: large pictures. Text in them is not read: type what '
+            'people need from there.',
+      if (notes.isNotEmpty)
+        '${list(notes)}: notes, stamps or filled-in fields on top of the '
+            'page are not read: type what people need from there.',
+      if (turned.isNotEmpty)
+        '${list(turned)}: text on its side stands at the end of the page: '
+            'move it to where it belongs.',
+      if (several.isNotEmpty)
+        '${list(several)}: table cells with several lines, shown with " / " '
+            'between them. They can be several rows without a line between '
+            'them: compare with the PDF.',
       if (loose.isNotEmpty)
         '${list(loose)}: columns or a table without ruled lines. The tool '
             'cannot tell for sure what belongs to one row: compare each row '
@@ -250,11 +285,12 @@ String _spans(List<int> numbers) {
 
 /// Unpacks every compressed part of the file once, in small pieces that are
 /// thrown away, and stops at the limits. Pictures are not counted: they are
-/// never unpacked. What this does not see (parts packed twice or in another
-/// way, encrypted files) the memory limit stops.
+/// never unpacked. It is a first look only and can be tricked: [unpack]
+/// checks each part of a page again, and what both do not see (parts packed
+/// twice or in another way, encrypted files) the memory limit stops.
 void _checkUnpacked(Uint8List bytes, PdfLimits limits) {
   final file = latin1.decode(bytes);
-  final mark = RegExp(r'(?<!end)stream\r?\n');
+  final mark = RegExp(r'(?<!end)stream(\r\n|\n|\r)');
   var total = 0;
   var from = 0;
   for (final m in mark.allMatches(file)) {
@@ -268,27 +304,13 @@ void _checkUnpacked(Uint8List bytes, PdfLimits limits) {
       from = end < 0 ? m.end : end;
       continue;
     }
-    // Only zlib data: its first two bytes are a multiple of 31.
-    if (m.end + 2 > bytes.length ||
-        bytes[m.end] & 0x0f != 8 ||
-        (bytes[m.end] << 8 | bytes[m.end + 1]) % 31 != 0) {
-      continue;
-    }
-    final size = _Size(limits.streamBytes);
-    try {
-      final unpack = ZLibDecoder().startChunkedConversion(size);
-      final stop = end < 0 ? bytes.length : end;
-      for (var i = m.end; i < stop; i += 4096) {
-        unpack.add(
-          Uint8List.sublistView(bytes, i, i + 4096 < stop ? i + 4096 : stop),
-        );
-      }
-      unpack.close();
-    } on FormatException {
-      // Not zlib data after all, or damaged: reading it says so.
-    }
-    total += size.bytes;
-    if (size.bytes > limits.streamBytes || total > limits.totalBytes) {
+    final size = unpackedSize(
+      Uint8List.sublistView(bytes, m.end, end < 0 ? bytes.length : end),
+      max: limits.streamBytes,
+    );
+    if (size == null) continue;
+    total += size;
+    if (size > limits.streamBytes || total > limits.totalBytes) {
       throw const PdfProblem(
         'the PDF unpacks to far more than its size (it may be made to do '
         'harm)',
@@ -296,27 +318,6 @@ void _checkUnpacked(Uint8List bytes, PdfLimits limits) {
     }
     from = end < 0 ? m.end : end;
   }
-}
-
-/// Counts bytes and forgets them.
-class _Size extends ByteConversionSink {
-  _Size(this.max);
-  final int max;
-  int bytes = 0;
-
-  @override
-  void add(List<int> chunk) {
-    bytes += chunk.length;
-    if (bytes > max) {
-      throw const PdfProblem(
-        'the PDF unpacks to far more than its size (it may be made to do '
-        'harm)',
-      );
-    }
-  }
-
-  @override
-  void close() {}
 }
 
 /// Whether the text of a page is not what people see: many characters
@@ -360,12 +361,62 @@ bool oddKanji(List<String> lines) {
   return all >= 20 && odd > 0.2 * all;
 }
 
-/// [lines] without the page's own number at its top or bottom.
-List<String> _withoutPageNumber(List<String> lines) {
-  final number = RegExp(r'^[-‐－–ー\s]*(p\.?|P\.?)?\s*[0-9０-９]{1,3}[-‐－–ー\s]*$');
+/// A number that stands alone in the top or bottom margin of a page, and
+/// the index of its line; [marked] as `- 3 -` or `p. 3`.
+typedef _Folio = ({int line, int number, bool marked});
+
+final _folio = RegExp(
+  r'^([-‐－–ー]?)\s*([pP]\.?)?\s*([0-9０-９]{1,3})\s*([-‐－–ー]?)$',
+);
+
+List<_Folio> _folios(PageContent page, List<String> lines) {
+  final margin = 0.1 * (page.top - page.bottom);
+  bool inMargin(String digit, bool top) => page.glyphs.any(
+    (g) =>
+        g.text == digit &&
+        (top ? g.y > page.top - margin : g.y < page.bottom + margin),
+  );
   return [
-    for (final (i, l) in lines.indexed)
-      if (!(i == 0 || i == lines.length - 1) || !number.hasMatch(l)) l,
+    for (final i in {0, lines.length - 1})
+      if (i >= 0)
+        if (_folio.firstMatch(lines[i]) case final m?)
+          if (inMargin(m[3]![0], true) || inMargin(m[3]![0], false))
+            (
+              line: i,
+              number: int.parse(
+                String.fromCharCodes([
+                  for (final c in m[3]!.codeUnits) c > 0xff ? c - 0xfee0 : c,
+                ]),
+              ),
+              marked: m[2] != null || m[1]!.isNotEmpty && m[4]!.isNotEmpty,
+            ),
+  ];
+}
+
+/// [pages] without their own numbers. A number alone can also be an
+/// emergency number (119): it goes only when it is written as a page number
+/// or counts along with a page next to it.
+List<PdfPageText> _withoutFolios(
+  List<PdfPageText> pages,
+  Map<int, List<_Folio>> folios,
+) {
+  bool counts(int page, _Folio f) => [-1, 1].any(
+    (d) => (folios[page + d] ?? const []).any((o) => o.number == f.number + d),
+  );
+  return [
+    for (final p in pages)
+      if ({
+            for (final f in folios[p.number] ?? const <_Folio>[])
+              if (f.marked || counts(p.number, f)) f.line,
+          }
+          case final gone)
+        (
+          number: p.number,
+          lines: [
+            for (final (i, l) in p.lines.indexed)
+              if (!gone.contains(i)) l,
+          ],
+        ),
   ];
 }
 

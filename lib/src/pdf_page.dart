@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:pdf_cos/pdf_cos.dart';
 
 import 'pdf_font.dart';
+import 'pdf_unpack.dart';
 
 // Walks the drawing commands of a PDF page and keeps what reading needs:
 // each character with its place, and the straight lines (tables). Text
@@ -21,6 +22,7 @@ class Glyph {
     this.width,
     this.size, {
     required this.vertical,
+    this.run = 0,
   });
 
   final String text;
@@ -29,6 +31,9 @@ class Glyph {
   final double width;
   final double size;
   final bool vertical;
+
+  /// Which command drew it.
+  final int run;
 
   double get left => vertical ? x - size / 2 : x;
   double get right => vertical ? x + size / 2 : x + width;
@@ -69,6 +74,18 @@ class PageContent {
 
   /// Whether it shows something else than text.
   bool hasPicture = false;
+
+  /// The area of its pictures, as a share of the page. Parts of a page that
+  /// was scanned in strips add up.
+  double pictures = 0;
+
+  /// Whether text was left out because something is drawn over it or it is
+  /// cut off.
+  bool covered = false;
+
+  /// Its lower and upper edge.
+  double bottom = 0;
+  double top = 0;
 }
 
 /// More than any page people read; a page with more is refused.
@@ -76,11 +93,6 @@ const _maxOperations = 3000000;
 const _maxCharacters = 200000;
 const _maxRules = 20000;
 const _maxDepth = 12;
-
-/// A page with more commands, characters or lines than any page people read.
-class PageTooLarge implements Exception {
-  const PageTooLarge();
-}
 
 class _State {
   _State();
@@ -93,7 +105,12 @@ class _State {
       scale = s.scale,
       leading = s.leading,
       rise = s.rise,
-      mode = s.mode;
+      mode = s.mode,
+      clip = s.clip,
+      clipIsBox = s.clipIsBox,
+      clear = s.clear,
+      pattern = s.pattern,
+      group = s.group;
 
   PdfMatrix ctm = PdfMatrix.identity;
   PdfFont? font;
@@ -104,6 +121,18 @@ class _State {
   double leading = 0;
   double rise = 0;
   int mode = 0;
+
+  /// What is outside this box is cut off; [clipIsBox] says whether all
+  /// inside is shown.
+  Box? clip;
+  bool clipIsBox = true;
+
+  /// What it draws can be seen through: by its own setting, a pattern, or
+  /// that of the drawing it is part of.
+  bool clear = false;
+  bool pattern = false;
+  bool group = false;
+  bool get opaque => !clear && !pattern && !group;
 }
 
 /// Reads the pages of [document].
@@ -113,10 +142,11 @@ class PageReader {
   final CosDocument cos;
 
   /// The pages in order, each with what it inherits from the groups it is
-  /// in. At most [most] + 1 are collected.
-  List<CosDictionary> pages(int most) {
+  /// in. At most [most] + 1 are collected. A null stands for a part of the
+  /// list that is missing.
+  List<CosDictionary?> pages(int most) {
     const inherited = ['Resources', 'MediaBox', 'CropBox'];
-    final out = <CosDictionary>[];
+    final out = <CosDictionary?>[];
     final seen = Set<CosDictionary>.identity();
     final open = <(CosObject?, Map<String, CosObject>)>[
       (cos.catalog['Pages'], const {}),
@@ -124,7 +154,11 @@ class PageReader {
     while (open.isNotEmpty && out.length <= most) {
       final (o, above) = open.removeLast();
       final node = cos.resolve(o);
-      if (node is! CosDictionary || !seen.add(node)) continue;
+      if (node is! CosDictionary ||
+          cos.resolve(node['Kids']) is CosArray && !seen.add(node)) {
+        out.add(null);
+        continue;
+      }
       final here = {
         ...above,
         for (final k in inherited)
@@ -153,6 +187,9 @@ class PageReader {
   // Of the page being read.
   late Box _box;
   late List<_Run> _runs;
+
+  /// Boxes that hide what was drawn before them: how many [_runs] that is.
+  late List<(int, Box)> _covers;
   late PageContent _out;
   var _operations = 0;
   var _characters = 0;
@@ -161,6 +198,7 @@ class PageReader {
   PageContent read(CosDictionary page) {
     _box = _boxOfPage(page);
     _runs = [];
+    _covers = [];
     _out = PageContent();
     _operations = 0;
     _characters = 0;
@@ -193,10 +231,14 @@ class PageReader {
   /// The page's commands.
   Uint8List _content(CosDictionary page) {
     final contents = cos.resolve(page['Contents']);
+    if (page['Contents'] == null) return Uint8List(0);
     final out = BytesBuilder(copy: false);
     for (final item in contents is CosArray ? contents.items : [contents]) {
       final part = cos.resolve(item);
-      if (part is! CosStream) continue;
+      if (part is! CosStream) {
+        _out.cut = true;
+        continue;
+      }
       out.add(_unpacked(part));
       out.addByte(0x0a);
     }
@@ -211,6 +253,7 @@ class PageReader {
         ? cos.resolve(filter[0])
         : filter;
     if (!cos.isEncrypted &&
+        fits(part.rawBytes) &&
         const {'FlateDecode', 'Fl'}.contains(_name(only)) &&
         part.rawBytes.isNotEmpty) {
       try {
@@ -219,7 +262,7 @@ class PageReader {
         _out.cut = true;
       }
     }
-    return cos.decodeStreamData(part);
+    return unpack(cos, part);
   }
 
   void _walk(Uint8List content, CosDictionary resources, _State s, int depth) {
@@ -236,6 +279,8 @@ class PageReader {
     var (px, py, sx, sy) = (0.0, 0.0, 0.0, 0.0);
     // The corners of its curves, on the page.
     Box? round;
+    // The path will cut off what follows.
+    var clips = false;
 
     void curve(double x, double y) {
       final (ax, ay) = s.ctm.apply(x, y);
@@ -261,14 +306,25 @@ class PageReader {
       }
     }
 
-    void paint({required bool stroke, required bool fill}) {
-      if (hidden == 0) {
-        _rules(path, boxes, s.ctm, stroke: stroke, fill: fill);
-        if (round case final r?) _shape(r);
-      }
+    // Ends the path, after drawing it.
+    void end() {
+      if (clips) _clip(path, boxes, round, s);
+      clips = false;
       round = null;
       path = [];
       boxes = [];
+    }
+
+    void paint({required bool stroke, required bool fill}) {
+      if (hidden == 0) {
+        _rules(path, boxes, s.ctm, stroke: stroke, fill: fill);
+        if (fill && round == null) _cover(path, boxes, s);
+        if (round case final r?) {
+          _out.hasPicture = true;
+          _shape(r);
+        }
+      }
+      end();
     }
 
     while (true) {
@@ -355,6 +411,11 @@ class PageReader {
             if (dict is CosDictionary) s.font = _load(dict);
             s.size = _num(cos.resolve(font[1]));
           }
+          if (state is CosDictionary) _seeThrough(state, s);
+        case 'g' || 'rg' || 'k' || 'cs' || 'sc':
+          s.pattern = false;
+        case 'scn':
+          s.pattern = o.isNotEmpty && o.last is CosName;
         case 'BMC':
           marks.add(false);
         case 'BDC':
@@ -393,12 +454,13 @@ class PageReader {
           paint(stroke: true, fill: true);
         case 'f' || 'F' || 'f*':
           paint(stroke: false, fill: true);
+        case 'W' || 'W*':
+          clips = true;
         case 'n':
-          round = null;
-          path = [];
-          boxes = [];
+          end();
         case 'BI':
-          if (hidden == 0) _picture(s.ctm);
+          // It can have holes: it hides nothing here.
+          if (hidden == 0) _picture(s, solid: false);
         case 'sh':
           if (hidden == 0) _out.hasPicture = true;
         case 'Do':
@@ -407,11 +469,22 @@ class PageReader {
           final x = objects is CosDictionary
               ? cos.resolve(objects[_name(o[0])])
               : null;
-          if (x is! CosStream) break;
+          if (x is! CosStream) {
+            _out.cut = true;
+            break;
+          }
           final layer = x.dictionary['OC'];
           if (layer != null && _layerOff(resources, layer)) break;
           if (_name(cos.resolve(x.dictionary['Subtype'])) != 'Form') {
-            _picture(s.ctm);
+            final d = x.dictionary;
+            final holes = cos.resolve(d['ImageMask']);
+            _picture(
+              s,
+              solid:
+                  !(holes is CosBoolean && holes.value) &&
+                  cos.resolve(d['SMask']) is! CosStream &&
+                  cos.resolve(d['Mask']) is CosNull,
+            );
             break;
           }
           if (depth >= _maxDepth) throw const PageTooLarge();
@@ -423,8 +496,15 @@ class PageReader {
               for (final v in matrix.items.take(6)) _num(cos.resolve(v)),
             ]).concat(s.ctm);
           }
+          inner.group = !s.opaque;
+          inner.clear = inner.pattern = false;
+          final box = cos.resolve(x.dictionary['BBox']);
+          if (box is CosArray && box.length >= 4) {
+            final b = [for (final v in box.items.take(4)) _num(cos.resolve(v))];
+            _clip([], [(b[0], b[1], b[2] - b[0], b[3] - b[1])], null, inner);
+          }
           _walk(
-            _checked.add(x) ? _unpacked(x) : cos.decodeStreamData(x),
+            _checked.add(x) ? _unpacked(x) : unpack(cos, x),
             own is CosDictionary ? own : resources,
             inner,
             depth + 1,
@@ -461,7 +541,7 @@ class PageReader {
       // Text without a font: something is shown, but nobody knows what.
       if (bytes.isNotEmpty && !hidden && s.mode % 4 != 3) {
         final m = text.concat(s.ctm);
-        _runs.add(_Run(m, [(lostCharacter, 0, 1)], vertical: false));
+        _runs.add(_Run(m, [(lostCharacter, 0, 1)], s.clip, vertical: false));
       }
       return text;
     }
@@ -492,18 +572,188 @@ class PageReader {
       }
       pen += step;
     }
-    if (out.isNotEmpty) _runs.add(_Run(start, out, vertical: font.vertical));
+    if (out.isNotEmpty) {
+      _runs.add(_Run(start, out, s.clip, vertical: font.vertical));
+    }
     return font.vertical
         ? text.preTranslated(0, pen)
         : text.preTranslated(pen, 0);
   }
 
-  /// Notes a picture: it fills the unit square of [m].
-  void _picture(PdfMatrix m) {
+  /// Notes a picture: it fills the unit square. One that is not [solid]
+  /// has holes.
+  void _picture(_State s, {required bool solid}) {
     _out.hasPicture = true;
-    final (ax, ay) = m.apply(0, 0);
-    final (bx, by) = m.apply(1, 1);
-    _shape(_boxAround(ax, ay, bx, by));
+    final whole = _onPage(0, 0, 1, 1, s.ctm);
+    _shape(whole);
+    final shown = _both(_both(whole, _box), s.clip);
+    _out.pictures +=
+        (shown.right - shown.left) *
+        (shown.top - shown.bottom) /
+        ((_box.right - _box.left) * (_box.top - _box.bottom));
+    if (solid) _hide([(0, 0, 1, 1)], s);
+  }
+
+  /// The box around the box [x], [y], [w], [h] of [m] on the page.
+  static Box _onPage(double x, double y, double w, double h, PdfMatrix m) {
+    final (ax, ay) = m.apply(x, y);
+    final (bx, by) = m.apply(x + w, y + h);
+    final (cx, cy) = m.apply(x + w, y);
+    final (dx, dy) = m.apply(x, y + h);
+    return (
+      left: [ax, bx, cx, dx].reduce(math.min),
+      bottom: [ay, by, cy, dy].reduce(math.min),
+      right: [ax, bx, cx, dx].reduce(math.max),
+      top: [ay, by, cy, dy].reduce(math.max),
+    );
+  }
+
+  /// What [a] and [b] share, or an empty box.
+  static Box _both(Box a, Box? b) {
+    if (b == null) return a;
+    final left = math.max(a.left, b.left);
+    final bottom = math.max(a.bottom, b.bottom);
+    return (
+      left: left,
+      bottom: bottom,
+      right: math.max(left, math.min(a.right, b.right)),
+      top: math.max(bottom, math.min(a.top, b.top)),
+    );
+  }
+
+  /// Cuts off what follows outside a path. For other shapes than one box,
+  /// the box around them: rather too much text than too little.
+  void _clip(
+    List<(double, double, double, double)> path,
+    List<(double, double, double, double)> boxes,
+    Box? round,
+    _State s,
+  ) {
+    var around = round;
+    void add(Box b) {
+      final a = around;
+      around = a == null
+          ? b
+          : (
+              left: math.min(a.left, b.left),
+              bottom: math.min(a.bottom, b.bottom),
+              right: math.max(a.right, b.right),
+              top: math.max(a.top, b.top),
+            );
+    }
+
+    for (final (x, y, w, h) in boxes) {
+      add(_onPage(x, y, w, h, s.ctm));
+    }
+    for (final (x0, y0, x1, y1) in path) {
+      add(_onPage(x0, y0, x1 - x0, y1 - y0, s.ctm));
+    }
+    final b = around;
+    if (b == null) return;
+    s.clip = _both(b, s.clip);
+    s.clipIsBox =
+        s.clipIsBox &&
+        round == null &&
+        _straight(s.ctm) &&
+        (path.isEmpty ? boxes.length == 1 : boxes.isEmpty) &&
+        (path.isEmpty || _boxOf(path) != null);
+  }
+
+  /// Whether boxes stay boxes along the edges of the page.
+  static bool _straight(PdfMatrix m) =>
+      m.b.abs() + m.c.abs() < 0.001 * (m.a.abs() + m.d.abs()) ||
+      m.a.abs() + m.d.abs() < 0.001 * (m.b.abs() + m.c.abs());
+
+  /// Notes the boxes of a filled path. A box in a box can be a frame, which
+  /// hides nothing.
+  void _cover(
+    List<(double, double, double, double)> path,
+    List<(double, double, double, double)> boxes,
+    _State s,
+  ) {
+    if (path.isNotEmpty) {
+      if (boxes.isEmpty) _hide([?_boxOf(path)], s);
+      return;
+    }
+    if (boxes.length > 100) return;
+    bool apart(int i, int j) {
+      final a = _onPage(
+        boxes[i].$1,
+        boxes[i].$2,
+        boxes[i].$3,
+        boxes[i].$4,
+        s.ctm,
+      );
+      final b = _onPage(
+        boxes[j].$1,
+        boxes[j].$2,
+        boxes[j].$3,
+        boxes[j].$4,
+        s.ctm,
+      );
+      final c = _both(a, b);
+      return c.right - c.left < 0.5 || c.top - c.bottom < 0.5;
+    }
+
+    _hide([
+      for (var i = 0; i < boxes.length; i++)
+        if ([
+          for (var j = 0; j < boxes.length; j++)
+            if (j != i) apart(i, j),
+        ].every((a) => a))
+          boxes[i],
+    ], s);
+  }
+
+  /// Notes that [boxes] hide what was drawn before.
+  void _hide(List<(double, double, double, double)> boxes, _State s) {
+    if (_runs.isEmpty || !s.opaque || !s.clipIsBox || !_straight(s.ctm)) return;
+    for (final (x, y, w, h) in boxes) {
+      final b = _both(_onPage(x, y, w, h, s.ctm), s.clip);
+      if (b.right - b.left < 2 || b.top - b.bottom < 2) continue;
+      if (_covers.length >= _maxRules) throw const PageTooLarge();
+      _covers.add((_runs.length, b));
+    }
+  }
+
+  /// Notes whether what is drawn with [state] can be seen through.
+  void _seeThrough(CosDictionary state, _State s) {
+    final strength = cos.resolve(state['ca']);
+    final blend = cos.resolve(state['BM']);
+    final mask = cos.resolve(state['SMask']);
+    if (strength is! CosNull || blend is! CosNull || mask is! CosNull) {
+      final mode = blend is CosArray && blend.length > 0
+          ? cos.resolve(blend[0])
+          : blend;
+      s.clear =
+          strength is! CosNull && _num(strength) < 1 ||
+          mode is! CosNull &&
+              !const {'Normal', 'Compatible'}.contains(_name(mode)) ||
+          mask is CosDictionary;
+    }
+  }
+
+  /// Whether [page] has notes, stamps or filled-in fields on top.
+  bool hasNotes(CosDictionary page) {
+    final list = cos.resolve(page['Annots']);
+    if (list is! CosArray) return false;
+    return list.items.take(_maxRules).any((item) {
+      final note = cos.resolve(item);
+      if (note is! CosDictionary) return false;
+      final flags = cos.resolve(note['F']);
+      if (flags is CosInteger && flags.value & 2 != 0) return false;
+      final parent = cos.resolve(note['Parent']);
+      final value = cos.resolve(
+        note['V'] ?? (parent is CosDictionary ? parent['V'] : null),
+      );
+      return switch (_name(cos.resolve(note['Subtype']))) {
+        'FreeText' || 'Stamp' => true,
+        'Widget' =>
+          value is CosString && value.bytes.isNotEmpty ||
+              value is CosName && value.value != 'Off',
+        _ => false,
+      };
+    });
   }
 
   /// Keeps a drawing about as large as a character.
@@ -604,7 +854,17 @@ class PageReader {
       2 => (-x, -y),
       _ => (-y, x),
     };
-    for (final r in _runs) {
+    final (_, y0) = turn(_box.left, _box.bottom);
+    final (_, y1) = turn(_box.right, _box.top);
+    _out
+      ..bottom = math.min(y0, y1)
+      ..top = math.max(y0, y1);
+    for (final (i, r) in _runs.indexed) {
+      // The boxes drawn after it.
+      final covers = [
+        for (final (before, b) in _covers)
+          if (before > i) b,
+      ];
       final side = StringBuffer();
       for (final (text, at, width) in r.shapes) {
         final (px, py) = r.vertical ? r.m.apply(0, at) : r.m.apply(at, 0);
@@ -614,13 +874,25 @@ class PageReader {
             py > _box.top + 1) {
           continue;
         }
+        if (text.trim().isNotEmpty && r.hidden(px, py, width, covers)) {
+          _out.covered = true;
+          continue;
+        }
         if (r.quarter != main) {
           side.write(text);
           continue;
         }
         final (x, y) = turn(px, py);
         _out.glyphs.add(
-          Glyph(text, x, y, width * r.along, r.size, vertical: r.vertical),
+          Glyph(
+            text,
+            x,
+            y,
+            width * r.along,
+            r.size,
+            vertical: r.vertical,
+            run: i,
+          ),
         );
       }
       if (side.toString().trim().isNotEmpty) _out.turned.add('$side'.trim());
@@ -712,11 +984,31 @@ class PageReader {
 /// Text drawn with one command: each shape with its place along the line
 /// and its width, both in font sizes.
 class _Run {
-  _Run(this.m, this.shapes, {required this.vertical});
+  _Run(this.m, this.shapes, this.clip, {required this.vertical});
 
   final PdfMatrix m;
   final List<(String, double, double)> shapes;
   final bool vertical;
+
+  /// What is outside is cut off.
+  final Box? clip;
+
+  /// Whether the shape at [x], [y] on the page cannot be seen: its middle is
+  /// cut off, or one of [covers] lies over it. A line through it is no cover.
+  bool hidden(double x, double y, double width, List<Box> covers) {
+    final (right, up) = vertical ? (0.0, -0.5) : (width / 2, 0.35);
+    final PdfMatrix(:a, :b) = m;
+    final (ux, uy) = (-b / along * size, a / along * size);
+    final cx = x + a * right + ux * up;
+    final cy = y + b * right + uy * up;
+    bool inside(Box o, double by) =>
+        cx > o.left + by &&
+        cx < o.right - by &&
+        cy > o.bottom + by &&
+        cy < o.top - by;
+    if (clip case final c? when !inside(c, -1)) return true;
+    return covers.any((o) => inside(o, 0.2 * size));
+  }
 
   /// The length of one font size along the line, on the page.
   late final double along = PdfMatrix(m.a, m.b, -m.b, m.a, 0, 0).scaleFactor;

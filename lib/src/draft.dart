@@ -165,12 +165,12 @@ List<Passage> _pdfPassages(
     final heading = language == 'ja'
         ? '${page.number}ページ'
         : 'Page ${page.number}';
-    final lines = cleanLines(
-      // Text that looks like the mark of a heading is only text here.
-      page.lines
-          .map((l) => l.replaceFirst(RegExp(r'^\s*#+\s*'), ''))
-          .join('\n'),
-    );
+    final lines = [
+      // Text that looks like the mark of a heading is only text here. The
+      // sign itself stays: it can belong to a number (#7119).
+      for (final l in cleanLines(page.lines.join('\n')))
+        l.startsWith(headingMark) ? l.replaceFirst('# ', '#') : l,
+    ];
     out.addAll(passages(['$headingMark$heading', ...lines], minChars: 1));
   }
   if (odd.isNotEmpty && out.isEmpty) {

@@ -87,7 +87,9 @@ The commands below are the same on macOS and Windows.
    again. Compare it with the PDF:
    - A table with ruled lines becomes one line per row, with ` | `
      between the cells. A cell that spans several rows is repeated in
-     each; an empty cell stays an empty place.
+     each; an empty cell stays an empty place. ` / ` stands between the
+     lines of a cell when they could be rows of their own, because the PDF
+     has no line between them: `draft` names those pages.
    - A table **without** ruled lines, or text in columns, cannot be read
      for certain. `draft` names those pages: check that every address
      and number is in the row of the right place.
@@ -95,7 +97,12 @@ The commands below are the same on macOS and Windows.
    - Some PDFs draw a character (①, a rare kanji in a name) as a small
      picture. It is then missing; `draft` names the pages where this may
      be so.
-   - Furigana, hidden text and page numbers are left out.
+   - Furigana, page numbers and text nobody can see (drawn invisibly, on
+     a layer that is off, cut off, or under a box or picture) are left
+     out. White text on white is **not** noticed: it stays in the draft.
+   - Large pictures, notes and stamps on top of a page, filled-in form
+     fields and text on its side: `draft` names the pages, so you can type
+     or move what is needed.
    - Pages that are only pictures, are damaged, or do not say which
      characters they show are left out and named. If no page can be read,
      `draft` stops and says why.

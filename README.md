@@ -38,7 +38,9 @@ Not yet: text in pictures (scanned PDFs), translation, a desktop window.
 
 PDFs are untrusted input. `lib/src/pdf.dart` reads them in an isolate of
 its own with limits for pages (300), unpacked size (64 MB for one part,
-256 MB in all), memory (1 GB) and time (60 s). The file format is read by
+256 MB in all), memory (1 GB) and time (60 s). The limits for unpacked
+size are a first look that a tricky file can get around (packed twice, for
+example); then the limits for memory and time stop it. The file format is read by
 [`pdf_cos`](https://pub.dev/packages/pdf_cos) (Apache-2.0, pure Dart),
 pinned to an exact version; fonts, page layout and tables are read here.
 A character the PDF does not name becomes `�`, never a guess.
