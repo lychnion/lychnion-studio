@@ -104,8 +104,10 @@ String decodePage(Uint8List bytes, {String? header, required bool isHtml}) {
     final hint = other == null ? '' : ' (it looks like ${other.label})';
     if (name == null && !bom) {
       throw CharsetProblem(
-        'not UTF-8 text, and neither the page nor its web server says which '
-        'character set it is in$hint',
+        isHtml
+            ? 'the text is not UTF-8, and the page does not name its character '
+                  'set near its start$hint'
+            : 'the text is not UTF-8$hint',
       );
     }
     final line = 1 + bytes.take(e.offset).where((b) => b == 0x0a).length;
@@ -163,7 +165,8 @@ void _refuseOtherText(Uint8List bytes) {
   for (final (i, b) in bytes.indexed) {
     if (b == 0) {
       throw const CharsetProblem(
-        'not plain text (it has zero bytes; it may be in UTF-16)',
+        'this is not text the tool can read: maybe another kind of file, or '
+        'text saved as UTF-16 ("Unicode")',
       );
     }
     if (b == 0x1b && i + 1 < bytes.length) {
@@ -177,8 +180,12 @@ void _refuseOtherText(Uint8List bytes) {
   }
 }
 
-/// How far into a page its charset is looked for.
-const _scanBytes = 4096;
+/// How far into a page its charset is looked for. It should be in the
+/// first 1024 bytes, but browsers also take a later one.
+const _scanBytes = 64 << 10;
+
+/// Tags whose content is not markup: a `<meta>` in it is only text.
+const _rawText = {'script', 'style', 'title', 'textarea', 'noscript'};
 
 final _tag = RegExp(r'</?([a-z][^\s/>]*)', caseSensitive: false);
 final _attribute = RegExp(
@@ -193,8 +200,8 @@ final _xmlEncoding = RegExp(
 );
 
 /// The charset an HTML page names near its start: in `<meta charset>` or
-/// `<meta http-equiv="Content-Type">` (not in a comment or another tag's
-/// text), else in its XML declaration. Null when it names none.
+/// `<meta http-equiv="Content-Type">` (not in a comment, a script or
+/// another tag's text), else in its XML declaration. Null when it names none.
 String? declaredCharset(Uint8List bytes) {
   final head = latin1.decode(
     Uint8List.sublistView(bytes, 0, bytes.length.clamp(0, _scanBytes)),
@@ -203,6 +210,7 @@ String? declaredCharset(Uint8List bytes) {
 }
 
 String? _metaCharset(String head) {
+  final lower = head.toLowerCase();
   var i = 0;
   while ((i = head.indexOf('<', i)) >= 0) {
     if (head.startsWith('<!--', i)) {
@@ -227,18 +235,24 @@ String? _metaCharset(String head) {
       attributes.putIfAbsent(a.group(1)!.toLowerCase(), () => value);
       i = a.end;
     }
-    if (tag.group(0)!.toLowerCase() != '<meta') continue;
-    var name = attributes['charset'];
-    if (name == null &&
+    final name = tag.group(0)!.toLowerCase().substring(1);
+    if (_rawText.contains(name)) {
+      i = lower.indexOf('</$name', i);
+      if (i < 0) return null;
+      continue;
+    }
+    if (name != 'meta') continue;
+    var label = attributes['charset'];
+    if (label == null &&
         attributes['http-equiv']?.toLowerCase() == 'content-type') {
       final m = _contentCharset.firstMatch(attributes['content'] ?? '');
-      name = m?.group(1) ?? m?.group(2) ?? m?.group(3);
+      label = m?.group(1) ?? m?.group(2) ?? m?.group(3);
     }
-    name = name?.trim() ?? '';
-    if (name.isEmpty) continue;
+    label = label?.trim() ?? '';
+    if (label.isEmpty) continue;
     // A page whose <meta> can be read byte by byte is not in UTF-16: the
     // standard takes UTF-8.
-    return name.toLowerCase().startsWith('utf-16') ? 'utf-8' : name;
+    return label.toLowerCase().startsWith('utf-16') ? 'utf-8' : label;
   }
   return null;
 }

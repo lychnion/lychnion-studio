@@ -6,7 +6,7 @@
   "scope_subpath": null,
   "description": "Lychnion Studio turns a publisher's own web pages into a guide for the Lychnion app. It is a pure Dart command line with three commands: draft reads pages (addresses, or saved.html and.txt files) into an editable draft, build writes the guide file, and check opens a guide as the app does. The publisher reviews the draft, builds the guide, and then signs and publishes it in the Lychnion desktop app, never in the studio. The repository also holds the publisher guide, docs/publishing.md, which explains how to keep the publisher key, back it up, replace or revoke it, and take down an old QR code after a theft.",
   "confidence": {
-    "documented": 198,
+    "documented": 199,
     "inferred": 0
   },
   "components": [
@@ -302,7 +302,7 @@
     "assumes": [
       "**Platforms**: macOS, Windows and Linux with Dart 3.12.2 or newer.",
       "**First run**: `dart pub get` needs internet; it downloads the libraries, including SQLite.",
-      "**Pages**: UTF-8 web pages and text files; other charsets and PDFs are refused with a hint to copy the text into a UTF-8 file."
+      "**Pages**: web pages in UTF-8, Shift_JIS (code page 932) or EUC-JP, and saved text files in UTF-8; other charsets, text that does not fit its charset, and PDFs are refused with a hint to copy the text into a UTF-8 file."
     ],
     "does_not": [
       "**The computer**: one person's computer, trusted by that person. Files the studio writes are as safe as that user account. The publisher key is not on this path: it lives in the desktop app's folder."
@@ -411,7 +411,7 @@
       "property": "fetch-limits",
       "violation_symptom": "hang, unbounded-allocation",
       "severity_tier": "correctness",
-      "conditions": "a page is read only from an http or https address or a saved .html, .htm or .txt file; at most 5 MB is read, by Content-Length and while it arrives; the whole read has one 30 s deadline; a status other than 200, a type other than HTML, XHTML or plain text when the server sends a type (a response without one is read as HTML), a charset other than UTF-8, and a redirect to anything but http or https are refused",
+      "conditions": "a page is read only from an http or https address or a saved .html, .htm or .txt file; at most 5 MB is read, by Content-Length and while it arrives; the whole read has one 30 s deadline; a status other than 200, a type other than HTML, XHTML or plain text when the server sends a type (a response without one is read as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, and a redirect to anything but http or https are refused",
       "provenance": "documented",
       "source": "lib/src/fetch.dart readPage doc comment"
     },
@@ -451,7 +451,7 @@
       "property": "draft-shape-before-build",
       "violation_symptom": "bad-data-accepted",
       "severity_tier": "correctness",
-      "conditions": "build writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits, ., _ and - not starting with a dot (at most 121), a dotted version of 1 to 4 numbers, language and region codes, a title, the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide's language, unique source ids, each source's title, publisher, licence, attribution and an http:// or https:// address, and non-empty, non-duplicate passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30). Ids end up in file names, so an id is a safe file name on every platform: a Windows device name (NUL, con.x) and an id ending in a dot are refused, as in the app's newer record rule (lychnion/lychnion issue 76)",
+      "conditions": "build writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits, ., _ and - not starting with a dot (at most 121), a dotted version of 1 to 4 numbers, language and region codes, a title, the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide's language, unique source ids, each source's title, publisher, licence, attribution and an http:// or https:// address, and non-empty, non-duplicate passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30). Ids end up in file names, so an id is a safe file name on every platform: a Windows device name (NUL, con.x) and an id ending in a dot are refused, as in the app's newer record rule (lychnion/lychnion issue 76). Text with a lost character (U+FFFD or a private-use character) is refused too, naming the place",
       "provenance": "documented",
       "source": "lib/src/draft.dart draftProblems doc comment \"Checks everything the app needs to open the guide\""
     },

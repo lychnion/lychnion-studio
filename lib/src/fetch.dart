@@ -70,7 +70,7 @@ Page _readFile(String source) {
       throw PageError('$source: larger than ${maxPageBytes >> 20} MB');
     }
     return (
-      text: _text(file.readAsBytesSync(), source, isHtml: isHtml),
+      text: _text(file.readAsBytesSync(), source, isHtml: isHtml, saved: true),
       isHtml: isHtml,
       url: file.absolute.uri.toString(),
     );
@@ -121,13 +121,17 @@ String _text(
   String source, {
   String? header,
   required bool isHtml,
+  bool saved = false,
 }) {
   try {
     return decodePage(bytes, header: header, isHtml: isHtml);
   } on CharsetProblem catch (e) {
     throw PageError(
-      '$source: ${e.message}. Copy its text into a text file saved as UTF-8 '
-      '(see docs/publishing.md) and give that file instead.',
+      '$source: ${e.message}. '
+      '${saved && !isHtml ? 'Open the file in a text editor, check that it '
+                'reads right and save it again as UTF-8.' : 'Copy its text '
+                'into a text file saved as UTF-8 (see docs/publishing.md) and '
+                'give that file instead.'}',
     );
   }
 }

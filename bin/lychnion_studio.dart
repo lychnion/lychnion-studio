@@ -113,6 +113,18 @@ Future<int> _run(List<String> args) async {
         '$n passages. Check the name, the notice and every passage, then '
         'build it.',
       );
+      final lost = lostCharacters(draft);
+      if (lost.isNotEmpty) {
+        stderr.writeln('Fix these too, "build" refuses the draft until then:');
+        for (final l in lost.take(20)) {
+          stderr.writeln('  $l');
+        }
+        if (lost.length > 20) {
+          stderr.writeln(
+            '  … and ${lost.length - 20} more ("build" lists all)',
+          );
+        }
+      }
       if (missing.isNotEmpty) {
         stdout.writeln(
           'Fill in the web address ("url") of: '

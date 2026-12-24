@@ -444,6 +444,60 @@ void main() {
     }
   });
 
+  test('lost characters: draft names them, build refuses', () async {
+    // What a browser puts for damaged bytes and for gaiji, in a text file
+    // copied from it and in a UTF-8 page. Icons in menus do not matter.
+    final txt = File('${tmp.path}/a.txt')
+      ..writeAsStringSync(
+        '## \ufffd台地区\n避難所は\ue000川公園です。開設の時間は市のお知らせで確かめてください。',
+      );
+    final html = File('${tmp.path}/a.html')
+      ..writeAsStringSync(
+        '<title>避難所</title><nav>\uf015 ホーム</nav><h1>避難所</h1>'
+        '<p>\u{f0001}</p><p>津波のときは\u{100000}橋を渡らずに高い建物へ逃げてください。</p>',
+      );
+    final d = await makeDraft(
+      id: 'x',
+      publisher: 'サンプル市',
+      sources: [txt.path, html.path],
+    );
+    for (final s in (d['sources'] as List).cast<Map>()) {
+      s['title'] = '避難所';
+      s['url'] = 'https://example.org/';
+    }
+    final lost = lostCharacters(d);
+    expect(lost, hasLength(3));
+    expect(lost[0], startsWith('passages[0].heading: '));
+    expect(lost[0], contains('"[U+FFFD]台地区"'));
+    expect(lost[1], startsWith('passages[0].text: '));
+    expect(lost[1], contains('"避難所は[U+E000]川公園です。開設の時間は…"'));
+    expect(lost[2], startsWith('passages[1].text: '));
+    expect(lost[2], contains('[U+100000]橋'));
+    expect(
+      () => buildGuide(d, tmp),
+      throwsA(isA<BuildError>().having((e) => e.problems, 'problems', lost)),
+    );
+    // Every other text of the draft too.
+    for (final (key, value) in [
+      ('title', 'サンプル\ufffd'),
+      ('name', {'ja': 'サンプル\ufffd'}),
+      (
+        'notice',
+        {
+          'ja': ['\ue000'],
+        },
+      ),
+    ]) {
+      expect(lostCharacters({key: value}).single, startsWith(key));
+    }
+    expect(lostCharacters({'title': '髙﨑①㈱～ﾊ𠮷👍'}), isEmpty);
+    // Control characters of a page do not reach the terminal.
+    expect(
+      lostCharacters({'title': '\x1b[2J\ufffd'}).single,
+      isNot(contains('\x1b')),
+    );
+  });
+
   test('the command line: draft, build, check', () async {
     final f = File('${tmp.path}/page.html')..writeAsStringSync(_page);
     Future<ProcessResult> run(List<String> a) => Process.run(
@@ -478,6 +532,12 @@ void main() {
     expect(r.exitCode, 0);
     r = await run(['draft', '--id', 'x']);
     expect(r.exitCode, 64);
+    // A lost character: the draft is written, with a warning.
+    f.writeAsStringSync(_page.replaceFirst('市内', '市\ufffd'));
+    r = await run([...args, '--force']);
+    expect(r.exitCode, 0);
+    expect(r.stderr, contains('passages[1].text'));
+    expect(r.stderr, contains('"市[U+FFFD]の小学校'));
     r = await run(['check', '--out', 'x', 'y']);
     expect(r.exitCode, 64);
     // A missing folder: one plain line, no stack trace.

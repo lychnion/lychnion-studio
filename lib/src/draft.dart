@@ -141,6 +141,66 @@ Future<Map<String, Object?>> makeDraft({
 String draftJson(Map<String, Object?> draft) =>
     '${const JsonEncoder.withIndent('  ').convert(draft)}\n';
 
+/// Private-use characters: gaiji and icon fonts. Without their font nobody
+/// can tell what they show.
+bool _privateUse(int c) =>
+    c >= 0xe000 && c <= 0xf8ff ||
+    c >= 0xf0000 && c <= 0xffffd ||
+    c >= 0x100000 && c <= 0x10fffd;
+
+/// The texts in [draft] with a character people cannot read: U+FFFD, which
+/// stands for one that was lost, or a private-use character. Each with
+/// where it is, the first place and what to do. A wrong character in the
+/// name of a shelter does harm, so [draftProblems] has these too.
+List<String> lostCharacters(Object? draft) {
+  final out = <String>[];
+  void look(String where, Object? v) {
+    if (v is Map) {
+      for (final MapEntry(:key, :value) in v.entries) {
+        final k = where.isEmpty ? '$key' : '$where.$key';
+        look('$where (a key)'.trim(), key);
+        look(k, value);
+      }
+    } else if (v is List) {
+      for (final (i, e) in v.indexed) {
+        look('$where[$i]', e);
+      }
+    } else if (v is String) {
+      if (_lostPlace(v) case final place?) {
+        out.add(
+          '$where: a character is lost or only shows with a special font, '
+          'at "$place": type it by hand, or delete it if it is only an icon',
+        );
+      }
+    }
+  }
+
+  look('', draft);
+  return out;
+}
+
+/// The first lost character in [text] as `[U+FFFD]`, with the text around
+/// it, or null when there is none.
+String? _lostPlace(String text) {
+  bool lost(int c) => c == 0xfffd || _privateUse(c);
+  final chars = text.runes.toList();
+  final at = chars.indexWhere(lost);
+  if (at < 0) return null;
+  final from = at < 12 ? 0 : at - 12;
+  final to = (at + 13).clamp(0, chars.length);
+  final out = StringBuffer(from > 0 ? '…' : '');
+  for (final c in chars.sublist(from, to)) {
+    if (lost(c)) {
+      out.write('[U+${c.toRadixString(16).toUpperCase()}]');
+    } else {
+      // Control characters could change what a terminal shows.
+      out.writeCharCode(c < 0x20 || c >= 0x7f && c < 0xa0 ? 0x20 : c);
+    }
+  }
+  if (to < chars.length) out.write('…');
+  return '$out';
+}
+
 /// What is wrong with [draft] for building, or empty when nothing is.
 /// Checks everything the app needs to open the guide.
 List<String> draftProblems(Object? draft) {
@@ -232,5 +292,6 @@ List<String> draftProblems(Object? draft) {
       }
     }
   }
+  p.addAll(lostCharacters(draft));
   return p;
 }

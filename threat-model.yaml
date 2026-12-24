@@ -1,11 +1,11 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:e93a0e76db7af01c3f1fbd237447f2304703aadc211d9c866d0f63bde209c019
+prose_version: threat-model.md@sha256:66e79450406744602908110bd1241a55e06b0dc50de81edc607d3cf3288b989a
 model_status: accepted
 triage_policy: strict
 confidence:
-  documented: 90
+  documented: 91
   maintainer: 108
   inferred: 0
   assumption: 0
@@ -416,7 +416,9 @@ contract_dimensions:
 - component: fetch
   dimension: serialization-reconstruction
   status: claimed
-  conditions: only HTML, XHTML and plain text in UTF-8 when a type is sent; others refused; no type is read as HTML
+  conditions: 'only HTML, XHTML and plain text when a type is sent; others refused; no type is read as HTML; the bytes are
+    decoded strictly as UTF-8, Shift_JIS or EUC-JP by the studio''s own table decoder: bytes that do not fit refuse the page,
+    none is replaced or guessed'
   property_id: fetch-limits
   provenance:
     kind: documented
@@ -839,7 +841,7 @@ properties_claimed:
   conditions: a page is read only from an http or https address or a saved .html, .htm or .txt file; at most 5 MB is read,
     by Content-Length and while it arrives; the whole read has one 30 s deadline; a status other than 200, a type other than
     HTML, XHTML or plain text when the server sends a type (a response without one is read as HTML), a charset other than
-    UTF-8, and a redirect to anything but http or https are refused
+    UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, and a redirect to anything but http or https are refused
   violation_symptoms:
   - hang
   - unbounded-allocation
@@ -909,7 +911,7 @@ properties_claimed:
     the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide''s language, unique source ids,
     each source''s title, publisher, licence, attribution and an http:// or https:// address, and non-empty, non-duplicate
     passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30). Ids end up in file
-    names, so an id is a safe file name on every platform: a Windows device name (NUL, con.x) and an id ending in a dot are refused, as in the app''s newer record rule (lychnion/lychnion issue 76)'
+    names, so an id is a safe file name on every platform: a Windows device name (NUL, con.x) and an id ending in a dot are refused, as in the app''s newer record rule (lychnion/lychnion issue 76). Text with a lost character (U+FFFD or a private-use character) is refused too, naming the place'
   violation_symptoms:
   - bad-data-accepted
   provenance:

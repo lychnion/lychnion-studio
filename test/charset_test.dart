@@ -157,9 +157,44 @@ void main() {
           isA<PageError>().having(
             (e) => e.message,
             'message',
-            allOf(contains('looks like Shift_JIS'), contains('saved as UTF-8')),
+            allOf(
+              contains('looks like Shift_JIS'),
+              contains('save it again as UTF-8'),
+              isNot(contains('page')),
+            ),
           ),
         ),
+      );
+    });
+
+    test('a saved page whose <meta> does not fit its bytes', () async {
+      final tmp = Directory.systemTemp.createTempSync('charset');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      for (final (page, name) in [
+        // Saved again as UTF-8, with the old <meta>.
+        (utf8.encode('<meta charset="shift_jis"><p>避難所</p>'), 'UTF-8'),
+        (_named(_euc, 'charset=shift_jis'), 'EUC-JP'),
+        (_named(_sjis, 'charset=utf-8'), 'Shift_JIS'),
+      ]) {
+        final f = File('${tmp.path}/a.html')..writeAsBytesSync(page);
+        await expectLater(
+          readPage(f.path),
+          throwsA(
+            isA<PageError>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('looks like $name'), contains('Copy its text')),
+            ),
+          ),
+        );
+      }
+    });
+
+    test('a <meta> far into the page counts', () {
+      final late = [...ascii.encode('<!-- ${'x' * 5000} -->'), ..._sjis];
+      expect(
+        decodePage(Uint8List.fromList(late), isHtml: true),
+        contains('髙台'),
       );
     });
 
@@ -209,7 +244,7 @@ void main() {
       }
       expect(
         () => decodePage(Uint8List.fromList([0xff, 0x80]), isHtml: true),
-        _refused('neither the page nor its web server'),
+        _refused('does not name its character set'),
       );
     });
 
@@ -266,7 +301,7 @@ void main() {
       for (final page in [
         [0xff, 0xfe, 0x42, 0x30],
         [0xfe, 0xff, 0x30, 0x42],
-        [0x3c, 0x00, 0x70, 0x00],
+        [0x3c, 0x00, 0x70, 0x00], // no byte order mark
       ]) {
         expect(
           () => decodePage(Uint8List.fromList(page), isHtml: true),
@@ -300,7 +335,11 @@ void main() {
         ('<metadata charset="a">', null),
         ('<meta charset="a', null),
         ('<p>charset=a</p>', null),
-        ('${' ' * 5000}<meta charset="a">', null),
+        ('${' ' * 5000}<meta charset="a">', 'a'),
+        ('${' ' * 65536}<meta charset="a">', null),
+        ('<script>w("<meta charset=a>")</script><meta charset="b">', 'b'),
+        ('<title><meta charset="a"></title>', null),
+        ('<script><meta charset="a">', null),
       ]) {
         expect(declaredCharset(ascii.encode(html)), want, reason: html);
       }
