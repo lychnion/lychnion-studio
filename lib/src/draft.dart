@@ -12,8 +12,31 @@ import 'package:lychnion_guide/lychnion_guide.dart';
 const draftFormat = 1;
 
 /// Ids end up in file names: letters, digits, `.`, `_` and `-`, not
-/// starting with a dot (the rule of signed records).
-final _id = RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$');
+/// starting with a dot. 121 characters, so that `<id>.sqlite` fits the 128
+/// of a file name in a signed record.
+final _id = RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]{0,120}$');
+
+/// Windows device names, also with an ending (`NUL`, `con.kobe`): Windows
+/// opens the device instead of a file.
+final _windowsDevice = RegExp(
+  r'^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)',
+  caseSensitive: false,
+);
+
+/// What is wrong with [id], or null. The app's rule for signed records
+/// (lychnion_format, `_safeName`): the same file on every system. The app
+/// may still refuse an id that is taken on that computer.
+String? _idProblem(String id) {
+  if (!_id.hasMatch(id)) {
+    return 'letters, digits, . _ - (at most 121, not starting with a dot)';
+  }
+  if (id.endsWith('.')) return 'must not end with a dot';
+  if (_windowsDevice.hasMatch(id)) {
+    return 'must not start with "${id.split('.').first}", a name Windows '
+        'keeps for itself';
+  }
+  return null;
+}
 
 /// Dotted numbers, e.g. 2026.11.18 (versions only go up).
 final _version = RegExp(r'^\d{1,9}(\.\d{1,9}){0,3}$');
@@ -65,7 +88,9 @@ Future<Map<String, Object?>> makeDraft({
   String? version,
   Future<Page> Function(String source) read = readPage,
 }) async {
-  if (!_id.hasMatch(id)) throw FormatException('not a valid id: $id');
+  if (_idProblem(id) case final p?) {
+    throw FormatException('not a valid id: $id ($p)');
+  }
   if (!languageCode.hasMatch(language)) {
     throw FormatException('not a language code (e.g. ja): $language');
   }
@@ -123,7 +148,7 @@ List<String> draftProblems(Object? draft) {
   final p = <String>[];
   String? text(String k) => draft[k] is String ? draft[k] as String : null;
   if (draft['draft'] != draftFormat) p.add('draft: must be $draftFormat');
-  if (!_id.hasMatch(text('id') ?? '')) p.add('id: letters, digits, . _ -');
+  if (_idProblem(text('id') ?? '') case final why?) p.add('id: $why');
   if (!_version.hasMatch(text('version') ?? '')) {
     p.add('version: dotted numbers, e.g. 2026.11.18 (or 2026.11.18.1)');
   }
