@@ -1,13 +1,13 @@
 {
   "spec_version": 1,
   "repository": "https://github.com/lychnion/lychnion-studio",
-  "commit": "a0760a4801a883454b6262226f3355f585d1eea6",
-  "date": "2026-12-16",
+  "commit": "5513e21eeffe11ca0f42e8e0a1231d339cd37cdb",
+  "date": "2026-12-24",
   "scope_subpath": null,
-  "description": "Lychnion Studio turns a publisher's own web pages into a guide for the Lychnion app. It is a pure Dart command line with three commands: draft reads pages (addresses, or saved.html and.txt files) into an editable draft, build writes the guide file, and check opens a guide as the app does. The publisher reviews the draft, builds the guide, and then signs and publishes it in the Lychnion desktop app, never in the studio. The repository also holds the publisher guide, docs/publishing.md, which explains how to keep the publisher key, back it up, replace or revoke it, and take down an old QR code after a theft.",
+  "description": "Lychnion Studio turns a publisher's own web pages into a guide for the Lychnion app. It is a pure Dart command line with three commands: draft reads pages (addresses, or saved .html, .txt and .pdf files) into an editable draft, build writes the guide file, and check opens a guide as the app does. The publisher reviews the draft, builds the guide, and then signs and publishes it in the Lychnion desktop app, never in the studio. The repository also holds the publisher guide, docs/publishing.md, which explains how to keep the publisher key, back it up, replace or revoke it, and take down an old QR code after a theft.",
   "confidence": {
-    "documented": 199,
-    "inferred": 0
+    "documented": 231,
+    "inferred": 4
   },
   "components": [
     {
@@ -19,6 +19,16 @@
       "in_scope": true,
       "provenance": "documented",
       "source": "maintainer ruling, 2026-12"
+    },
+    {
+      "name": "pdf",
+      "entry_points": [
+        "readPdf"
+      ],
+      "touches": [],
+      "in_scope": true,
+      "provenance": "documented",
+      "source": "README.md \"PDFs are untrusted input\""
     },
     {
       "name": "extract",
@@ -90,39 +100,52 @@
   "trust_boundaries": [
     {
       "component": "fetch",
-      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text,, and drops what is marked hidden; it does not judge the text.",
-      "provenance": "inferred",
-      "reachability_precondition": "in model if reachable from a response of a host the studio contacted (status, headers, body, redirects, timing) or from a saved page file"
+      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text, and drops what is marked hidden; it does not judge the text. A PDF is read in an isolate of its own that is stopped at limits for time and memory.",
+      "provenance": "documented",
+      "reachability_precondition": "in model if reachable from a response of a host the studio contacted (status, headers, body, redirects, timing) or from a saved page file",
+      "source": "threat-model.md §1.4, Trust transitions"
+    },
+    {
+      "component": "pdf",
+      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text, and drops what is marked hidden; it does not judge the text. A PDF is read in an isolate of its own that is stopped at limits for time and memory.",
+      "provenance": "documented",
+      "reachability_precondition": "in model if reachable from the bytes of a PDF, fetched or saved",
+      "source": "threat-model.md §1.4, Trust transitions"
     },
     {
       "component": "extract",
-      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text,, and drops what is marked hidden; it does not judge the text.",
-      "provenance": "inferred",
-      "reachability_precondition": "in model if reachable from page text or markup"
+      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text, and drops what is marked hidden; it does not judge the text. A PDF is read in an isolate of its own that is stopped at limits for time and memory.",
+      "provenance": "documented",
+      "reachability_precondition": "in model if reachable from page text or markup",
+      "source": "threat-model.md §1.4, Trust transitions"
     },
     {
       "component": "draft",
-      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text,, and drops what is marked hidden; it does not judge the text. **Draft to guide.** The publisher reviews and edits the draft. build checks its shape and writes a guide that the app at the pin can open.",
-      "provenance": "inferred",
-      "reachability_precondition": "in model if reachable from page content, or if the draft the studio writes differs from what the pages and options say"
+      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text, and drops what is marked hidden; it does not judge the text. A PDF is read in an isolate of its own that is stopped at limits for time and memory. **Draft to guide.** The publisher reviews and edits the draft. build checks its shape and writes a guide that the app at the pin can open.",
+      "provenance": "documented",
+      "reachability_precondition": "in model if reachable from page content, or if the draft the studio writes differs from what the pages and options say",
+      "source": "threat-model.md §1.4, Trust transitions"
     },
     {
       "component": "build",
       "boundary": "**Draft to guide.** The publisher reviews and edits the draft. build checks its shape and writes a guide that the app at the pin can open. **Guide to signed guide.** The desktop app checks the file again, signs it with the publisher key and installs it. This is the boundary where phones start to trust the content, and it lies outside this repository.",
-      "provenance": "inferred",
-      "reachability_precondition": "in model if reachable from a draft or a guide file given to build or check, or if check accepts a guide the app at the pin cannot open"
+      "provenance": "documented",
+      "reachability_precondition": "in model if reachable from a draft or a guide file given to build or check, or if check accepts a guide the app at the pin cannot open",
+      "source": "threat-model.md §1.4, Trust transitions"
     },
     {
       "component": "publisher-guide",
       "boundary": "**Guide to signed guide.** The desktop app checks the file again, signs it with the publisher key and installs it. This is the boundary where phones start to trust the content, and it lies outside this repository.",
-      "provenance": "inferred",
-      "reachability_precondition": "in model if following a step in docs/publishing.md exposes the key, or leaves phones trusting a key the publisher meant to revoke"
+      "provenance": "documented",
+      "reachability_precondition": "in model if following a step in docs/publishing.md exposes the key, or leaves phones trusting a key the publisher meant to revoke",
+      "source": "threat-model.md §1.4, Trust transitions"
     },
     {
       "component": "supply-path",
       "boundary": "**Repository to publisher.** Publishers run the code on main and the lychnion_guide commit it pins.",
-      "provenance": "inferred",
-      "reachability_precondition": "in model if code reaches publishers' computers other than through a merge to main and the pinned commit, or if a pull request's CI run gets a secret or write access"
+      "provenance": "documented",
+      "reachability_precondition": "in model if code reaches publishers' computers other than through a merge to main and the pinned commit, or if a pull request's CI run gets a secret or write access",
+      "source": "threat-model.md §1.4, Trust transitions"
     }
   ],
   "entry_points": [
@@ -182,12 +205,48 @@
     },
     {
       "entry_point": "readPage",
-      "parameter": "a saved .html, .htm or .txt file",
+      "parameter": "a saved .html, .htm, .txt or .pdf file",
       "attacker_controllable": "no",
       "component": "fetch",
       "caller_must_enforce": "none — fetch-limits",
       "provenance": "documented",
       "source": "lib/src/fetch.dart readPage doc comment"
+    },
+    {
+      "entry_point": "readPdf",
+      "parameter": "the file's objects, packed parts, number of pages, commands and nesting",
+      "attacker_controllable": "yes",
+      "component": "pdf",
+      "caller_must_enforce": "none — pdf-limits",
+      "provenance": "documented",
+      "source": "README.md \"PDFs are untrusted input\""
+    },
+    {
+      "entry_point": "readPdf",
+      "parameter": "fonts and the tables that name their characters",
+      "attacker_controllable": "yes",
+      "component": "pdf",
+      "caller_must_enforce": "compare the draft with the PDF",
+      "provenance": "documented",
+      "source": "docs/publishing.md \"Compare it with the PDF\""
+    },
+    {
+      "entry_point": "readPdf",
+      "parameter": "text drawn invisibly, on a layer that is off, outside the page, cut off, or under a box or picture",
+      "attacker_controllable": "yes",
+      "component": "pdf",
+      "caller_must_enforce": "none — pdf-hidden-dropped",
+      "provenance": "documented",
+      "source": "docs/publishing.md \"text nobody can see\""
+    },
+    {
+      "entry_point": "readPdf",
+      "parameter": "other text people may not see (white on white), and the title in the PDF's properties",
+      "attacker_controllable": "yes",
+      "component": "pdf",
+      "caller_must_enforce": "review every passage",
+      "provenance": "documented",
+      "source": "docs/publishing.md \"Review\""
     },
     {
       "entry_point": "pageText",
@@ -302,12 +361,12 @@
     "assumes": [
       "**Platforms**: macOS, Windows and Linux with Dart 3.12.2 or newer.",
       "**First run**: `dart pub get` needs internet; it downloads the libraries, including SQLite.",
-      "**Pages**: web pages in UTF-8, Shift_JIS (code page 932) or EUC-JP, and saved text files in UTF-8; other charsets, text that does not fit its charset, and PDFs are refused with a hint to copy the text into a UTF-8 file."
+      "**Pages**: web pages in UTF-8, Shift_JIS (code page 932) or EUC-JP, saved text files in UTF-8, and PDFs with text. Other charsets, text that does not fit its charset, scanned PDFs, PDFs locked with a password and PDFs whose text nobody can name are refused with a hint what to do instead."
     ],
     "does_not": [
       "**The computer**: one person's computer, trusted by that person. Files the studio writes are as safe as that user account. The publisher key is not on this path: it lives in the desktop app's folder."
     ],
-    "provenance": "documented"
+    "provenance": "inferred"
   },
   "build_variants": [
     {
@@ -335,9 +394,9 @@
       "source": "maintainer ruling, 2026-12"
     },
     {
-      "name": "Calling the Dart library with other parameters (readPage(timeout:), makeDraft(read:))",
+      "name": "Calling the Dart library with other parameters (readPage(timeout:, pdfLimits:), readPdf(limits:), makeDraft(read:))",
       "default": "not used by the command line",
-      "effect": "voids fetch-limits",
+      "effect": "voids fetch-limits; voids pdf-limits",
       "discouraged": true,
       "provenance": "documented",
       "source": "maintainer ruling, 2026-12"
@@ -370,6 +429,7 @@
   "adversaries": {
     "in_scope": [
       "author-of-content-on-a-page-the-publishe",
+      "maker-of-a-pdf-the-publisher-names",
       "someone-on-the-network-path",
       "sender-of-a-guide-file-the-publisher-run",
       "contributor-with-a-pull-request"
@@ -395,7 +455,7 @@
       "property": "source-url-no-credentials",
       "violation_symptom": "info-leak",
       "severity_tier": "security",
-      "conditions": "an address given with a user name or password is written as the source without them, and a saved file's local path is never written as an address; its url stays empty for the publisher to fill in (lib/src/draft.dart:53, lib/src/draft.dart:91)",
+      "conditions": "an address given with a user name or password is written as the source without them, and a saved file's local path is never written as an address; its url stays empty for the publisher to fill in (lib/src/draft.dart:77, lib/src/draft.dart:123)",
       "provenance": "documented",
       "source": "lib/src/draft.dart _publicUrl doc comment \"without a user name or password in it\""
     },
@@ -411,9 +471,33 @@
       "property": "fetch-limits",
       "violation_symptom": "hang, unbounded-allocation",
       "severity_tier": "correctness",
-      "conditions": "a page is read only from an http or https address or a saved .html, .htm or .txt file; at most 5 MB is read, by Content-Length and while it arrives; the whole read has one 30 s deadline; a status other than 200, a type other than HTML, XHTML or plain text when the server sends a type (a response without one is read as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, and a redirect to anything but http or https are refused",
+      "conditions": "a page is read only from an http or https address or a saved .html, .htm, .txt or .pdf file; at most 5 MB is read, by Content-Length and while it arrives; getting the page has one 30 s deadline (reading a PDF after that has its own, pdf-limits); a status other than 200, a type other than HTML, XHTML, plain text or PDF when the server sends a type (application/octet-stream is read only when it starts like a PDF; a response without a type is read as a PDF when it starts like one, else as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, and a redirect to anything but http or https are refused",
       "provenance": "documented",
       "source": "lib/src/fetch.dart readPage doc comment"
+    },
+    {
+      "property": "pdf-limits",
+      "violation_symptom": "hang, crash, unbounded-allocation",
+      "severity_tier": "correctness",
+      "conditions": "a PDF is read in an isolate of its own, and the tool stops it and refuses the PDF when it has more than 300 pages, when a part unpacks to more than 64 MB or all parts together to more than 256 MB, when the memory of the program grows by more than 1 GB, or after 60 s; a page with more than 3,000,000 commands, 200,000 characters or 20,000 ruled lines, or with drawings nested more than 12 deep, is refused too. The limits for unpacked size are a first look that a tricky file can get around (packed twice, LZW, encrypted); then the limits for memory and time stop it. Memory is looked at every 20 ms (lib/src/pdf.dart:98), so it can go over the limit for a moment (§1.12 pdf-hard-memory-limit)",
+      "provenance": "documented",
+      "source": "README.md \"PDFs are untrusted input\""
+    },
+    {
+      "property": "pdf-hidden-dropped",
+      "violation_symptom": "wrong-output",
+      "severity_tier": "correctness",
+      "conditions": "text of a PDF that is drawn invisibly (lib/src/pdf_page.dart:570), on a layer that is switched off, outside the page, cut off, or under an opaque box or picture does not reach a passage. Where the tool cannot tell whether something hides the text, the text stays and draft names the page",
+      "provenance": "documented",
+      "source": "docs/publishing.md \"text nobody can see\""
+    },
+    {
+      "property": "pdf-no-silent-loss",
+      "violation_symptom": "wrong-output",
+      "severity_tier": "correctness",
+      "conditions": "what the tool cannot read in a PDF is marked or named, not guessed and not dropped without a word: a character the PDF does not name becomes U+FFFD, and build refuses the draft until it is typed or deleted; pages that are only pictures, are damaged or do not say which characters they show are left out and named; text left out because it is covered or cut off is named by page; lines of one table cell stay apart with  / . If no page can be read, the PDF is refused. Left out without a note, on purpose: text drawn invisibly, on a layer that is off or outside the page, furigana, the second copy of a character drawn twice, and page numbers (only as - 3 -, or counting along on three pages in a row)",
+      "provenance": "documented",
+      "source": "README.md \"never a guess\"; docs/publishing.md \"are left out and named\""
     },
     {
       "property": "marked-hidden-dropped",
@@ -443,7 +527,7 @@
       "property": "draft-not-replaced",
       "violation_symptom": "wrong-output",
       "severity_tier": "correctness",
-      "conditions": "draft never replaces an existing draft unless --force is given, and writes the new draft next to it first, so a cut write never leaves half a draft (bin/lychnion_studio.dart:97, bin/lychnion_studio.dart:105)",
+      "conditions": "draft never replaces an existing draft unless --force is given, and writes the new draft next to it first, so a cut write never leaves half a draft (bin/lychnion_studio.dart:101, bin/lychnion_studio.dart:109)",
       "provenance": "documented",
       "source": "bin/lychnion_studio.dart usage text \"An existing draft is not replaced unless you add --force\""
     },
@@ -451,7 +535,7 @@
       "property": "draft-shape-before-build",
       "violation_symptom": "bad-data-accepted",
       "severity_tier": "correctness",
-      "conditions": "build writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits, ., _ and - not starting with a dot (at most 121), a dotted version of 1 to 4 numbers, language and region codes, a title, the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide's language, unique source ids, each source's title, publisher, licence, attribution and an http:// or https:// address, and non-empty, non-duplicate passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30). Ids end up in file names, so an id is a safe file name on every platform: a Windows device name (NUL, con.x) and an id ending in a dot are refused, as in the app's newer record rule (lychnion/lychnion issue 76). Text with a lost character (U+FFFD or a private-use character) is refused too, naming the place",
+      "conditions": "build writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits, ., _ and - not starting with a dot (at most 121), a dotted version of 1 to 4 numbers, language and region codes, a title, the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide's language, unique source ids, each source's title, publisher, licence, attribution and an http:// or https:// address, and non-empty, non-duplicate passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30). Ids end up in file names, so an id is a safe file name on every platform: a Windows device name (NUL, con.x) and an id ending in a dot are refused, as in the app's newer record rule (lychnion/lychnion issue 76). Text with a lost character (U+FFFD, half a character, the sign for a picture, or a private-use character) is refused too, naming the place",
       "provenance": "documented",
       "source": "lib/src/draft.dart draftProblems doc comment \"Checks everything the app needs to open the guide\""
     },
@@ -499,7 +583,7 @@
       "property": "https-certificates-checked",
       "violation_symptom": "integrity-bypass",
       "severity_tier": "security",
-      "conditions": "an https page is read only over a connection whose certificate dart:io has checked with its default rules; the studio sets no callback that accepts a bad certificate (lib/src/fetch.dart:31)",
+      "conditions": "an https page is read only over a connection whose certificate dart:io has checked with its default rules; the studio sets no callback that accepts a bad certificate (lib/src/fetch.dart:37)",
       "provenance": "documented",
       "source": "maintainer ruling, 2026-12"
     }
@@ -518,6 +602,34 @@
       "false_friend": true,
       "provenance": "documented",
       "source": "maintainer ruling, 2026-12"
+    },
+    {
+      "property": "pdf-visible-text-only",
+      "reason": "pdf: everything not covered by pdf-hidden-dropped; the guide says so",
+      "false_friend": true,
+      "provenance": "documented",
+      "source": "docs/publishing.md \"White text on white is\""
+    },
+    {
+      "property": "pdf-text-as-drawn",
+      "reason": "pdf: the font files in a PDF are never opened; tried on made-up PDFs, no page was named",
+      "false_friend": true,
+      "provenance": "inferred",
+      "source": "open question Q21"
+    },
+    {
+      "property": "pdf-hard-memory-limit",
+      "reason": "pdf: Dart cannot limit the memory of an isolate; a computer with little free memory can feel it",
+      "false_friend": false,
+      "provenance": "documented",
+      "source": "lib/src/pdf.dart comment \"Dart cannot limit the memory of an isolate, so this looks at it\""
+    },
+    {
+      "property": "pdf-tables-and-order",
+      "reason": "pdf: pages with columns or tables without ruled lines are named, a flow chart in another order is not; text in pictures, notes, stamps and form fields is not read",
+      "false_friend": false,
+      "provenance": "documented",
+      "source": "docs/publishing.md \"cannot be read for certain\""
     },
     {
       "property": "fetched-page-integrity",
@@ -607,12 +719,14 @@
   "attack_classes": [
     "Put false or steering text into a signed guide",
     "hang or crash the tool",
+    "hang or crash the tool, or use up the computer's memory",
     "Change what the guide says",
     "Crash or hang the tool",
     "Get code onto publishers' computers"
   ],
   "downstream_responsibilities": [
     "Read every passage, the name, the notice and each source before you build; delete text that is not yours, out of date, or not meant for people. Look for text you cannot see on the page.",
+    "Compare the draft with the PDF, above all the pages draft names; look for text the PDF does not show, and type what is missing.",
     "Give https:// addresses of your own pages; for any other page, check its licence and that it really is the page you mean.",
     "Give addresses without tokens or session ids in them: the address is shown with every answer.",
     "Run check on your own builds; treat a guide file from someone else like any file from them.",
@@ -659,8 +773,14 @@
     {
       "reported_as": "The studio reads http pages, or follows an https to http redirect, so a man in the middle can change the draft",
       "why_safe": "Covers fetch; symptom 'bad-data-accepted'. Exact-match conditions (§1.15): The page or a redirect target is `http://`; the change is in the page bytes, not in a certificate check of an `https` connection.",
-      "cites": "properties_not_provided[2]",
+      "cites": "properties_not_provided[6]",
       "suppression": "The page or a redirect target is http://; the change is in the page bytes, not in a certificate check of an https connection"
+    },
+    {
+      "reported_as": "A PDF with a part packed twice, or packed with LZW, gets past the check for 64 MB or 256 MB",
+      "why_safe": "Covers pdf; symptom 'unbounded-allocation'. Exact-match conditions (§1.15): Only a size limit is passed; the limit for memory or time still stops the reader.",
+      "cites": "properties_not_provided[4]",
+      "suppression": "Only a size limit is passed; the limit for memory or time still stops the reader"
     }
   ],
   "dispositions": [
@@ -674,5 +794,22 @@
     "known_non_finding",
     "model_gap"
   ],
-  "open_questions": []
+  "open_questions": [
+    {
+      "claim": "Q21: Text a PDF does not show. A PDF names its characters itself, so it can show \"open\" and hand over \"closed\"; fully transparent or tiny text, zero-width characters and the title in its properties also reach the draft, and no page is named. *Proposed answer*: disclaim it as `pdf-text-as-drawn`, security-critical, like `visible-text-only` (Q7); the publisher's review is the control. Warning about transparent text is a possible hardening.",
+      "field": "properties_not_provided"
+    },
+    {
+      "claim": "Q22: `pdf_cos`. *Proposed answer*: a defect in it goes upstream like the other dependencies (Q17), but a PDF that gets past `pdf-limits` is a bug here.",
+      "field": "§1.9"
+    },
+    {
+      "claim": "Q23: Nothing in a PDF runs or is requested. Today neither the studio nor `pdf_cos` 16.6.0 could do it. *Proposed answer*: promise it, by adding `pdf` to `pages-are-data` (security-critical).",
+      "field": "environment"
+    },
+    {
+      "claim": "Q24: Tiers. *Proposed answer*: `pdf-limits`, `pdf-hidden-dropped` and `pdf-no-silent-loss` are correctness-only, like `fetch-limits` and `marked-hidden-dropped` for web pages, because the publisher reviews every draft.",
+      "field": "properties_provided"
+    }
+  ]
 }

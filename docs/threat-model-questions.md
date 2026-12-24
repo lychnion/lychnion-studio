@@ -78,4 +78,9 @@ on 2026-12-16. It mirrors lychnion-data's Q20.
 | --- | --- | --- | --- |
 | Q20 | When may an admin use the bypass on ruleset 29688763 to merge a pull request past CI? | Emergencies only, and never to merge a change to `docs/publishing.md` (the key guide) without CI. A key-guide change merged past CI is a `VALID` report against `key-guidance-matches-app` and `main-needs-green-ci`. | §1.6, §1.10, §1.11 `main-needs-green-ci` and `key-guidance-matches-app`, §1.13. |
 
-No question is open. The next revision continues at Q21.
+## Revision: PDFs (2026-12-24)
+
+`draft` reads PDFs since `5513e21`. Q21 to Q24 are open; they stand, with
+proposed answers, in §1.18 of [threat-model.md](../threat-model.md). When
+they are answered, record the rulings here. The next revision continues at
+Q25.

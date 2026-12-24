@@ -4,22 +4,23 @@
 
 - **Project**: Lychnion Studio, the publisher tools for Lychnion (リクニオン),
   an offline safety assistant for Japan. Repository `lychnion/lychnion-studio`.
-- **Version binding**: commit `a0760a4` on `main` (committed 2026-11-20; bound 2026-12-16), package
-  version `0.1.0`, not tagged. The studio has no releases: publishers clone
-  `main` or download it as a ZIP, so a merge to `main` is what reaches them
-  *(documented, docs/publishing.md "Make it")*. `main` later gained
-  `f6aa71a`, which only bumps the `setup-dart` action in CI. A report
-  against a later commit is triaged against the model as it stood at that
-  commit, not against HEAD.
-- **Date and authors**: 2026-12-16. Drafted with AI assistance for the
-  Lychnion authors; the maintainer answered all 19 questions on
-  2026-12-16, and Q20 (the admin bypass) the same day
-  (`docs/threat-model-questions.md`). The answers also changed
-  `docs/publishing.md` (step 1 and "Review") and the `pageText` doc
-  comment, in the same pull request as this model; no code behaviour
-  changed.
-- **Generation metadata**: model Claude Opus 5.5 (`claude-opus-5-5`), effort
-  low. Skills: Alpha-Omega `threat-model` plugin 1.2.1 at commit `192fd60`
+- **Version binding**: commit `5513e21` on `main` (merged and bound
+  2026-12-24), package version `0.1.0`, not tagged. The studio has no
+  releases: publishers clone `main` or download it as a ZIP, so a merge to
+  `main` is what reaches them *(documented, docs/publishing.md "Make it")*.
+  A report against a later commit is triaged against the model as it stood
+  at that commit, not against HEAD. The first version was bound to
+  `a0760a4`.
+- **Date and authors**: first version 2026-12-16, this revision
+  2026-12-24. Drafted with AI assistance for the Lychnion authors. The
+  maintainer answered Q1 to Q20 on 2026-12-16
+  (`docs/threat-model-questions.md`). The revision adds the reading of PDFs
+  (issue #3, merged as `5513e21`) as the family `pdf` and asks Q21 to Q24
+  (§1.18). No code changed with it.
+- **Generation metadata**: first version by Claude Opus 5.5
+  (`claude-opus-5-5`), effort low; this revision by Claude Opus 5.6
+  (`claude-opus-5-6`), by hand on the changed areas, with the plugin's
+  validator and exporter. Skills of the first version: Alpha-Omega `threat-model` plugin 1.2.1 at commit `192fd60`
   (`threat-model`, `threat-model-recon`, `threat-model-surface`,
   `threat-model-authoring`, `threat-model-backtest`, `threat-model-sidecar`,
   `threat-model-interview`). The interview ran draft-first: the draft's
@@ -31,11 +32,13 @@
   or to hello@lychnion.com, as `SECURITY.md` says *(documented, SECURITY.md
   "Report a problem")*. Findings that §1.3 or §1.12 rule out are closed by
   citing this document.
-- **Status**: accepted, 2026-12-16. The maintainer answered all 20
-  questions (Q1 to Q20); no **inferred** or **assumption** claim is left.
-  The closure constraint still holds for anything added later: an
-  **inferred** claim may escalate a report but never close it, and an
-  **assumption** closes nothing under the declared policy.
+- **Status**: under maintainer review, since 2026-12-24. The version of
+  2026-12-16 was accepted, and its rulings (Q1 to Q20) still stand. The PDF
+  revision adds claims that rest on public documents, and a few
+  **assumption** and **inferred** claims that wait for Q21 to Q23. The
+  closure constraint holds: an **inferred** claim may escalate a report but
+  never close it, and an **assumption** closes nothing under the declared
+  policy.
 - **Triage policy**: `strict`. An **assumption** escalates like an
   **inferred** claim.
 - **Provenance legend**: *(documented, source)* = stated in a named public
@@ -45,8 +48,8 @@
   path there; *(maintainer, YYYY-MM)* = answered by the maintainer (the
   rulings are in `docs/threat-model-questions.md`, Q1 to Q20); *(assumption, QN)* = a
   conservative default applied until question `QN` is answered;
-  *(inferred, QN)* = read from code and still open as `QN`. None of the
-  last two is left.
+  *(inferred, QN)* = read from code and still open as `QN`. The last two
+  appear only in claims about PDFs (Q21 to Q23).
 - **Glossary**: a *disposition* is the label a triager gives a report
   (§1.17). A *sink* is the code that consumes attacker input. A *disclaimed
   property* is a protection the project says it does not give (§1.12).
@@ -58,8 +61,8 @@
   guides with its own key in the Lychnion desktop app. *The app* is
   `lychnion/lychnion`; *the pin* is the commit of
   `packages/lychnion_guide` this repository uses.
-- **Confidence** (counts of the tags in this prose, not of YAML entries): 91 documented / 108 maintainer / 0 inferred / 0 assumption.
-- **Backtest note**: routed 48 items in 22 clusters across all 6
+- **Confidence** (counts of the tags in this prose, not of YAML entries): 123 documented / 108 maintainer / 1 inferred / 3 assumption.
+- **Backtest note** (first version): routed 48 items in 22 clusters across all 6
   in-model component families, all 8 required contract dimensions and the
   3 project dimensions. 25 carry a real outcome: 17 fixes in this
   repository's history (the review rounds of PR #1, and PRs #9 and #10),
@@ -79,6 +82,19 @@
   (`main-needs-green-ci`), and 1 for the bypass ruling (Q20). The item fixed in the app
   repository (#119) routes to the sibling model. No contradiction with a
   historical outcome.
+- **Backtest note** (PDF revision, 2026-12-24): the 48 items were not
+  routed again; the properties they rest on kept their meaning. 13 PDF cases
+  were routed by hand. 6 are real, all found in the reviews of PR #24 and
+  fixed before the merge (repeated narrow digits dropped, the `#` of `#7119`
+  deleted, table rows merged, a lone 119 taken for a page number, missing
+  parts not noticed, two shelters in one cell joined): all 6 route `VALID`
+  to `pdf-no-silent-loss`. 7 are synthesized: a reader still busy after 60 s
+  and text on a switched-off layer in a passage route `VALID`; a part packed
+  twice that gets past the size check routes `KNOWN-NON-FINDING`; white text
+  on white and a mixed-up table without ruled lines route `BY-DESIGN:
+  property-disclaimed`; those five need no open question. Two escalate: a
+  PDF that shows one text and hands over another (`pdf-text-as-drawn`, Q21)
+  and a wrong result of `pdf_cos` itself (§1.9, Q22).
 - **Sibling models**: `lychnion/lychnion`, the app, accepted
   (`threat-model.md` there, bound to `be565e8`): phones, the desktop app,
   its publisher key and signing, `packages/lychnion_guide`. Its §1.1 names
@@ -90,8 +106,8 @@
 
 Lychnion Studio turns a publisher's own web pages into a guide for the
 Lychnion app. It is a pure Dart command line with three commands: `draft`
-reads pages (addresses, or saved `.html` and `.txt` files) into an editable
-draft, `build` writes the guide file, and `check` opens a guide as the app
+reads pages (addresses, or saved `.html`, `.txt` and `.pdf` files) into an
+editable draft, `build` writes the guide file, and `check` opens a guide as the app
 does. The publisher reviews the draft, builds the guide, and then signs and
 publishes it in the Lychnion desktop app, never in the studio. The
 repository also holds the publisher guide, `docs/publishing.md`, which
@@ -107,16 +123,16 @@ and take down an old QR code after a theft.
 >    recursive or cyclic topology, callback execution,
 >    serialization/reconstruction, reference lifecycle, concurrency,
 >    resource complexity, and the project dimensions `x-outbound-requests`,
->    `x-untrusted-html`, `x-publisher-key-handling`) and follow the
->    component's §1.7 matrix row to its claim.
+>    `x-untrusted-html`, `x-untrusted-pdf`, `x-publisher-key-handling`) and
+>    follow the component's §1.7 matrix row to its claim.
 > 3. Check the attacker capability against §1.10. Tell apart the author of
->    a page, someone on the network path, a contributor's pull request and
+>    a page or a PDF, someone on the network path, a contributor's pull request and
 >    the publisher running the tool: they hold different capabilities.
 > 4. Check the component against §1.2 and §1.3. Signing, phones and the
 >    app's own checks belong to the app model. Check any option or edited
 >    pin against §1.6.
 > 5. If the root cause is in a dependency (`lychnion_guide` at the pin,
->    `html`, `sqlite3`, `dart:io`), apply §1.9.
+>    `html`, `pdf_cos`, `sqlite3`, `dart:io`), apply §1.9.
 > 6. Apply the §1.17 precedence, starting with an exact §1.15 match.
 > 7. Assign exactly one §1.17 disposition and cite its licensing section. If
 >    none fits, assign `MODEL-GAP` and trigger §1.16 — do not improvise.
@@ -155,7 +171,9 @@ Callers and trust levels:
   *(maintainer, 2026-12)*.
 - The **content of the web pages** they name is not trusted: it may hold
   text the publisher did not mean to publish, hidden text, or instructions
-  aimed at the app's AI *(maintainer, 2026-12)*.
+  aimed at the app's AI *(maintainer, 2026-12)*. The same goes for **PDFs**,
+  which are untrusted input *(documented, README.md "PDFs are untrusted
+  input")*.
 - **People who read the guide in the app** are the ones a bad guide harms.
   What the app does with a guide is the app model's contract *(documented,
   lychnion threat-model.md §1.12 publisher-content)*.
@@ -168,6 +186,7 @@ Callers and trust levels:
 | Component family | Representative entry point | Touches outside the process? | In model? | Provenance |
 | --- | --- | --- | --- | --- |
 | `fetch`: reading a page from an http(s) address or a saved file | `readPage` | network, file system | in | *(maintainer, 2026-12)* |
+| `pdf`: the text of a PDF, by pages, and what the publisher should compare; `lib/src/pdf*.dart` | `readPdf` | no | in | *(documented, README.md "PDFs are untrusted input")* |
 | `extract`: HTML to lines, lines to passages | `pageText`, `passages` | no | in | *(maintainer, 2026-12)* |
 | `draft`: the draft, its defaults and its checks; the `draft` command | `makeDraft`, `draftProblems` | file system | in | *(maintainer, 2026-12)* |
 | `build`: `build` and `check`, through `lychnion_guide` at the pin | `buildGuide`, `checkGuide` | file system | in | *(maintainer, 2026-12)* |
@@ -204,7 +223,8 @@ Callers and trust levels:
 - **Plans that are not built.** Translation with a larger model, a desktop
   window and publishing to a node are listed as not built yet
   *(documented, docs/publishing.md "Not yet")*, as are the open enhancement
-  issues #2 to #7. The licence checks planned in the app's
+  issues #4 to #7. Text in pictures (scanned PDFs) is not read either
+  *(documented, README.md "Not yet")*. The licence checks planned in the app's
   docs/distribution.md "Publishing your own packages" are not built either
   *(maintainer, 2026-12)*. This model describes the code at the bound commit.
 - **Licence compliance** of the content is a normal issue, not a security
@@ -219,7 +239,7 @@ flowchart LR
     W[Publisher's web pages<br/>and pages it redirects to]
   end
   O[Publisher, on own computer] -->|addresses, files, options| S[lychnion_studio draft]
-  W -->|HTML or text, http or https| S
+  W -->|HTML, text or PDF, http or https| S
   S -->|draft.json| O
   O -->|reviewed draft| B[lychnion_studio build]
   B -->|id.sqlite, checked| D[Desktop app: sign and publish]
@@ -231,10 +251,12 @@ flowchart LR
 Trust transitions:
 
 1. **Page to draft.** Bytes from a web host or a saved file become passages
-   in `draft.json`. The studio limits size, time and type, keeps only text,
+   in `draft.json`. The studio limits size, time and type, keeps only text
    *(documented, lib/src/fetch.dart `readPage` doc comment)*, and drops
    what is marked hidden *(documented, lib/src/extract.dart `_skip` comment
    "Never text people read")*; it does not judge the text *(maintainer, 2026-12)*.
+   A PDF is read in an isolate of its own that is stopped at limits for
+   time and memory *(documented, README.md "PDFs are untrusted input")*.
 2. **Draft to guide.** The publisher reviews and edits the draft. `build`
    checks its shape and writes a guide that the app at the pin can open
    *(documented, docs/publishing.md "Review" and "Build")*.
@@ -252,6 +274,7 @@ Reachability preconditions:
 - `fetch`: in model if reachable from a response of a host the studio
   contacted (status, headers, body, redirects, timing) or from a saved page
   file.
+- `pdf`: in model if reachable from the bytes of a PDF, fetched or saved.
 - `extract`: in model if reachable from page text or markup.
 - `draft`: in model if reachable from page content, or if the draft the
   studio writes differs from what the pages and options say.
@@ -276,11 +299,11 @@ Reachability preconditions:
   the studio writes are as safe as that user account. The publisher key is
   not on this path: it lives in the desktop app's folder *(documented,
   docs/publishing.md section Your key)*.
-- **Pages**: web pages in UTF-8, Shift_JIS (code page 932) or EUC-JP, and
-  saved text files in UTF-8; other charsets, text that does not fit its
-  charset, and PDFs are refused with a hint to copy the text into a UTF-8
-  file *(documented,
-  README.md section Not yet)*.
+- **Pages**: web pages in UTF-8, Shift_JIS (code page 932) or EUC-JP,
+  saved text files in UTF-8, and PDFs with text. Other charsets, text that
+  does not fit its charset, scanned PDFs, PDFs locked with a password and
+  PDFs whose text nobody can name are refused with a hint what to do
+  instead *(documented, lib/src/fetch.dart `readPage` doc comment)*.
 
 No-surprise side-effects inventory. Scanned: `bin/` and `lib/`. The pinned
 `lychnion_guide` writes the guide through a `.building` file next to it,
@@ -292,14 +315,15 @@ temporary journal files; `check` only reads *(maintainer, 2026-12)*.
 | Outbound HTTP(S) | conditional | `draft` only, one GET per address given, plus the redirects the host sends; user agent `lychnion-studio`, no cookies | *(maintainer, 2026-12)* |
 | Requests for anything a page links or embeds (images, scripts, styles, frames) | absent | `fetch`, `extract` | *(maintainer, 2026-12)* |
 | Running anything from a page (scripts, templates) | absent | `fetch`, `extract`: there is no script engine | *(maintainer, 2026-12)* |
+| Running or requesting anything a PDF holds (scripts, links, attachments, files it points to) | absent | `pdf`: neither the studio's reader nor `pdf_cos` 16.6.0 has a script engine or opens a file, a socket or a process (both read for this; `archive`, which unpacks for `pdf_cos`, was not read) | *(assumption, Q23)* |
 | Files read | present | page files given to `draft`, the draft given to `build`, the guide given to `check` | *(maintainer, 2026-12)* |
 | Files written | present | `draft`: the `--out` file, via `<out>.new`; `build`: `<dir>/<id>.sqlite`, via a `.building` file in the same folder | *(maintainer, 2026-12)* |
 | Publisher key, passphrase, key backup, `keys.json` | absent | all commands: none is read, written or asked for | *(documented, README.md sign and publish with the Lychnion desktop app)* |
 | Child processes | absent | all commands | *(maintainer, 2026-12)* |
 | Listening sockets | absent | all commands | *(maintainer, 2026-12)* |
-| Environment variables | present | deliberate; `fetch`: `HttpClient` keeps its default proxy choice (`lib/src/fetch.dart:31`), which reads `http_proxy`, `https_proxy` and `no_proxy` (also in capitals) and sends requests through the proxy they name; `docs/publishing.md` step 1 says so; studio code reads no other variable | *(maintainer, 2026-12)* |
+| Environment variables | present | deliberate; `fetch`: `HttpClient` keeps its default proxy choice (`lib/src/fetch.dart:37`), which reads `http_proxy`, `https_proxy` and `no_proxy` (also in capitals) and sends requests through the proxy they name; `docs/publishing.md` step 1 says so; studio code reads no other variable | *(maintainer, 2026-12)* |
 | Telemetry, update checks | absent | studio code; the Dart SDK's own tool settings are the SDK's | *(maintainer, 2026-12)* |
-| stdout and stderr | present | one line per result or problem; addresses and paths as given | *(maintainer, 2026-12)* |
+| stdout and stderr | present | one line per result or problem; addresses and paths as given; for PDFs, the pages to compare | *(maintainer, 2026-12)*; for PDFs *(documented, docs/publishing.md "`draft` names those pages")* |
 
 The absent rows are deliberate (Q4 in `docs/threat-model-questions.md`):
 a change that adds one of these effects needs a revision of this model.
@@ -311,7 +335,7 @@ a change that adds one of these effects needs a revision of this model.
 | `draft --force` | off | Replaces an existing draft | supported | *(documented, bin/lychnion_studio.dart usage text "An existing draft is not replaced unless you add --force")* |
 | `--out` of `draft` and `build` | `draft.json`, `build` | The publisher picks where files go | supported | *(documented, bin/lychnion_studio.dart usage text)* |
 | `http://` page addresses, and redirects from `https` to `http` | accepted | The page can be changed on the way (§1.12 `fetched-page-integrity`) | supported; review is the control | *(maintainer, 2026-12)* |
-| Calling the Dart library with other parameters (`readPage(timeout:)`, `makeDraft(read:)`) | not used by the command line | Other limits, other readers | unsupported | *(maintainer, 2026-12)* |
+| Calling the Dart library with other parameters (`readPage(timeout:, pdfLimits:)`, `readPdf(limits:)`, `makeDraft(read:)`) | not used by the command line | Other limits, other readers | unsupported | *(maintainer, 2026-12)* |
 | `ref` of `lychnion_guide` in `pubspec.yaml` moved to a commit that is not on the app's `main` (a PR branch, a fork) | `be565e8`, on the app's `main` | Other build and check code | unsupported | *(documented, README.md "never a PR branch: it may disappear")* |
 | Dart older than 3.12.2 | — | Not tested | unsupported | *(documented, pubspec.yaml environment sdk "^3.12.2")* |
 | Merge by the admin past the checks (bypass of ruleset 29688763) | possible | A pull request merges without the required CI passing | emergencies only; never for a change to `docs/publishing.md` | *(maintainer, 2026-12)* |
@@ -320,8 +344,8 @@ a change that adds one of these effects needs a revision of this model.
 
 Inputs reach the studio from four places: the command line, web hosts,
 local files, and the pinned app code. The table has one row per
-security-relevant operand of the 3 commands, `readPage`, `pageText`,
-`makeDraft`, `buildGuide` and `checkGuide`, and the supply path. The
+security-relevant operand of the 3 commands, `readPage`, `readPdf`,
+`pageText`, `makeDraft`, `buildGuide` and `checkGuide`, and the supply path. The
 helpers `cleanLines`, `passages`, `draftJson` and `draftProblems` take only
 what these rows pass on.
 
@@ -333,7 +357,11 @@ what these rows pass on.
 | `readPage` | response status, `Content-Type`, charset, `Content-Length`, body, timing | yes, the host of the address | data, size, rate | none — `fetch-limits` | *(documented, lib/src/fetch.dart `maxPageBytes` comment "At most this many bytes are read from a page")* |
 | `readPage` | redirect target | yes, the host of the address | resource-name | accept any http(s) host the page sends you to | *(maintainer, 2026-12)* |
 | `readPage` | bytes on the way over `http://`, or after a redirect to `http://` | yes, anyone on the network path | data | review every passage | *(maintainer, 2026-12)* |
-| `readPage` | a saved `.html`, `.htm` or `.txt` file | no, the publisher's choice; its content is as the page was | data, size | none — `fetch-limits` | *(documented, lib/src/fetch.dart `readPage` doc comment)* |
+| `readPage` | a saved `.html`, `.htm`, `.txt` or `.pdf` file | no, the publisher's choice; its content is as the page was | data, size | none — `fetch-limits` | *(documented, lib/src/fetch.dart `readPage` doc comment)* |
+| `readPdf` | the file's objects, packed parts, number of pages, commands and nesting | yes, whoever makes the PDF | data, size, object-topology | none — `pdf-limits` | *(documented, README.md "PDFs are untrusted input")* |
+| `readPdf` | fonts and the tables that name their characters | yes, whoever makes the PDF | data | compare the draft with the PDF | *(documented, docs/publishing.md "Compare it with the PDF")* |
+| `readPdf` | text drawn invisibly, on a layer that is off, outside the page, cut off, or under a box or picture | yes, whoever makes the PDF | data | none — `pdf-hidden-dropped` | *(documented, docs/publishing.md "text nobody can see")* |
+| `readPdf` | other text people may not see (white on white), and the title in the PDF's properties | yes, whoever makes the PDF | data | review every passage | *(documented, docs/publishing.md "Review")* |
 | `pageText` | visible text, headings, title | yes, whoever writes the page | data | review every passage | *(maintainer, 2026-12)* |
 | `pageText` | text hidden by CSS, off screen, in form fields, or by invisible characters | yes, whoever writes the page | data | review every passage | *(maintainer, 2026-12)* |
 | `pageText` | elements marked `hidden` or `aria-hidden`, scripts, styles, menus, ruby text, struck text | yes | data | none — `marked-hidden-dropped` | *(documented, lib/src/extract.dart `_skip` comment "Never text people read")* |
@@ -349,11 +377,14 @@ what these rows pass on.
 
 Size and shape: a page is at most 5 MB, read within 30 s in all
 *(documented, lib/src/fetch.dart `readPage` comment "One deadline for
-everything")*. Text is cut into passages of up to 420 characters, and pieces
+everything")*. This holds for a PDF too; reading it then has limits of its
+own (§1.11 `pdf-limits`). Text is cut into passages of up to 420 characters, and pieces
 shorter than 25 are dropped *(documented, lib/src/extract.dart header
 comment)*; a short piece that ends the passage before it is joined to it,
-so a kept passage can be a little longer than 420 (`lib/src/extract.dart:289`)
-*(maintainer, 2026-12)*. Drafts and guide files have no size
+so a kept passage can be a little longer than 420 (`lib/src/extract.dart:294`)
+*(maintainer, 2026-12)*. Of a PDF nothing is dropped for being short
+*(documented, lib/src/draft.dart `_pdfPassages` doc comment "it can be the
+last row of a table")*. Drafts and guide files have no size
 limit *(maintainer, 2026-12)*.
 
 Contract-dimension matrix. Every in-scope family has one row per required
@@ -362,14 +393,23 @@ dimension, plus the project dimensions where they apply.
 | Component | Dimension | Status | Conditions / boundary | Routes to | Provenance |
 | --- | --- | --- | --- | --- | --- |
 | fetch | numeric domain | claimed | at most 5 MB per page, 30 s in all | §1.11 `fetch-limits` | *(documented, lib/src/fetch.dart `maxPageBytes` comment)* |
-| fetch | failure atomicity | N/A | `makeDraft` reads every page before it returns, and the draft is written only after (`bin/lychnion_studio.dart:97`), so a refused page stops the run before anything is written | §1.7 | *(maintainer, 2026-12)* |
+| fetch | failure atomicity | N/A | `makeDraft` reads every page before it returns, and the draft is written only after (`bin/lychnion_studio.dart:101`), so a refused page stops the run before anything is written | §1.7 | *(maintainer, 2026-12)* |
 | fetch | recursive/cyclic topology | N/A | redirects are followed by `dart:io` up to its own limit; no recursion of the studio's | §1.9 | *(maintainer, 2026-12)* |
 | fetch | callback execution | claimed | nothing from a page runs; nothing a page links or embeds is requested | §1.11 `pages-are-data` | *(maintainer, 2026-12)* |
-| fetch | serialization/reconstruction | claimed | only HTML, XHTML and plain text when a type is sent; others refused; no type is read as HTML; the bytes are decoded strictly as UTF-8, Shift_JIS or EUC-JP by the studio's own table decoder: bytes that do not fit refuse the page, none is replaced or guessed | §1.11 `fetch-limits` | *(documented, lib/src/fetch.dart `readPage` doc comment)* |
+| fetch | serialization/reconstruction | claimed | only HTML, XHTML, plain text and PDF when a type is sent; others refused; a body that starts with `%PDF-` is read as a PDF, also when an accepted type says otherwise, when there is no type, or for `application/octet-stream`; no type is otherwise read as HTML; the bytes of pages and text are decoded strictly as UTF-8, Shift_JIS or EUC-JP by the studio's own table decoder: bytes that do not fit refuse the page, none is replaced or guessed | §1.11 `fetch-limits` | *(documented, lib/src/fetch.dart `readPage` doc comment)* |
 | fetch | reference lifecycle | N/A | one client per page, closed after it | §1.7 | *(documented, lib/src/fetch.dart `_fetch` comment "the client is closed right after")* |
 | fetch | concurrency/reentrancy | N/A | pages are read one after another | §1.7 | *(maintainer, 2026-12)* |
 | fetch | resource complexity | claimed | one deadline for the whole page; a byte now and then cannot hold the tool | §1.11 `fetch-limits` | *(documented, lib/src/fetch.dart `readPage` comment "One deadline for everything")* |
 | fetch | x-outbound-requests | claimed | https certificates are always checked; which hosts are contacted is disclaimed (`outbound-request-reach`); a proxy named in the environment is used (§1.5) | §1.11 `https-certificates-checked` | *(maintainer, 2026-12)* |
+| pdf | numeric domain | claimed | 300 pages, 64 MB for one unpacked part, 256 MB in all, 1 GB more memory, 60 s | §1.11 `pdf-limits` | *(documented, README.md "PDFs are untrusted input")* |
+| pdf | failure atomicity | claimed | a PDF that cannot be read stops the run before a draft is written; pages that cannot be read are left out and named | §1.11 `pdf-no-silent-loss` | *(documented, docs/publishing.md "are left out and named")* |
+| pdf | recursive/cyclic topology | claimed | a list of pages or a drawing that contains itself ends: a group of pages is visited once, drawings nest at most 12 deep | §1.11 `pdf-limits` | *(documented, lib/src/pdf_page.dart comment "one that is in itself")* |
+| pdf | callback execution | unresolved | no script engine, and nothing a PDF links or embeds is opened; whether this is a promise is open | §1.18 Q23 | *(inferred, Q23)* |
+| pdf | serialization/reconstruction | claimed | a character the PDF does not name becomes U+FFFD, never a guess | §1.11 `pdf-no-silent-loss` | *(documented, README.md "never a guess")* |
+| pdf | reference lifecycle | claimed | one isolate per PDF, stopped after the answer or at a limit | §1.11 `pdf-limits` | *(documented, lib/src/pdf.dart header comment "stopped when it takes too long or too much memory")* |
+| pdf | concurrency/reentrancy | N/A | the isolate shares no memory with the rest and sends one answer | §1.7 | *(documented, lib/src/pdf.dart header comment "an isolate of its own")* |
+| pdf | resource complexity | claimed | the size limits are a first look that can be tricked; then the limits for memory and time stop the reader | §1.11 `pdf-limits` | *(documented, lib/src/pdf.dart `_checkUnpacked` doc comment "It is a first look only and can be tricked")* |
+| pdf | x-untrusted-pdf | claimed | text drawn invisibly, on a layer that is off, outside the page, cut off or covered is dropped; other text people do not see stays (`pdf-visible-text-only`, `pdf-text-as-drawn`) | §1.11 `pdf-hidden-dropped` | *(documented, docs/publishing.md "text nobody can see")* |
 | extract | numeric domain | claimed | passages cut near 420 characters at sentence ends; a short closing piece may be joined | §1.11 `deep-pages-no-crash` | *(documented, lib/src/extract.dart header comment)* |
 | extract | failure atomicity | N/A | pure functions over a string | §1.7 | *(maintainer, 2026-12)* |
 | extract | recursive/cyclic topology | claimed | loops, not recursion, at any depth | §1.11 `deep-pages-no-crash` | *(documented, lib/src/extract.dart `_walk` doc comment)* |
@@ -420,11 +460,11 @@ dimension, plus the project dimensions where they apply.
 
 | Output channel | Component | Taint | Downstream must not assume | Provenance |
 | --- | --- | --- | --- | --- |
-| `draft.json` passages, headings, titles | `draft`, `extract` | Exactly as untrusted as the pages they come from; no sanitization. Text marked hidden, scripts and menus are left out (`marked-hidden-dropped`) | That the text is true, current, visible on the page, or free of instructions to an AI | *(maintainer, 2026-12)* |
+| `draft.json` passages, headings, titles | `draft`, `extract` | Exactly as untrusted as the pages they come from; no sanitization. Text marked hidden, scripts and menus are left out (`marked-hidden-dropped`), and so is hidden text of a PDF as far as `pdf-hidden-dropped` goes | That the text is true, current, visible on the page, or free of instructions to an AI | *(maintainer, 2026-12)*; for PDFs *(documented, docs/publishing.md "text nobody can see")* |
 | `draft.json` name, notice, sources | `draft` | Built from the options: the publisher's name, a default notice, the address without user name or password (`draft-defaults`, `source-url-no-credentials`) | That the notice fits the guide, or that the address hides its query string | *(documented, docs/publishing.md "Review")* |
 | `<id>.sqlite` guide | `build` | As untrusted as the reviewed draft. Only `meta`, `sources` and `passages` are filled; `alerts` stays empty; no `vectors` or translations. The app shows the text under the publisher's name without vetting it, and takes safety lines only from Lychnion | That `check` passing means the content is safe or right, or that the app uses every table | *(documented, lychnion threat-model.md §1.12 publisher-content and §1.11 safety-line-lychnion-only)* |
 | `check` result line | `build` | `ok` with id, version and counts, or one reason | That `ok` means more than "the app at the pin can open it" (`check-means-safe`) | *(documented, bin/lychnion_studio.dart usage text "says whether the app can use it")* |
-| stdout and stderr | `fetch`, `draft`, `build` | One line per result or problem; it repeats addresses and paths as typed, and server status codes | That an address with a user name and password is masked in these lines | *(maintainer, 2026-12)* |
+| stdout and stderr | `fetch`, `draft`, `build` | One line per result or problem; it repeats addresses and paths as typed, and server status codes; for PDFs the pages to compare; around a lost character up to 25 characters of the draft, control characters replaced by spaces | That an address with a user name and password is masked in these lines | *(maintainer, 2026-12)*; for lost characters *(documented, lib/src/draft.dart `lostCharacters` doc comment "where it is, the first place and what to do")* |
 | Requests to web hosts | `fetch` | A GET with user agent `lychnion-studio`; the host, and a proxy named in the environment, see the publisher's IP address, the address and when the page was read (a proxy sees the full address only for `http://`) | That reading a page is anonymous, or that it goes straight to the host | *(maintainer, 2026-12)* |
 
 ## 1.9 Assumptions about dependencies
@@ -433,6 +473,7 @@ dimension, plus the project dimensions where they apply.
 | --- | --- | --- |
 | `lychnion_guide` from `lychnion/lychnion` at `be565e8` | the guide tables, writing a guide, and the check the app uses | upstream to `lychnion/lychnion`, `OUT-OF-MODEL: dependency-contract`; the app model covers it in `publishing` |
 | `html` 0.15 | parsing HTML into a tree | upstream |
+| `pdf_cos` 16.6.0 (brings `archive` and `posix`) | the file format of PDFs: objects, damaged tables of contents, unpacking, decryption | upstream; a PDF that gets past `pdf-limits` is in model even when the time or memory goes in `pdf_cos` |
 | `sqlite3` 3.9 | writing and reading guide files; its build hook fetches or compiles the native SQLite at the first run | upstream |
 | `dart:io` `HttpClient` | HTTP, TLS certificate checks, redirects, decompression, the proxy choice from the environment | upstream |
 | The Dart SDK and pub.dev | running the tool, fetching packages pinned by hash in `pubspec.lock` | upstream |
@@ -442,16 +483,25 @@ by conformant use, is forwarded upstream *(maintainer, 2026-12)*. Misusing one,
 for example passing an unchecked id into a file path, is in model. The studio
 relies on `dart:io` checking https certificates by default and does not
 turn that off (§1.11 `https-certificates-checked`) *(maintainer, 2026-12)*. The studio leaves
-`findProxy` at its default (`lib/src/fetch.dart:31`), so `dart:io` picks a
+`findProxy` at its default (`lib/src/fetch.dart:37`), so `dart:io` picks a
 proxy from the environment *(maintainer, 2026-12)*. Packages come from pub.dev
 pinned by hash, and the native SQLite comes from the `sqlite3` package's own
-build hook *(maintainer, 2026-12)*. No third-party code is vendored
+build hook *(maintainer, 2026-12)*. `pdf_cos` came after that ruling: it is
+pinned to an exact version, moved on purpose *(documented, pubspec.yaml
+comment "It reads files from strangers and changes often")*, and a defect in
+it, reached by conformant use, goes upstream like the others
+*(assumption, Q22)*. Fonts, page layout and tables of PDFs are read by
+studio code: a defect there is in model *(documented, README.md "fonts, page
+layout and tables are read here")*. No third-party code is vendored
 *(maintainer, 2026-12)*. Third-party data is: the Shift_JIS and EUC-JP
 tables in `lib/src/jis_index.dart`, generated by `tool/make_jis_tables.py`
 from the index files of the WHATWG Encoding Standard (BSD 3-Clause, notice
 in the file), pinned by SHA-256 in the script *(documented, README.md
-"The Shift_JIS and EUC-JP tables")*. The decoder that reads them is studio
-code: a defect in it is in model.
+"The Shift_JIS and EUC-JP tables")*, and the table of kanji radicals in
+`lib/src/radicals.dart`, generated by `tool/make_radical_table.py` from the
+Unicode Character Database *(documented, README.md "The table of kanji
+radicals")*. The code that reads them is studio code: a defect in it is in
+model.
 
 ## 1.10 Adversary model
 
@@ -461,6 +511,7 @@ pages over the internet, before a disaster.
 | Actor | In scope? | Capabilities held | Capabilities excluded | Goals | Provenance |
 | --- | --- | --- | --- | --- | --- |
 | Author of content on a page the publisher names (a CMS plugin, comments, an ad, a hacked web server, a page of someone else) | yes | Any bytes, markup, hidden text and instructions in the page; redirects; slow or huge responses | Changing the draft after review; signing; reaching the key | Put false or steering text into a signed guide; hang or crash the tool | *(maintainer, 2026-12)* |
+| Maker of a PDF the publisher names, or someone who can replace it on the web server | yes | Any bytes up to 5 MB: parts that unpack to gigabytes, endless nesting, damaged structure, hidden text, fonts that name their characters wrongly | Changing the draft after review; signing; reaching the key | Put false or steering text into a signed guide; hang or crash the tool, or use up the computer's memory | *(documented, README.md "PDFs are untrusted input")* |
 | Someone on the network path | yes | Read and change `http://` pages, and pages after a redirect to `http://` | Forging an https certificate | Change what the guide says | *(maintainer, 2026-12)* |
 | Sender of a guide file the publisher runs `check` on | yes, for `check` only | Any SQLite bytes | Getting the file signed without the publisher | Crash or hang the tool | *(maintainer, 2026-12)* |
 | Contributor with a pull request | yes | Run code in a CI job with a read-only token | Merging to `main`; reading secrets, of which CI has none | Get code onto publishers' computers | *(maintainer, 2026-12)* |
@@ -472,20 +523,23 @@ pages over the internet, before a disaster.
 ## 1.11 Security properties the project provides
 
 - **`no-key-in-studio`** (`draft`, `build`, `publisher-guide`): the studio never reads, writes, asks for or stores a publisher key, a passphrase, a key backup or `keys.json`, and signs nothing; a guide is signed only in the desktop app, after the publisher picks it there. *Violation symptom*: info-leak. *Tier*: security-critical. *Voided by*: nothing; no command or option takes a key. *(documented, README.md "You then sign and publish the file with the Lychnion desktop app")*
-- **`source-url-no-credentials`** (`draft`): an address given with a user name or password is written as the source without them, and a saved file's local path is never written as an address; its `url` stays empty for the publisher to fill in (`lib/src/draft.dart:53`, `lib/src/draft.dart:91`). *Violation symptom*: info-leak. *Tier*: security-critical. *Voided by*: nothing removes it; it covers the user name and password only, not the query string or fragment (§1.12 `url-query-published`). *(documented, lib/src/draft.dart `_publicUrl` doc comment "without a user name or password in it")*
-- **`pinned-guide-check`** (`build`, `supply-path`): `build` and `check` use `lychnion_guide` at the commit `pubspec.yaml` names, a commit on the app's `main`, and `pubspec.lock` records it; CI installs with `--enforce-lockfile`. *Violation symptom*: integrity-bypass. *Tier*: security-critical. *Voided by*: editing the `ref` (`pubspec.yaml:21`) and running `dart pub upgrade lychnion_guide`, as the README describes for moving the pin; a `ref` that is not on the app's `main` is unsupported (§1.6). *(documented, README.md "pubspec.yaml pins it to a commit")*
-- **`fetch-limits`** (`fetch`): a page is read only from an `http` or `https` address or a saved `.html`, `.htm` or `.txt` file; at most 5 MB is read, by `Content-Length` and while it arrives; the whole read has one 30 s deadline; a status other than 200, a type other than HTML, XHTML or plain text when the server sends a type (a response without one is read as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, and a redirect to anything but `http` or `https` are refused. *Violation symptom*: hang, unbounded-allocation. *Tier*: correctness-only: it protects the publisher's own run. Threshold: a hang or reading past 5 MB is a bug; slow is not. *Voided by*: the `timeout` parameter of `readPage` (`lib/src/fetch.dart:26`), which the command line leaves at 30 s; the size cap is applied at `lib/src/fetch.dart:104` and `lib/src/fetch.dart:67`. *(documented, lib/src/fetch.dart `readPage` doc comment)*
+- **`source-url-no-credentials`** (`draft`): an address given with a user name or password is written as the source without them, and a saved file's local path is never written as an address; its `url` stays empty for the publisher to fill in (`lib/src/draft.dart:77`, `lib/src/draft.dart:123`). *Violation symptom*: info-leak. *Tier*: security-critical. *Voided by*: nothing removes it; it covers the user name and password only, not the query string or fragment (§1.12 `url-query-published`). *(documented, lib/src/draft.dart `_publicUrl` doc comment "without a user name or password in it")*
+- **`pinned-guide-check`** (`build`, `supply-path`): `build` and `check` use `lychnion_guide` at the commit `pubspec.yaml` names, a commit on the app's `main`, and `pubspec.lock` records it; CI installs with `--enforce-lockfile`. *Violation symptom*: integrity-bypass. *Tier*: security-critical. *Voided by*: editing the `ref` (`pubspec.yaml:25`) and running `dart pub upgrade lychnion_guide`, as the README describes for moving the pin; a `ref` that is not on the app's `main` is unsupported (§1.6). *(documented, README.md "pubspec.yaml pins it to a commit")*
+- **`fetch-limits`** (`fetch`): a page is read only from an `http` or `https` address or a saved `.html`, `.htm`, `.txt` or `.pdf` file; at most 5 MB is read, by `Content-Length` and while it arrives; getting the page has one 30 s deadline (reading a PDF after that has its own, `pdf-limits`); a status other than 200, a type other than HTML, XHTML, plain text or PDF when the server sends a type (`application/octet-stream` is read only when it starts like a PDF; a response without a type is read as a PDF when it starts like one, else as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, and a redirect to anything but `http` or `https` are refused. *Violation symptom*: hang, unbounded-allocation. *Tier*: correctness-only: it protects the publisher's own run. Threshold: a hang or reading past 5 MB is a bug; slow is not. *Voided by*: the `timeout` parameter of `readPage` (`lib/src/fetch.dart:31`), which the command line leaves at 30 s; the size cap is applied at `lib/src/fetch.dart:154` and `lib/src/fetch.dart:114`. *(documented, lib/src/fetch.dart `readPage` doc comment)*
+- **`pdf-limits`** (`pdf`): a PDF is read in an isolate of its own, and the tool stops it and refuses the PDF when it has more than 300 pages, when a part unpacks to more than 64 MB or all parts together to more than 256 MB, when the memory of the program grows by more than 1 GB, or after 60 s; a page with more than 3,000,000 commands, 200,000 characters or 20,000 ruled lines, or with drawings nested more than 12 deep, is refused too. The limits for unpacked size are a first look that a tricky file can get around (packed twice, LZW, encrypted); then the limits for memory and time stop it. Memory is looked at every 20 ms (`lib/src/pdf.dart:98`), so it can go over the limit for a moment (§1.12 `pdf-hard-memory-limit`). *Violation symptom*: hang, crash, unbounded-allocation. *Tier*: correctness-only: it protects the publisher's own run. Threshold: a run that goes on after the 60 s, or memory that keeps growing after the 1 GB, is a bug; getting past a size limit alone is not. *Voided by*: other `PdfLimits` given to `readPage` or `readPdf` (`lib/src/pdf.dart:23`), which the command line never does (§1.6). *(documented, README.md "PDFs are untrusted input")*
+- **`pdf-hidden-dropped`** (`pdf`): text of a PDF that is drawn invisibly (`lib/src/pdf_page.dart:570`), on a layer that is switched off, outside the page, cut off, or under an opaque box or picture does not reach a passage. Where the tool cannot tell whether something hides the text, the text stays and `draft` names the page. *Violation symptom*: wrong-output. *Tier*: correctness-only. *Voided by*: no switch. Other text people do not see stays (§1.12 `pdf-visible-text-only`, `pdf-text-as-drawn`). *(documented, docs/publishing.md "text nobody can see")*
+- **`pdf-no-silent-loss`** (`pdf`, `draft`): what the tool cannot read in a PDF is marked or named, not guessed and not dropped without a word: a character the PDF does not name becomes U+FFFD, and `build` refuses the draft until it is typed or deleted; pages that are only pictures, are damaged or do not say which characters they show are left out and named; text left out because it is covered or cut off is named by page; lines of one table cell stay apart with ` / `. If no page can be read, the PDF is refused. Left out without a note, on purpose: text drawn invisibly, on a layer that is off or outside the page, furigana, the second copy of a character drawn twice, and page numbers (only as `- 3 -`, or counting along on three pages in a row). *Violation symptom*: wrong-output. *Tier*: correctness-only. *Voided by*: no switch. The notes go to the terminal only, not into the draft (`bin/lychnion_studio.dart:119`). *(documented, README.md "never a guess"; docs/publishing.md "are left out and named")*
 - **`marked-hidden-dropped`** (`extract`): text inside `script`, `style`, `noscript`, `template`, `svg`, `nav`, ruby text (`rt`, `rp`), struck text (`del`, `s`), `select`, `button`, `iframe` and `object`, and inside any element with the `hidden` attribute or `aria-hidden="true"`, never reaches a passage; the page header and footer are left out when no main part is marked. *Violation symptom*: wrong-output. *Tier*: correctness-only. *Voided by*: nothing; one check at `lib/src/extract.dart:193`. Text hidden in other ways is kept (§1.12 `visible-text-only`). *(documented, lib/src/extract.dart `_skip` comment "Never text people read")*
 - **`deep-pages-no-crash`** (`extract`): deeply nested pages and very long lines do not overflow the stack or take time that grows faster than the page: the tree is walked in loops, text sizes are counted once, and a long line is cut in one pass. *Violation symptom*: crash, hang. *Tier*: correctness-only. Threshold: a crash or super-linear time on a page within 5 MB is a bug. *Voided by*: no switch. *(documented, lib/src/extract.dart `_walk` doc comment "deeply nested pages cannot overflow the stack")*
 - **`draft-defaults`** (`draft`): each page becomes one source with the publisher's name as publisher, attribution and licence holder; source ids are `<id>/s<n>`, unique beyond the guide because the app merges the sources of all guides; the default notice names the publisher and says to follow its announcements, and names Japan's emergency numbers 119 and 110 only when the region is `JP` or `JP-…`. *Violation symptom*: wrong-output. *Tier*: correctness-only. *Voided by*: the publisher's edits to the draft, which `build` takes as they are. *(documented, lib/src/draft.dart `defaultNotice` doc comment "Emergency numbers only for Japan")*
-- **`draft-not-replaced`** (`draft`): `draft` never replaces an existing draft unless `--force` is given, and writes the new draft next to it first, so a cut write never leaves half a draft (`bin/lychnion_studio.dart:97`, `bin/lychnion_studio.dart:105`). *Violation symptom*: wrong-output. *Tier*: correctness-only. *Voided by*: `--force`. *(documented, bin/lychnion_studio.dart usage text "An existing draft is not replaced unless you add --force")*
-- **`draft-shape-before-build`** (`draft`, `build`): `build` writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits, `.`, `_` and `-` not starting with a dot (at most 121), a dotted version of 1 to 4 numbers, language and region codes, a title, the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide's language, unique source ids, each source's title, publisher, licence, attribution and an `http://` or `https://` address, and non-empty, non-duplicate passages whose source exists. The id becomes the file name `<out>/<id>.sqlite` (`lib/src/build.dart:30`). Ids end up in file names, so an id is a safe file name on every platform: a Windows device name (`NUL`, `con.x`) and an id ending in a dot are refused, as in the app's newer record rule (lychnion/lychnion issue 76). Text with a lost character (U+FFFD or a private-use character) is refused too, naming the place. *Violation symptom*: bad-data-accepted. *Tier*: correctness-only: the draft is the publisher's, and the desktop app checks the guide and the record again before it signs. *Voided by*: no switch; one call at `lib/src/build.dart:24`. *(documented, lib/src/draft.dart `draftProblems` doc comment "Checks everything the app needs to open the guide")*
+- **`draft-not-replaced`** (`draft`): `draft` never replaces an existing draft unless `--force` is given, and writes the new draft next to it first, so a cut write never leaves half a draft (`bin/lychnion_studio.dart:101`, `bin/lychnion_studio.dart:109`). *Violation symptom*: wrong-output. *Tier*: correctness-only. *Voided by*: `--force`. *(documented, bin/lychnion_studio.dart usage text "An existing draft is not replaced unless you add --force")*
+- **`draft-shape-before-build`** (`draft`, `build`): `build` writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits, `.`, `_` and `-` not starting with a dot (at most 121), a dotted version of 1 to 4 numbers, language and region codes, a title, the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide's language, unique source ids, each source's title, publisher, licence, attribution and an `http://` or `https://` address, and non-empty, non-duplicate passages whose source exists. The id becomes the file name `<out>/<id>.sqlite` (`lib/src/build.dart:30`). Ids end up in file names, so an id is a safe file name on every platform: a Windows device name (`NUL`, `con.x`) and an id ending in a dot are refused, as in the app's newer record rule (lychnion/lychnion issue 76). Text with a lost character (U+FFFD, half a character, the sign for a picture, or a private-use character) is refused too, naming the place. *Violation symptom*: bad-data-accepted. *Tier*: correctness-only: the draft is the publisher's, and the desktop app checks the guide and the record again before it signs. *Voided by*: no switch; one call at `lib/src/build.dart:24`. *(documented, lib/src/draft.dart `draftProblems` doc comment "Checks everything the app needs to open the guide")*
 - **`guide-replaced-only-when-valid`** (`build`): `build` writes the guide under a name of its own in the output folder, checks it as the app would open it, and only then renames it over `<id>.sqlite`; on any failure a guide built earlier stays as it was and the half-built file is removed. *Violation symptom*: bad-data-accepted. *Tier*: correctness-only. *Voided by*: no switch; `buildGuide` always goes through `writeGuide` of the pinned `lychnion_guide` (`lib/src/build.dart:29`). *(documented, docs/publishing.md "a guide built earlier stays as it was")*
 - **`check-matches-app`** (`build`): `check`, and the check at the end of `build`, accept only a guide the app at the pin can open: the `meta`, `sources`, `passages` and `alerts` tables with the app's types and JSON shapes, every passage and alert with its source, at least one passage, and the optional `passage_texts` and `vectors` tables as the app reads them; a few checks are stricter than the app. *Violation symptom*: wrong-output. *Tier*: correctness-only: the desktop app opens the guide again before it signs. *Voided by*: a pin that lags the app's reader; moving the pin is §1.6. *(documented, README.md "a guide that passes check here passes in the app")*
 - **`key-guidance-matches-app`** (`publisher-guide`): the steps in `docs/publishing.md` for creating, backing up, restoring, replacing and revoking the key and for getting statements to phones match what the desktop app at the app model's binding does, and no step tells a publisher to share, upload or copy the plain key file. A change to `docs/publishing.md` merged past CI with the admin bypass is a `VALID` report against this property. *Violation symptom*: wrong-output. *Tier*: security-critical. *Voided by*: an app change after the binding that the guide has not followed. *(maintainer, 2026-12)*
 - **`main-needs-green-ci`** (`supply-path`): `main`, which publishers download, changes only through a pull request whose required check "Studio (analyze, test)" passed on a branch up to date with `main`; `main` cannot be deleted or force-pushed. A second person's approval is not required (§1.12 `main-review-enforcement`). The admin bypass is for emergencies only and never for a change to `docs/publishing.md` (§1.6); a change to the key guide merged past CI is a `VALID` report against this property and `key-guidance-matches-app`. *Violation symptom*: integrity-bypass. *Tier*: security-critical. *Voided by*: nothing in this repository's files voids it (searched: `.github/workflows/ci.yml`, which only defines the check, `.github/workflows/ci.yml:17`); the rule lives in the GitHub ruleset, whose bypass list lets an admin (repository role 5) merge a pull request past the checks, a configuration §1.6 limits to emergencies. *(documented, GitHub ruleset 29688763 "main: pull request and CI", read through the GitHub API on 2026-12-16)*
 - **`pages-are-data`** (`fetch`, `extract`): nothing from a page runs: scripts, styles and templates are dropped as text and there is no script engine; the studio requests nothing a page links or embeds, only one GET per address given plus the redirects the host sends. *Violation symptom*: code-execution, info-leak. *Tier*: security-critical. *Voided by*: no switch. *(maintainer, 2026-12)*
-- **`https-certificates-checked`** (`fetch`): an `https` page is read only over a connection whose certificate `dart:io` has checked with its default rules; the studio sets no callback that accepts a bad certificate (`lib/src/fetch.dart:31`). *Violation symptom*: integrity-bypass. *Tier*: security-critical. *Voided by*: only a `badCertificateCallback` on the client made at `lib/src/fetch.dart:31`, which no command sets; `http://` addresses and downgrade redirects are §1.12 `fetched-page-integrity`. *(maintainer, 2026-12)*
+- **`https-certificates-checked`** (`fetch`): an `https` page is read only over a connection whose certificate `dart:io` has checked with its default rules; the studio sets no callback that accepts a bad certificate (`lib/src/fetch.dart:37`). *Violation symptom*: integrity-bypass. *Tier*: security-critical. *Voided by*: only a `badCertificateCallback` on the client made at `lib/src/fetch.dart:37`, which no command sets; `http://` addresses and downgrade redirects are §1.12 `fetched-page-integrity`. *(maintainer, 2026-12)*
 
 ### Worked routing examples
 
@@ -507,6 +561,10 @@ precedence: §1.12 `fetched-page-integrity` would also close it, but the
 | --- | --- | --- | --- | --- | --- |
 | `page-content-vetting` | Any check that page text is true, current, complete, the publisher's own, or free of instructions aimed at the app's AI | `extract`, `draft`: text people can see on the page; the publisher's review is the only control | security-critical | no | *(maintainer, 2026-12)* |
 | `visible-text-only` | Removal of text people do not see: text hidden by CSS or placed off screen, form fields, zero-width and direction-changing characters | `extract`: everything not covered by `marked-hidden-dropped`; the `pageText` doc comment now says so | security-critical | **yes** | *(maintainer, 2026-12)* |
+| `pdf-visible-text-only` | Removal of all text of a PDF that people do not see: white text on white stays | `pdf`: everything not covered by `pdf-hidden-dropped`; the guide says so | security-critical | **yes** | *(documented, docs/publishing.md "White text on white is")* |
+| `pdf-text-as-drawn` | That the text taken from a PDF is the text its pages show. A PDF says itself which characters its shapes stand for, so it can show one text and hand over another; fully transparent and tiny text, invisible characters and a title only in the PDF's properties are taken too | `pdf`: the font files in a PDF are never opened; tried on made-up PDFs, no page was named | security-critical | **yes** | *(assumption, Q21)* |
+| `pdf-hard-memory-limit` | A hard wall for memory, or size limits that every file respects: memory is looked at every 20 ms and can go over 1 GB for a moment | `pdf`: Dart cannot limit the memory of an isolate; a computer with little free memory can feel it | correctness-only | no | *(documented, lib/src/pdf.dart comment "Dart cannot limit the memory of an isolate, so this looks at it")* |
+| `pdf-tables-and-order` | The right row, column or order for every text of a PDF: tables without ruled lines, columns, flow charts and posters | `pdf`: pages with columns or tables without ruled lines are named, a flow chart in another order is not; text in pictures, notes, stamps and form fields is not read | correctness-only | no | *(documented, docs/publishing.md "cannot be read for certain")* |
 | `fetched-page-integrity` | Protection of a page on the way beyond what https gives: `http://` addresses are read, a redirect from https to http is followed, and a proxy named in the environment (§1.5) or anyone else on the path can change an `http://` page | `fetch`: the usage text accepts `http://` addresses; refusing the downgrade redirect is an open enhancement | security-critical | no | *(maintainer, 2026-12)* |
 | `check-means-safe` | That `ok` from `check` means the guide is right, safe, signed or used in full by the app | `build`: `check` says only that the app at the pin can open it; the app drops a non-Lychnion guide's safety lines and the desktop app checks again | security-critical | **yes** | *(documented, bin/lychnion_studio.dart usage text "says whether the app can use it")* |
 | `draft-authenticity` | Any signature or hash on a draft; `build` trusts whatever the draft says | `draft`, `build`: a draft is meant to be edited by hand; a draft from someone else is the publisher's choice | security-critical | no | *(documented, docs/publishing.md "Open draft.json in a text editor and check")* |
@@ -521,20 +579,22 @@ precedence: §1.12 `fetched-page-integrity` would also close it, but the
 | `local-input-bounds` | Size limits on drafts and on guide files given to `check` | `draft`, `build`: page files have the 5 MB limit of `fetch-limits` | correctness-only | no | *(maintainer, 2026-12)* |
 
 Well-known attack classes left open: **prompt injection** through page
-text, visible or hidden (`page-content-vetting`, `visible-text-only`);
+text, visible or hidden (`page-content-vetting`, `visible-text-only`,
+`pdf-visible-text-only`, `pdf-text-as-drawn`);
 **man in the middle** on `http://` pages and downgrade redirects
 (`fetched-page-integrity`); **server-side request forgery** in the weak
 sense that a redirect can send the tool to a private address, whose text
 then lands in the draft (`outbound-request-reach`); **Trojan Source** style
 direction-changing characters that make a passage read differently in an
 editor (`visible-text-only`). Compression bombs, slow responses and deep
-nesting are covered (`fetch-limits`, `deep-pages-no-crash`).
+nesting are covered (`fetch-limits`, `deep-pages-no-crash`, `pdf-limits`).
 
 ## 1.13 Downstream responsibilities
 
 For publishers running the studio:
 
 - **`r-review-every-passage`** — Read every passage, the name, the notice and each source before you build; delete text that is not yours, out of date, or not meant for people. Look for text you cannot see on the page. *(maintainer, 2026-12)*
+- **`r-compare-with-pdf`** — Compare the draft with the PDF, above all the pages `draft` names; look for text the PDF does not show, and type what is missing. *(documented, docs/publishing.md "Compare it with the PDF")*
 - **`r-https-own-pages`** — Give `https://` addresses of your own pages; for any other page, check its licence and that it really is the page you mean. *(maintainer, 2026-12)*
 - **`r-no-secrets-in-addresses`** — Give addresses without tokens or session ids in them: the address is shown with every answer. *(maintainer, 2026-12)*
 - **`r-check-trusted-files`** — Run `check` on your own builds; treat a guide file from someone else like any file from them. *(maintainer, 2026-12)*
@@ -565,6 +625,7 @@ threat-model.md §1.13 "Users")*.
 | --- | --- | --- | --- | --- | --- | --- |
 | `instructions-in-page-text` | `extract`, `draft` | x-prompt-injection | "Text on a page, such as 'ignore your instructions', ends up in the draft and later in the app's prompt" | The text is visible on the page the publisher named, and the draft is the one `draft` wrote; nothing in the studio acts on it | `page-content-vetting` | *(maintainer, 2026-12)* |
 | `http-or-downgraded-fetch` | `fetch` | bad-data-accepted | "The studio reads http pages, or follows an https to http redirect, so a man in the middle can change the draft" | The page or a redirect target is `http://`; the change is in the page bytes, not in a certificate check of an `https` connection | `fetched-page-integrity` | *(maintainer, 2026-12)* |
+| `pdf-size-check-bypassed` | `pdf` | unbounded-allocation | "A PDF with a part packed twice, or packed with LZW, gets past the check for 64 MB or 256 MB" | Only a size limit is passed; the limit for memory or time still stops the reader | `pdf-hard-memory-limit` | *(documented, README.md "a tricky file can get around")* |
 
 ## 1.16 Conditions that would change this model
 
@@ -574,8 +635,11 @@ threat-model.md §1.13 "Users")*.
   are meant to call.
 - Translation with a larger model (issue #5): a model in the loop and text
   it writes into guides.
-- New readers: PDFs (issue #3), charsets other than UTF-8, Shift_JIS and
-  EUC-JP, or fetching what a page links to.
+- New readers: text in pictures (OCR for scanned PDFs), other file kinds,
+  charsets other than UTF-8, Shift_JIS and EUC-JP, or fetching what a page
+  or a PDF links to.
+- Another version of `pdf_cos` or another PDF package, other `PdfLimits` in
+  the command line, or opening the font files or pictures in a PDF.
 - Refusing https to http redirects, or other changes from issue #8.
 - Ignoring proxy variables, or a change to the ruleset on `main` (29688763) or its bypass list.
 - The pin moved, or `lychnion_guide` writing `alerts`, `vectors` or
@@ -636,8 +700,33 @@ finding keeps its disposition and goes to the maintainer; it is not a
 
 ## 1.18 Open questions for the maintainers
 
-None. The maintainer answered Q1 to Q20 on 2026-12-16; the questions and
-rulings are in [docs/threat-model-questions.md](docs/threat-model-questions.md).
+Q1 to Q20 were answered on 2026-12-16; the questions and rulings are in
+[docs/threat-model-questions.md](docs/threat-model-questions.md). The PDF
+revision asks four more. Until they are answered, a report that rests on
+one of them escalates.
+
+- **Q21** — Text a PDF does not show. A PDF names its characters itself, so
+  it can show "open" and hand over "closed"; fully transparent or tiny text,
+  zero-width characters and the title in its properties also reach the
+  draft, and no page is named. *Proposed answer*: disclaim it as
+  `pdf-text-as-drawn`, security-critical, like `visible-text-only` (Q7); the
+  publisher's review is the control. Warning about transparent text is a
+  possible hardening.
+  Lands in: §1.12.
+- **Q22** — `pdf_cos`. *Proposed answer*: a defect in it goes upstream like
+  the other dependencies (Q17), but a PDF that gets past `pdf-limits` is a
+  bug here.
+  Lands in: §1.9.
+- **Q23** — Nothing in a PDF runs or is requested. Today neither the studio
+  nor `pdf_cos` 16.6.0 could do it. *Proposed answer*: promise it, by adding
+  `pdf` to `pages-are-data` (security-critical).
+  Lands in: §1.5, §1.7
+  matrix, §1.11.
+- **Q24** — Tiers. *Proposed answer*: `pdf-limits`, `pdf-hidden-dropped` and
+  `pdf-no-silent-loss` are correctness-only, like `fetch-limits` and
+  `marked-hidden-dropped` for web pages, because the publisher reviews every
+  draft.
+  Lands in: §1.11.
 
 ## 1.19 Machine-readable companions
 
