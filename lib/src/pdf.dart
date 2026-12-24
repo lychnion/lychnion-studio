@@ -166,6 +166,7 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
   final turned = <int>[];
   final large = <int>[];
   final several = <int>[];
+  final words = <int>[];
   final pictures = <int>[];
   final unreadable = <int>[];
   final damaged = <int>[];
@@ -204,7 +205,8 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
       continue;
     }
     if (page.cut) cut.add(i + 1);
-    final (:lines, :looseColumns, :drawn, :stacked) = layOut(page);
+    final (:lines, :looseColumns, :drawn, :stacked, :downwards) = layOut(page);
+    if (downwards) words.add(i + 1);
     if (stacked) several.add(i + 1);
     if (page.covered) covered.add(i + 1);
     if (page.maybeCovered) maybe.add(i + 1);
@@ -228,7 +230,8 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
     }
     if (hidden.isNotEmpty) {
       throw const PdfProblem(
-        'all text of the PDF is cut off or has a box drawn over it',
+        'all text of the PDF is cut off, has a box drawn over it, or is '
+        'not painted',
       );
     }
     throw const PdfProblem(
@@ -252,14 +255,14 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
       if (cut.isNotEmpty)
         '${list(cut)}: damaged, text may be missing: compare with the PDF.',
       if (hidden.isNotEmpty)
-        '${list(hidden)}: left out, all text is cut off or has a box drawn '
-            'over it.',
+        '${list(hidden)}: left out, all text is cut off, has a box drawn '
+            'over it, or is not painted.',
       if (maybe.isNotEmpty)
         '${list(maybe)}: something is drawn over text, and the tool cannot '
             'tell whether the text can still be seen: compare with the PDF.',
       if (covered.isNotEmpty)
-        '${list(covered)}: text under a box or picture, or cut off, was left '
-            'out: compare with the PDF.',
+        '${list(covered)}: text that is under a box or picture, cut off, or '
+            'not painted was left out: compare with the PDF.',
       if (large.isNotEmpty)
         '${list(large)}: large pictures. Text in them is not read: type what '
             'people need from there.',
@@ -271,8 +274,11 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
             'move it to where it belongs.',
       if (several.isNotEmpty)
         '${list(several)}: table cells with several lines, shown with " / " '
-            'between them. They can be several rows without a line between '
-            'them: compare with the PDF.',
+            'between them. They can be one wrapped name or several rows: '
+            'compare with the PDF.',
+      if (words.isNotEmpty)
+        '${list(words)}: table cells with one character in each line, read '
+            'downwards as one word: compare with the PDF.',
       if (loose.isNotEmpty)
         '${list(loose)}: columns or a table without ruled lines. The tool '
             'cannot tell for sure what belongs to one row: compare each row '
