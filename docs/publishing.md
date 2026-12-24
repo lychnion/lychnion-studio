@@ -96,11 +96,9 @@ The commands below are the same on macOS and Windows.
      names the pages with either.
    - Outside a table, a long line (more than 12 kanji wide) can be joined
      with the next one, as in a wrapped sentence. `draft` does **not** name
-     these places: in every list, check that two shelters were not joined
-     into one line. Only a thin line between the entries, or a box with
-     square corners made of thin lines around them, stops this. Coloured
-     rows, round corners and thick bars do not. A sentence in such a thin
-     box keeps its line breaks.
+     these places: in every list, also in a box, check that two shelters
+     were not joined into one line. A thin straight line across the list
+     between two entries stops this. Coloured rows and thick bars do not.
    - A table **without** ruled lines, or text in columns, cannot be read
      for certain. `draft` names those pages: check that every address
      and number is in the row of the right place.
@@ -110,12 +108,13 @@ The commands below are the same on macOS and Windows.
      be so.
    - Furigana, page numbers and text nobody can see are left out: drawn
      invisibly, on a layer that is off, outside the page, cut off by a
-     rectangle, under a solid rectangle or a picture, or only the outline
-     of a shape in which nothing is painted. `draft` names the pages with
-     the last three. Text that is hidden in another way (by a round,
-     slanted or see-through shape) stays in the draft, and `draft` names
-     only some of these pages. `draft` never notices white text on white:
-     it stays in the draft.
+     rectangle, under a solid rectangle or a picture without see-through
+     parts, or only the outline of a shape in which nothing is painted.
+     `draft` names the pages with the last three. Text that is hidden in
+     another way (for example by a round, slanted or see-through shape or
+     picture) can stay in the draft, and `draft` names only some of these
+     pages. `draft` never notices white text on white: it stays in the
+     draft.
    - Large pictures, notes, stamps and marks on top of a page, filled-in
      form fields and text on its side: `draft` names the pages, so you can type
      or move what is needed.
