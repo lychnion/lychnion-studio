@@ -6,7 +6,8 @@ contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
-not filed. File and line numbers are those of commit `5513e21`.
+not filed. Issues 23 and 28 break one too and are still open. File and
+line numbers are those of commit `fa25f05`.
 
 ## How the first version was made (2026-12-16)
 
@@ -104,6 +105,16 @@ not filed. File and line numbers are those of commit `5513e21`.
   named at `a0760a4`.
 - Ruleset 29688763 was read again with `gh api`: not changed since
   2026-12-16.
+- Update of 2026-12-25: bound to `fa25f05`, the merge of PR #28, which also
+  holds PR #25. Lines of a cell stay apart; a word written downwards is
+  joined and named; letters that only cut out a shape are left out and named
+  unless something is painted there (only the box around it is looked at);
+  rows between thin ruled lines are not joined. Each was tried with small
+  PDFs, also at `5513e21` for issue 22. Issue 22 is fixed, issues 26 to 28
+  are new, and no question was added. PR #28 made issue 26 rare: its rule was
+  read in the code and tried with small PDFs (lists with and without `、`,
+  `。`, brackets, thin lines, a frame and coloured rows, and tables with only
+  horizontal lines). `dart analyze` is clean and all 93 tests pass on macOS.
 
 To regenerate the companions after editing the prose: rebuild
 `threat-model.yaml` from the prose tables, run the plugin's `export_json.py`,
@@ -251,7 +262,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 
 20. **Transparent and tiny text of a PDF reaches the draft without a note**
     (confirmed by running; medium; `pdf-text-as-drawn`, Q21). Only text
-    drawn in the invisible mode is dropped (`lib/src/pdf_page.dart:570`).
+    drawn in the invisible mode is dropped (`lib/src/pdf_page.dart:602`).
     The strength a PDF sets for its drawing (`ca`) is used only to decide
     whether a box hides text. `docs/publishing.md` warns about white text
     on white, not about these. Possible hardening: name the pages with text
@@ -260,22 +271,19 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     running; medium; `pdf-text-as-drawn`, Q21). The characters come from
     the font's own table in the PDF, and the shapes are never looked at.
     The title of a source can come from the PDF's properties, which no page
-    shows (`lib/src/pdf.dart:457`). Zero-width and direction-changing
+    shows (`lib/src/pdf.dart:463`). Zero-width and direction-changing
     characters stay, as for web pages (issue 2). Only comparing the draft
     with the PDF finds this; `docs/publishing.md` could say so.
 
-22. **Lines of a table cell are joined silently in cells with sentences**
-    (confirmed by running; medium, a shelter name can be wrong;
-    `pdf-no-silent-loss`, a claimed property that is not fully kept). When
-    a cell holds `、` or `。` and a line fills the cell, the next line is
-    joined to it, and no page is named (`lib/src/pdf_layout.dart:262`). (A name
-    written downwards beside ruled rows is joined on purpose.) The pull request #25
-    changes this; it was open and not merged on 2026-12-24, and this model
-    does not describe it.
+22. **Lines of a table cell were joined silently in cells with sentences**
+    (fixed by PR #25). At `5513e21` one `、` or `。` in a cell was enough to
+    join a full line to the next, with no note. Now the lines stay
+    apart with ` / ` (`lib/src/pdf_layout.dart:269`), and the page is named.
+    The same PR stopped joining the rows of a ruled list with one column.
 23. **A cut part packed in two ways is not noticed** (confirmed by running;
     low; `pdf-no-silent-loss`, not fully kept). The check for a part that
     ends too early looks only at parts packed once with Flate in files that
-    are not encrypted (`lib/src/pdf_page.dart:268`). A page packed with
+    are not encrypted (`lib/src/pdf_page.dart:283`). A page packed with
     ASCIIHex and Flate and cut at two thirds lost half of its lines and was
     not named. From reading: the same holds for encrypted files.
 24. **Text covered in other ways than by one upright box stays without a
@@ -283,19 +291,52 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     boxes and pictures, polygons, overlapping boxes, boxes drawn in
     one path with other straight-line shapes or inside a clip that is not a box, shadings, inline
     and masked pictures, almost opaque boxes and shapes, clips that are not
-    a box, and layers with a visibility expression (`lib/src/pdf_page.dart:751`).
-    `docs/publishing.md` says that text cut off or under a box or picture is
-    left out: narrow the sentence (accepted with Q21, not done yet, because
-    pull request #25 edits the same sentence), and possibly name these pages.
+    a box, and layers with a visibility expression (`lib/src/pdf_page.dart:815`).
+    The guide promised more than this; PR #25 narrowed the sentence (Q21).
+    Possible hardening: name these pages.
 25. **Small silent losses in PDFs** (confirmed by running; low; outside
     `pdf-no-silent-loss` as worded). The fixed lines of web sites (`印刷`,
     `関連リンク`) are dropped from PDFs too (`lib/src/draft.dart:171`); text in
     fill patterns is lost; a watermark note or a list field with several
-    chosen values is not named (`lib/src/pdf_page.dart:786`); a table
+    chosen values is not named (`lib/src/pdf_page.dart:850`); a table
     without ruled lines that is drawn column by column is not named; a font
     with one-byte codes that names no encoding is read as plain letters,
     unless it is in the file and marked as symbolic, is made of drawings
     (Type 3) or is a symbol font (`lib/src/pdf_font.dart:97`), while the README says "never a guess".
+26. **Two entries of a list can become one line** (confirmed by running at
+    `fa25f05`; medium but rare since PR #28, a shelter name can be wrong;
+    disclaimed in `pdf-tables-and-order`). At `d8bd5ab` every line more than
+    12 kanji wide could be joined with the next one. Now only two cases are
+    left (`lib/src/pdf_layout.dart:705`). One is an entry more than 12 kanji
+    wide, counting its spaces, that ends with `、`. The other is an entry
+    about 30 kanji wide or more that looks like part of a sentence, when the
+    next line does too and a `。` stands in that line or in the lines joined
+    after it; the next line can be a short entry. Text in brackets is not
+    counted (`lib/src/pdf_layout.dart:677`), so three names with hiragana and
+    long addresses in brackets became one line. Coloured rows do not stop it,
+    and no page is named. The guide tells the publisher to check lists with
+    long entries; for entries that end with `、` it only describes the rule
+    and could ask for a check too. The price of the new rule: many real
+    sentences keep a line break, also inside a word, so a search can miss
+    that word; the guide says to join such lines by hand.
+27. **In a table with only horizontal lines a phone number can stand on a
+    line of its own** (confirmed by running at `fa25f05`; low; disclaimed in
+    `pdf-tables-and-order`). It happens when a name has two lines and the
+    number is centred beside it, or is drawn after the whole name. If all
+    names have two lines, only the heading has a wide gap, and the page is
+    not named.
+28. **An underline in a table cell moves its text out of the row** (confirmed
+    by running at `fa25f05`; medium; `pdf-no-silent-loss`, not fully kept).
+    A line inside a cell that is shorter than the cell makes the tool treat
+    the text there as outside the table (`lib/src/pdf_layout.dart:332`). The
+    name of a shelter then stands before or after the table, not in the row
+    of its phone number; two names in the cell stay without ` / ` and can be joined as in
+    issue 26; and no page is named. Two related cases are not promised by
+    the model: a frame with a shorter line under its heading does not keep
+    the lines below apart, and a table whose lines run through its words, or
+    start or end beside the middle of a word, is read as plain text and not
+    always named (`lib/src/pdf_layout.dart:62`). Possible fix: look for the
+    edge of the cell beyond a shorter line, or name the page.
 
 ## What the app model may want to change
 
