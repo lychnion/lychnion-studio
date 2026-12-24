@@ -6,8 +6,8 @@ contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
-not filed. Issue 23 breaks one too and is still open. File and line
-numbers are those of commit `fa25f05`.
+not filed. Issues 23 and 28 break one too and are still open. File and
+line numbers are those of commit `fa25f05`.
 
 ## How the first version was made (2026-12-16)
 
@@ -325,14 +325,18 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     number is centred beside it, or is drawn after the whole name. If all
     names have two lines, only the heading has a wide gap, and the page is
     not named.
-28. **A short line inside a frame, or a line through words, switches the
-    protection off** (confirmed by running at `fa25f05`; low). In a frame
-    with a shorter line under its heading, the lines below count as not
-    framed and can be joined as in issue 26 (`lib/src/pdf_layout.dart:332`).
-    A ruled table whose lines run through its words is read as plain text,
-    without ` / ` and not always named (`lib/src/pdf_layout.dart:62`).
-    `pdf-no-silent-loss` now says both. Possible hardening: look for the
-    frame beyond a shorter line, and name the pages with such tables.
+28. **An underline in a table cell moves its text out of the row** (confirmed
+    by running at `fa25f05`; medium; `pdf-no-silent-loss`, not fully kept).
+    A line inside a cell that is shorter than the cell makes the tool treat
+    the text there as outside the table (`lib/src/pdf_layout.dart:332`). The
+    name of a shelter then stands before or after the table, not in the row
+    of its phone number; two names in the cell stay without ` / ` and can be joined as in
+    issue 26; and no page is named. Two related cases are not promised by
+    the model: a frame with a shorter line under its heading does not keep
+    the lines below apart, and a table whose lines run through its words, or
+    start or end beside the middle of a word, is read as plain text and not
+    always named (`lib/src/pdf_layout.dart:62`). Possible fix: look for the
+    edge of the cell beyond a shorter line, or name the page.
 
 ## What the app model may want to change
 

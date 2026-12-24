@@ -1,7 +1,7 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:3d544da1e840416728ef1e88bdc84adadd36dd43fca50af40695403121e9b489
+prose_version: threat-model.md@sha256:5e6c5d7694b7fdd97464ab46204066c431ae09bc0c85e1ecf02dae06958315ec
 model_status: accepted
 triage_policy: strict
 confidence:
@@ -1611,14 +1611,15 @@ properties_disclaimed:
     narrow gaps or with one row is not, and neither is a flow chart in another order; in a table with only horizontal lines
     a phone number can stand on a line of its own; outside a table a line is joined with the next one, also when they are
     two shelters, in two cases, and no page is named: (1) it is more than 12 kanji wide and ends with 、; (2) both look like
-    parts of a sentence, and the first is about 30 kanji wide or more, like at least two other lines nearby that end at the
-    same place. A line looks like part of a sentence when at least a quarter of it is hiragana, not counting text in brackets
-    (so a name such as みなみ小学校 with a long address in brackets counts too), and a 。 stands in it or in a line that could go
-    on from it. Four things stop a join: a longer next line, many of the same characters at the same places, a thin, level
-    line between the two, or a frame of thin, unbroken straight lines around them with no shorter line inside it, such as
-    one under a heading. Coloured rows, thick filled bars and a box with large round corners do not stop it. All other lines
-    stay apart, also where that cuts a word in two, and no page is named; text in pictures, notes, stamps and form fields
-    is not read'
+    parts of a sentence, and the first is about 30 kanji wide or more, like at least two other lines of the page (between
+    the same two tables) that end at the same place. A line looks like part of a sentence when at least a quarter of it is
+    hiragana and a 。 stands in it or in a line that could go on from it, both without the text in brackets (so a name such
+    as みなみ小学校 with a long address in brackets counts too). Among the things that stop a join are a list mark or number at
+    the start of the next line, a larger gap, a clear indent, another text size, a longer next line, many of the same characters
+    at the same places, a thin, level line between the two, or a frame of thin, unbroken straight lines around them with no
+    shorter line inside it, such as one under a heading. Coloured rows, thick filled bars and a box with large round corners
+    do not stop it. All other lines stay apart, also where that cuts a word in two, and no page is named; text in pictures,
+    notes, stamps and form fields is not read'
   tier: correctness-only
   false_friend: false
   provenance:
