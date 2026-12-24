@@ -94,11 +94,15 @@ The commands below are the same on macOS and Windows.
      downwards, one kanji or kana in each line, beside more ruled rows than
      it has characters (a district and its shelters): it is joined. `draft`
      names the pages with either.
-   - Outside a table, a long line (more than 12 kanji wide) can be joined
-     with the next one, as in a wrapped sentence. `draft` does **not** name
-     these places: in every list, also in a box, check that two shelters
-     were not joined into one line. A thin straight line across the list
-     between two entries stops this. Coloured rows and thick bars do not.
+   - Outside a table, `draft` joins two lines only in two cases: the first
+     is longer than 12 characters and ends with `、`, or it looks like a
+     sentence on a printed page. For that it must be about 30 characters
+     long or more, at least two other lines that long must end at the same
+     place, and a `。` must follow. Every other line stays as it is: the
+     entries of a list, but also many sentences, for example in narrow
+     columns. Where that cut a word in two, join the lines yourself, or
+     people do not find it. `draft` does **not** name joined lines: check
+     lists whose entries are as long as the lines of a page.
    - A table **without** ruled lines, or text in columns, cannot be read
      for certain. `draft` names those pages: check that every address
      and number is in the row of the right place.
