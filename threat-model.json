@@ -1,8 +1,8 @@
 {
   "spec_version": 1,
   "repository": "https://github.com/lychnion/lychnion-studio",
-  "commit": "5513e21eeffe11ca0f42e8e0a1231d339cd37cdb",
-  "date": "2026-12-24",
+  "commit": "fa25f05844d7bc6fab615bb469fd44608f659e22",
+  "date": "2026-12-25",
   "scope_subpath": null,
   "description": "Lychnion Studio turns a publisher's own web pages into a guide for the Lychnion app. It is a pure Dart command line with three commands: draft reads pages (addresses, or saved .html, .txt and .pdf files) into an editable draft, build writes the guide file, and check opens a guide as the app does. The publisher reviews the draft, builds the guide, and then signs and publishes it in the Lychnion desktop app, never in the studio. The repository also holds the publisher guide, docs/publishing.md, which explains how to keep the publisher key, back it up, replace or revoke it, and take down an old QR code after a theft.",
   "confidence": {
@@ -232,7 +232,7 @@
     },
     {
       "entry_point": "readPdf",
-      "parameter": "text drawn invisibly, on a layer that is off, outside the page or its clip box, or under one upright opaque box or picture",
+      "parameter": "text drawn invisibly, on a layer that is off, outside the page or its clip box, or under one upright opaque box or picture; letters that only cut out a shape in which nothing is painted",
       "attacker_controllable": "yes",
       "component": "pdf",
       "caller_must_enforce": "none — pdf-hidden-dropped",
@@ -487,7 +487,7 @@
       "property": "pdf-hidden-dropped",
       "violation_symptom": "wrong-output",
       "severity_tier": "correctness",
-      "conditions": "text of a PDF does not reach a passage when it is drawn in the invisible mode (lib/src/pdf_page.dart:570), on a layer that the PDF's own settings switch off, outside the page, outside the box around a clip, or under one upright, fully opaque box or picture without a mask, drawn alone or with other boxes that do not overlap it (up to 100 in one path), and not inside a clip of another shape. A fully opaque filled shape with curves over text, a path of only boxes with more than 100 of them, or text used only to cut out its shape leaves the text in, and draft names the page. Text covered or cut off in another way stays without a note (§1.12 pdf-text-as-drawn), and so does white text (§1.12 pdf-visible-text-only)",
+      "conditions": "text of a PDF does not reach a passage when it is drawn in the invisible mode (lib/src/pdf_page.dart:602), on a layer that the PDF's own settings switch off, outside the page, outside the box around a clip, or under one upright, fully opaque box or picture without a mask, drawn alone or with other boxes that do not overlap it (up to 100 in one path), and not inside a clip of another shape; nor when its letters only cut out a shape (text mode 7) and nothing is painted over them afterwards. For these the tool looks only at the upright box around each thing painted: a slanted line, a curve or several boxes in one path near the letters leave them in, without a note (§1.12 pdf-text-as-drawn). A fully opaque filled shape with curves over text, or a path of only boxes with more than 100 of them, leaves the text in, and draft names the page. Text covered or cut off in another way stays without a note (§1.12 pdf-text-as-drawn), and so does white text (§1.12 pdf-visible-text-only)",
       "provenance": "documented",
       "source": "docs/publishing.md \"text nobody can see\""
     },
@@ -495,7 +495,7 @@
       "property": "pdf-no-silent-loss",
       "violation_symptom": "wrong-output",
       "severity_tier": "correctness",
-      "conditions": "what the tool cannot read in a PDF is marked or named: a character the PDF does not name becomes U+FFFD, and build refuses the draft until it is typed or deleted; pages that are only pictures, are damaged, do not say which characters they show or (in a Japanese guide) are full of kanji Japanese does not use are left out and named; a page with a damaged part is named; pages where text was left out because it is covered or cut off are named; lines of one cell of a ruled table stay apart with  / , and the page is named. If no page can be read, the PDF is refused. Left out or changed without a note, outside this property: text drawn invisibly, on a layer that is off or outside the page (also when it is all a page has), furigana, the second copy of a character drawn twice, page numbers (only as - 3 -, or counting along on three pages in a row), the few fixed lines that web sites repeat, text in fill patterns, and some kinds of notes on top of a page; lines outside a ruled table can be joined as one paragraph, a name written downwards beside ruled rows is joined, and a font with one-byte codes that names no encoding is read as plain letters, unless it is in the file and marked as symbolic, is made of drawings (Type 3) or is a symbol font",
+      "conditions": "what the tool cannot read in a PDF is marked or named: a character the PDF does not name becomes U+FFFD, and build refuses the draft until it is typed or deleted; pages that are only pictures, are damaged, do not say which characters they show or (in a Japanese guide) are full of kanji Japanese does not use are left out and named; a page with a damaged part is named; pages where text was left out because it is covered, cut off or not painted are named; lines of one cell of a ruled table (thin lines above, below and on at least one side of the cell, two or more filled columns, and no lines that run through its words) stay apart with  / , and the page is named; the one exception, a word written downwards (one kanji or kana in each line, beside more ruled rows than it has characters), is joined, unless its characters are often entries of their own (such as 大, 内, 東, 可) or stand far apart, and the page is named too; lines with a thin, level line between them (dots or dashes at least 1 pt long and close together count), or in a frame of thin, unbroken straight lines with no shorter line inside it, stay separate lines, without a note. If no page can be read, the PDF is refused. Left out or changed without a note, outside this property: text drawn invisibly, on a layer that is off or outside the page (also when it is all a page has), furigana, the second copy of a character drawn twice, page numbers (only as - 3 -, or counting along on three pages in a row), the few fixed lines that web sites repeat, text in fill patterns, and some kinds of notes on top of a page; outside a table, a line that ends with 、 or looks like part of a printed sentence can be joined with the next one, and a line break inside a sentence or word can stay (§1.12 pdf-tables-and-order), and a font with one-byte codes that names no encoding is read as plain letters, unless it is in the file and marked as symbolic, is made of drawings (Type 3) or is a symbol font",
       "provenance": "documented",
       "source": "docs/publishing.md \"are left out and named\""
     },
@@ -608,11 +608,11 @@
       "reason": "pdf: the tool does not look at colours; the guide says so",
       "false_friend": true,
       "provenance": "documented",
-      "source": "docs/publishing.md \"White text on white is\""
+      "source": "docs/publishing.md \"never notices white text on white\""
     },
     {
       "property": "pdf-text-as-drawn",
-      "reason": "pdf: everything pdf-hidden-dropped does not list, except white text; the font files in a PDF are never opened; tried on made-up PDFs, no page was named. A wrong character that comes from studio code, not from what the PDF says, is not covered here: it is in model (§1.9). docs/publishing.md still says that text cut off or under a box or picture is left out; that sentence is to be narrowed (Q21)",
+      "reason": "pdf: everything pdf-hidden-dropped does not list, except white text; the font files in a PDF are never opened; tried on made-up PDFs, no page was named. A wrong character that comes from studio code, not from what the PDF says, is not covered here: it is in model (§1.9). The guide says that text hidden in another way can stay, and that only some of these pages are named",
       "false_friend": true,
       "provenance": "documented",
       "source": "maintainer ruling, 2026-12"
@@ -626,7 +626,7 @@
     },
     {
       "property": "pdf-tables-and-order",
-      "reason": "pdf: pages where the tool sees wide gaps in two or more lines are named; a table drawn column by column, with narrow gaps or with one row is not, and neither is a flow chart in another order; text in pictures, notes, stamps and form fields is not read",
+      "reason": "pdf: pages where the tool sees wide gaps in two or more lines are named; a table drawn column by column, with narrow gaps or with one row is not, and neither is a flow chart in another order; in a table with only horizontal lines a phone number can stand on a line of its own; outside a table a line is joined with the next one, also when they are two shelters, in two cases, and no page is named: (1) it is more than 12 kanji wide and ends with 、; (2) both look like parts of a sentence, and the first is about 30 kanji wide or more, like at least two other lines of the page (between the same two tables) that end at the same place. A line looks like part of a sentence when at least a quarter of it is hiragana and a 。 stands in it or in a line that could go on from it, both without the text in brackets (so a name such as みなみ小学校 with a long address in brackets counts too). Among the things that stop a join are a list mark or number at the start of the next line, a larger gap, a clear indent, another text size, a longer next line, many of the same characters at the same places, a thin, level line between the two, or a frame of thin, unbroken straight lines around them with no shorter line inside it, such as one under a heading. Coloured rows, thick filled bars and a box with large round corners do not stop it. All other lines stay apart, also where that cuts a word in two, and no page is named; text in pictures, notes, stamps and form fields is not read",
       "false_friend": false,
       "provenance": "documented",
       "source": "docs/publishing.md \"cannot be read for certain\""
@@ -726,7 +726,7 @@
   ],
   "downstream_responsibilities": [
     "Read every passage, the name, the notice and each source before you build; delete text that is not yours, out of date, or not meant for people. Look for text you cannot see on the page.",
-    "Compare the draft with the PDF, above all the pages draft names; look for text the PDF does not show, and type what is missing.",
+    "Compare the draft with the PDF, above all the pages draft names, and lists whose entries end with 、 or are as long as the lines of a page, because two entries can be one line there, and draft does not name these pages; join the lines where a word was cut in two; look for text the PDF does not show, and type what is missing.",
     "Give https:// addresses of your own pages; for any other page, check its licence and that it really is the page you mean.",
     "Give addresses without tokens or session ids in them: the address is shown with every answer.",
     "Run check on your own builds; treat a guide file from someone else like any file from them.",
