@@ -1,3 +1,8 @@
+// The test of the command line starts Dart several times, which is slow on a
+// busy computer.
+@Timeout(Duration(minutes: 2))
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -560,8 +565,7 @@ void main() {
     r = await run(['build', '${tmp.path}/none/draft.json']);
     expect(r.exitCode, 1);
     expect(r.stderr, isNot(contains('#0')));
-    // It starts Dart several times, which is slow on a busy computer.
-  }, timeout: const Timeout(Duration(minutes: 2)));
+  });
 
   group('review fixes', () {
     test('notices name 119 and 110 only for Japan', () {
