@@ -7,7 +7,7 @@ maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
 not filed. Issues 23 and 28 break one too and are still open. File and
-line numbers are those of commit `fa25f05`.
+line numbers are those of commit `3405c27`.
 
 ## How the first version was made (2026-12-16)
 
@@ -115,6 +115,11 @@ line numbers are those of commit `fa25f05`.
   read in the code and tried with small PDFs (lists with and without `、`,
   `。`, brackets, thin lines, a frame and coloured rows, and tables with only
   horizontal lines). `dart analyze` is clean and all 93 tests pass on macOS.
+- Second update of 2026-12-25: bound to `3405c27`, the merge of PR #29. Its
+  rules for lines in table cells, brackets and named pages were read in the
+  code and run on small PDFs made for it, before and after. 31 official PDF
+  files (28 different ones) gave no lost text. Issues 26 to 28 are rewritten.
+  No property is new, and no question was added. All 101 tests pass on macOS.
 
 To regenerate the companions after editing the prose: rebuild
 `threat-model.yaml` from the prose tables, run the plugin's `export_json.py`,
@@ -278,7 +283,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 22. **Lines of a table cell were joined silently in cells with sentences**
     (fixed by PR #25). At `5513e21` one `、` or `。` in a cell was enough to
     join a full line to the next, with no note. Now the lines stay
-    apart with ` / ` (`lib/src/pdf_layout.dart:269`), and the page is named.
+    apart with ` / ` (`lib/src/pdf_layout.dart:460`), and the page is named.
     The same PR stopped joining the rows of a ruled list with one column.
 23. **A cut part packed in two ways is not noticed** (confirmed by running;
     low; `pdf-no-silent-loss`, not fully kept). The check for a part that
@@ -304,39 +309,55 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     unless it is in the file and marked as symbolic, is made of drawings
     (Type 3) or is a symbol font (`lib/src/pdf_font.dart:97`), while the README says "never a guess".
 26. **Two entries of a list can become one line** (confirmed by running at
-    `fa25f05`; medium but rare since PR #28, a shelter name can be wrong;
+    `3405c27`; medium but rare since PR #28, a shelter name can be wrong;
     disclaimed in `pdf-tables-and-order`). At `d8bd5ab` every line more than
     12 kanji wide could be joined with the next one. Now only two cases are
-    left (`lib/src/pdf_layout.dart:705`). One is an entry more than 12 kanji
+    left (`lib/src/pdf_layout.dart:973`). One is an entry more than 12 kanji
     wide, counting its spaces, that ends with `、`. The other is an entry
     about 30 kanji wide or more that looks like part of a sentence, when the
     next line does too and a `。` stands in that line or in the lines joined
     after it; the next line can be a short entry. Text in brackets is not
-    counted (`lib/src/pdf_layout.dart:677`), so three names with hiragana and
-    long addresses in brackets became one line. Coloured rows do not stop it,
-    and no page is named. The guide tells the publisher to check lists with
-    long entries; for entries that end with `、` it only describes the rule
-    and could ask for a check too. The price of the new rule: many real
+    counted, so three names with hiragana and long addresses in 【】 become
+    one line. With round brackets they stay apart since PR #29
+    (`lib/src/pdf_layout.dart:996`). Coloured rows do not stop it, and no page
+    is named. The guide tells the publisher to check lists with long entries
+    and with entries that end with `、`. The price of the rule: many real
     sentences keep a line break, also inside a word, so a search can miss
     that word; the guide says to join such lines by hand.
 27. **In a table with only horizontal lines a phone number can stand on a
-    line of its own** (confirmed by running at `fa25f05`; low; disclaimed in
+    line of its own** (confirmed by running at `3405c27`; low; disclaimed in
     `pdf-tables-and-order`). It happens when a name has two lines and the
-    number is centred beside it, or is drawn after the whole name. If all
-    names have two lines, only the heading has a wide gap, and the page is
-    not named.
-28. **An underline in a table cell moves its text out of the row** (confirmed
-    by running at `fa25f05`; medium; `pdf-no-silent-loss`, not fully kept).
-    A line inside a cell that is shorter than the cell makes the tool treat
-    the text there as outside the table (`lib/src/pdf_layout.dart:332`). The
-    name of a shelter then stands before or after the table, not in the row
-    of its phone number; two names in the cell stay without ` / ` and can be joined as in
-    issue 26; and no page is named. Two related cases are not promised by
-    the model: a frame with a shorter line under its heading does not keep
-    the lines below apart, and a table whose lines run through its words, or
-    start or end beside the middle of a word, is read as plain text and not
-    always named (`lib/src/pdf_layout.dart:62`). Possible fix: look for the
-    edge of the cell beyond a shorter line, or name the page.
+    number is centred beside it, or is drawn after the whole name. Since
+    PR #29 the page is named when the table has three lines or more that go
+    across all columns and the rows are not very high
+    (`lib/src/pdf_layout.dart:208`). One row between two lines, or lines
+    drawn separately in each column, are still not named.
+28. **The first or last column of a table can leave its rows without a note**
+    (confirmed by running at `3405c27`; medium; `pdf-no-silent-loss`, not
+    fully kept). The texts of that column, names or numbers, then stand alone
+    before or after the table. No text gets a wrong partner. The check for
+    texts beside a table looks only between the cells that are left in it
+    (`lib/src/pdf_layout.dart:154`). Two drawings do this:
+    (a) three columns or more, no heading over the column, and a small frame
+    round every text in it. When only some cells have such a frame, the page
+    is named. When the names are underlined too, this is worse than before
+    PR #29, which read these rows right.
+    (b) the lines between rows are drawn separately in each column with a
+    small gap, and the cells of the column are empty in the top and bottom
+    row. This was so before PR #29.
+    The guide does not mention either. Possible fix for (a), tried in a copy
+    by a reviewer: also look as far as the lines above and below the cells
+    go.
+    This issue was first about underlines: at `fa25f05` a short line in a
+    cell moved its text out of the row without a note. PR #29 fixed that.
+    Two related limits are disclaimed in `pdf-tables-and-order`. Lines
+    between rows that are as long as the words look like underlines
+    (`lib/src/pdf_layout.dart:242`): several rows can become one, or a name in
+    one row can stand beside the number in the next. `main` before PR #29
+    kept them apart; now the page is named, in every case tried. And when
+    the lines between rows end more than 5 points before the sides and the table
+    is drawn column by column, the columns come one after the other and no
+    page is named, as before.
 
 ## What the app model may want to change
 
