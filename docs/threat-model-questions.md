@@ -81,8 +81,14 @@ on 2026-12-16. It mirrors lychnion-data's Q20.
 
 ## Revision: PDFs (2026-12-24)
 
-`draft` reads PDFs since `5513e21`. Q21 to Q24 are open; they stand, with
-proposed answers, in §1.18 of [threat-model.md](../threat-model.md). Q1
-(calls with other parameters are unsupported) is taken to cover the new
-parameters `pdfLimits` and `limits`. When Q21 to Q24 are answered,
-record the rulings here. The next revision continues at Q25.
+`draft` reads PDFs since `5513e21`. The revision asked four questions, and
+the maintainer accepted all four proposed answers on 2026-12-24. Q1 (calls
+with other parameters are unsupported) is taken to cover the new parameters
+`pdfLimits` and `limits`. The next revision continues at Q25.
+
+| Q | Question | Ruling | Lands in |
+| --- | --- | --- | --- |
+| Q21 | Text a PDF does not show. A PDF names its characters itself, so it can show "open" and hand over "closed"; fully transparent or tiny text, zero-width characters, the title in its properties, and text covered or cut off in a way the tool does not notice (a turned box, a polygon) also reach the draft, and no page is named. The guide says more than that: it calls text "cut off, or under a box or picture" left out. | As proposed: disclaimed as `pdf-text-as-drawn`, security-critical, like `visible-text-only` (Q7); the publisher's review is the control. The sentence in `docs/publishing.md` is to be narrowed (candidate issue 24 in the notes; not done yet). Warning about transparent text stays a possible hardening. | §1.12. |
+| Q22 | `pdf_cos`. Do its defects go upstream? | As proposed: a defect in it goes upstream like the other dependencies (Q17), but a PDF that gets past `pdf-limits` is a bug here. | §1.9. |
+| Q23 | Nothing in a PDF runs or is requested. At `5513e21` neither the studio nor `pdf_cos` 16.6.0 could do it. Is it a promise? | As proposed: yes, `pdf` is added to `pages-are-data`, security-critical. | §1.5, §1.7 matrix, §1.11. |
+| Q24 | Tiers of the PDF claims. | As proposed: `pdf-limits`, `pdf-hidden-dropped` and `pdf-no-silent-loss` are correctness-only, like `fetch-limits` and `marked-hidden-dropped` for web pages, because the publisher reviews every draft; the disclaimer `pdf-visible-text-only` is security-critical, like `visible-text-only`. | §1.11, §1.12. |

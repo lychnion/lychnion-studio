@@ -83,8 +83,9 @@ not filed. File and line numbers are those of commit `5513e21`.
   unchanged.
 - The claims rest on the README ("PDFs are untrusted input"),
   `docs/publishing.md` (step 1, "PDFs") and comments in `lib/src/pdf*.dart`.
-  What none of them says became Q21 to Q24 and only escalates. The model is under maintainer review until they are
-  answered.
+  What none of them says became Q21 to Q24. The maintainer accepted all
+  four proposed answers on 2026-12-24, so the model is accepted again, with
+  no inferred or assumption tag left.
 - Tried with small PDFs made for it: white, fully transparent and tiny
   text, zero-width and direction-changing characters, a font table that
   names other characters than the page shows, and a title only in the
@@ -92,10 +93,13 @@ not filed. File and line numbers are those of commit `5513e21`.
   21). A part of 3 GB packed twice (a file of 6 KB) was stopped by the
   memory limit after about 2 s. An action with a script did nothing.
 - `pdf_cos` 16.6.0: its source imports no `dart:io`, so it cannot open files
-  or connections itself. It unpacks through the package `archive`, which
-  was not read.
+  or connections itself. It unpacks through the package `archive`
+  4.8.0, whose source can open files by a path its caller gives. `pdf_cos`
+  gives it only bytes in memory (`filters/zlib_inflate_io.dart`,
+  `builder.dart` and `compactor.dart` were read for this; the rest of
+  `archive` was only searched for such calls).
 - Checks run: `dart analyze` and `dart test` (87 tests pass) on macOS. The
-  validator passes with the same warning about length (about 12,800 words).
+  validator passes with the same warning about length (about 12,700 words).
   Each file and line number was compared by a script with the line it
   named at `a0760a4`.
 - Ruleset 29688763 was read again with `gh api`: not changed since
@@ -281,7 +285,8 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     and masked pictures, almost opaque boxes and shapes, clips that are not
     a box, and layers with a visibility expression (`lib/src/pdf_page.dart:751`).
     `docs/publishing.md` says that text cut off or under a box or picture is
-    left out: narrow the sentence, or name these pages.
+    left out: narrow the sentence (accepted with Q21, not done yet, because
+    pull request #25 edits the same sentence), and possibly name these pages.
 25. **Small silent losses in PDFs** (confirmed by running; low; outside
     `pdf-no-silent-loss` as worded). The fixed lines of web sites (`印刷`,
     `関連リンク`) are dropped from PDFs too (`lib/src/draft.dart:171`); text in

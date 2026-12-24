@@ -6,8 +6,8 @@
   "scope_subpath": null,
   "description": "Lychnion Studio turns a publisher's own web pages into a guide for the Lychnion app. It is a pure Dart command line with three commands: draft reads pages (addresses, or saved .html, .txt and .pdf files) into an editable draft, build writes the guide file, and check opens a guide as the app does. The publisher reviews the draft, builds the guide, and then signs and publishes it in the Lychnion desktop app, never in the studio. The repository also holds the publisher guide, docs/publishing.md, which explains how to keep the publisher key, back it up, replace or revoke it, and take down an old QR code after a theft.",
   "confidence": {
-    "documented": 233,
-    "inferred": 7
+    "documented": 240,
+    "inferred": 0
   },
   "components": [
     {
@@ -366,7 +366,7 @@
     "does_not": [
       "**The computer**: one person's computer, trusted by that person. Files the studio writes are as safe as that user account. The publisher key is not on this path: it lives in the desktop app's folder."
     ],
-    "provenance": "inferred"
+    "provenance": "documented"
   },
   "build_variants": [
     {
@@ -575,7 +575,7 @@
       "property": "pages-are-data",
       "violation_symptom": "code-execution, info-leak",
       "severity_tier": "security",
-      "conditions": "nothing from a page runs: scripts, styles and templates are dropped as text and there is no script engine; the studio requests nothing a page links or embeds, only one GET per address given plus the redirects the host sends",
+      "conditions": "nothing from a page or a PDF runs: scripts, styles and templates of a page are dropped as text and there is no script engine; the studio requests nothing a page links or embeds, and opens or requests nothing a PDF links, embeds or points to, only one GET per address given plus the redirects the host sends",
       "provenance": "documented",
       "source": "maintainer ruling, 2026-12"
     },
@@ -614,8 +614,8 @@
       "property": "pdf-text-as-drawn",
       "reason": "pdf: everything pdf-hidden-dropped does not list, except white text; the font files in a PDF are never opened; tried on made-up PDFs, no page was named",
       "false_friend": true,
-      "provenance": "inferred",
-      "source": "open question Q21"
+      "provenance": "documented",
+      "source": "maintainer ruling, 2026-12"
     },
     {
       "property": "pdf-hard-memory-limit",
@@ -794,22 +794,5 @@
     "known_non_finding",
     "model_gap"
   ],
-  "open_questions": [
-    {
-      "claim": "Q21: Text a PDF does not show. A PDF names its characters itself, so it can show \"open\" and hand over \"closed\"; fully transparent or tiny text, zero-width characters, the title in its properties, and text covered or cut off in a way the tool does not notice (a turned box, a polygon) also reach the draft, and no page is named. The guide says more than that: it calls text \"cut off, or under a box or picture\" left out. *Proposed answer*: disclaim it as `pdf-text-as-drawn`, security-critical, like `visible-text-only` (Q7); the publisher's review is the control. The guide's sentence should be narrowed. Warning about transparent text is a possible hardening.",
-      "field": "properties_not_provided"
-    },
-    {
-      "claim": "Q22: `pdf_cos`. *Proposed answer*: a defect in it goes upstream like the other dependencies (Q17), but a PDF that gets past `pdf-limits` is a bug here.",
-      "field": "§1.9"
-    },
-    {
-      "claim": "Q23: Nothing in a PDF runs or is requested. Today neither the studio nor `pdf_cos` 16.6.0 could do it. *Proposed answer*: promise it, by adding `pdf` to `pages-are-data` (security-critical).",
-      "field": "environment"
-    },
-    {
-      "claim": "Q24: Tiers. *Proposed answer*: `pdf-limits`, `pdf-hidden-dropped` and `pdf-no-silent-loss` are correctness-only, like `fetch-limits` and `marked-hidden-dropped` for web pages, because the publisher reviews every draft; the disclaimer `pdf-visible-text-only` is security-critical, like `visible-text-only`.",
-      "field": "properties_provided"
-    }
-  ]
+  "open_questions": []
 }

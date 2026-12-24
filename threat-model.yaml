@@ -1,14 +1,14 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:a8ef0076c81d1af64942a13b100d7c4243b25c6ae45333c4c3d8f76c387212bf
-model_status: under-review
+prose_version: threat-model.md@sha256:12ab3923172520b2d65cb7b5188ad2cc9281535f72d1db8981c8df8dfc01a248
+model_status: accepted
 triage_policy: strict
 confidence:
   documented: 125
-  maintainer: 108
-  inferred: 1
-  assumption: 6
+  maintainer: 115
+  inferred: 0
+  assumption: 0
 generation:
   model: Claude Opus 5.5 (claude-opus-5-5); PDF revision Claude Opus 5.6 (claude-opus-5-6)
   effort: low
@@ -111,11 +111,11 @@ host_side_effects:
   stance: absent
   components:
   - pdf
-  conditions: 'pdf: neither the studio''s reader nor pdf_cos 16.6.0 has a script engine or opens a file, a socket or a process
-    (both read for this; archive, which unpacks for pdf_cos, was not read)'
+  conditions: 'pdf: neither the studio''s reader nor pdf_cos 16.6.0 has a script engine or opens a file, a socket or a process;
+    archive, which unpacks for pdf_cos, can open files, but pdf_cos gives it only bytes in memory'
   provenance:
-    kind: assumption
-    question_id: Q23
+    kind: maintainer
+    date: 2026-12
 - effect: filesystem-read
   stance: present
   components:
@@ -542,12 +542,12 @@ contract_dimensions:
     source: lib/src/pdf_page.dart comment "one that is in itself"
 - component: pdf
   dimension: callback-execution
-  status: unresolved
-  conditions: no script engine, and nothing a PDF links or embeds is opened; whether this is a promise is open
-  question_id: Q23
+  status: claimed
+  conditions: no script engine; nothing a PDF holds runs, and nothing it links, embeds or points to is opened or requested
+  property_id: pages-are-data
   provenance:
-    kind: inferred
-    question_id: Q23
+    kind: maintainer
+    date: 2026-12
 - component: pdf
   dimension: serialization-reconstruction
   status: claimed
@@ -1169,10 +1169,12 @@ properties_claimed:
   kind: integrity
   components:
   - fetch
+  - pdf
   - extract
   tier: security-critical
-  conditions: 'nothing from a page runs: scripts, styles and templates are dropped as text and there is no script engine;
-    the studio requests nothing a page links or embeds, only one GET per address given plus the redirects the host sends'
+  conditions: 'nothing from a page or a PDF runs: scripts, styles and templates of a page are dropped as text and there is
+    no script engine; the studio requests nothing a page links or embeds, and opens or requests nothing a PDF links, embeds
+    or points to, only one GET per address given plus the redirects the host sends'
   violation_symptoms:
   - code-execution
   - info-leak
@@ -1413,8 +1415,8 @@ dependencies:
   covered_here: false
   violation_disposition: 'OUT-OF-MODEL: dependency-contract'
   provenance:
-    kind: assumption
-    question_id: Q22
+    kind: maintainer
+    date: 2026-12
 - name: sqlite3-3-9
   relied_on_for: writing and reading guide files; its build hook fetches or compiles the native SQLite at the first run
   relied_on_properties: []
@@ -1571,8 +1573,8 @@ properties_disclaimed:
   tier: security-critical
   false_friend: true
   provenance:
-    kind: assumption
-    question_id: Q21
+    kind: maintainer
+    date: 2026-12
 - id: pdf-hard-memory-limit
   components:
   - pdf
