@@ -1,7 +1,7 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:03b2cb712eba34b7958e82dba9bb4e5c7ec4bf515acbb944918407ffe1cdf62f
+prose_version: threat-model.md@sha256:69563f11107d0d995bd9e69f7b51e411a5c28c0c357a3e7dd777df77a95c949f
 model_status: accepted
 triage_policy: strict
 confidence:
@@ -949,8 +949,7 @@ properties_claimed:
   tier: security-critical
   conditions: 'the steps in docs/publishing.md for creating, backing up, restoring, replacing and revoking the key and for
     getting statements to phones match what the desktop app at the app model''s binding does, and no step tells a publisher
-    to share, upload or copy the plain key file. Intended; today''s guide does not keep it yet: the recovery gaps of issue
-    #11 (candidate issue 19 in docs/threat-model-notes.md). A change to docs/publishing.md merged past CI with the admin bypass
+    to share, upload or copy the plain key file. A change to docs/publishing.md merged past CI with the admin bypass
     is a VALID report against this property'
   violation_symptoms:
   - wrong-output

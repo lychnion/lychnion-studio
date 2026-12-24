@@ -122,7 +122,8 @@ screen shows where. It signs everything you publish.
 - The key file is not encrypted on the computer: turn on full-disk
   encryption (FileVault, BitLocker), and keep the app's folder out of
   cloud sync (iCloud, OneDrive, Dropbox). A backup tool such as Time
-  Machine copies it too: keep those backups as safe as the key.
+  Machine copies it too: encrypt the backup disk, and keep it as safe as
+  the key.
 - People add your publisher once, from your QR code or link
   (`lychnion://publisher?…`), shown in "Publish your own". Show it where
   people can see it is really yours: at your office, on your official
@@ -136,14 +137,53 @@ password manager), never on a server, in a repository or on a stick you
 hand out. Keep the passphrase somewhere else (on paper in another safe,
 or with another person), never next to the file or in the same password
 manager. `publisher/publisher.json` is the live key without a
-passphrase: never copy it as a backup. A forgotten passphrase cannot
-be recovered. Without the passphrase a leaked file cannot sign in your
-name, but it can switch your key off (revoke it).
+passphrase: never copy it as a backup. Without the passphrase a leaked
+file cannot sign in your name, but it can switch your key off (revoke
+it).
+
+**Keep a copy of `publisher/keys.json` with the backup.** The file is
+there once you have replaced or revoked a key. It lists those statements
+and holds no private key. The key backup does not contain them, so copy
+the file again after each replacement or revocation. Put the date in the
+name of each copy and never overwrite an older one: the file on a new
+computer does not have your older statements. Your catalog on the
+internet must keep the statements of all copies (see "Tell phones about
+it"). USB sticks and a base made on a new computer do not carry the older
+statements, even if you copy the file there. People
+who added an older key of yours, and do not get your catalog, then have
+to remove your publisher and add your current code.
+
+**If you forgot the passphrase:** it cannot be recovered. While the key
+is still on the computer, save a new key backup with a new passphrase,
+then destroy the old file. If the key is gone too, the old file can still
+revoke it: see "If you lost the computer" below.
+
+**If someone may have both a backup file and its passphrase**, because
+they leaked together or a person who had both has left, that key counts
+as stolen. A new passphrase does not help, because the old file still
+opens with the old one.
+
+- A backup of your current key: see "If the key was stolen" below.
+- An older backup, of a key you have replaced since: "Revoke the key" does
+  not help, because it revokes only your current key. Revoke the old key
+  with that old backup: on another computer, or in another user account,
+  that has no publisher key, choose "Revoke a lost key from a backup".
+  Then add the statement from the `publisher/keys.json` there to your
+  catalog, and destroy the old backup once the catalog is published. Your
+  current key stays valid for people who added it. People who added the
+  old one have to add your current code. The USB sticks and the base of
+  your own computer do not carry this revocation: if you have no catalog
+  on the internet, ask people who added the old code to remove your
+  publisher and add the current one.
 
 **New computer.** "Restore from a backup" works only on a computer that
 has no key yet; it never replaces a key. A wrong passphrase or a damaged
 file is refused and nothing is written. Restore your newest backup only:
-a backup of a key you have replaced since must not be used again.
+a backup of a key you have replaced since must not be used again. The
+backup holds only the key, not what you signed. So the app cannot check
+your last version numbers, and has no guides to sign again if you replace
+or revoke the key later. Publish each guide and map again there, with a
+higher version than your last one: phones refuse a lower one.
 
 **Replace or revoke?** Replace when you still have the key and nobody
 else does, to move to a new key; the old key stays valid for what it
@@ -162,27 +202,61 @@ old key would then lose your new key too.
 stop trusting the key and everything it signed once they get the
 statement. The app makes a new key
 and signs the newest version of each of your guides and maps again with
-it. Then:
+it. Do the same if phones show your publisher as revoked, or the app says
+your key was replaced already, and you did not do it: someone else has
+your key or a backup of it. Then:
 
-1. Put the statement into your catalog (see "Tell phones about it").
-2. Save a new key backup.
+1. Publish your catalog again, with the statement in it (see "Tell phones
+   about it") and with the new records from `publisher/records/` in place
+   of the old ones. Records of the revoked key are no longer used: a
+   catalog that still lists only those shows nothing. (Take the newest
+   version of each. If a guide has no new record there, for example after
+   a restore, publish it again with a higher version.) Make your USB
+   sticks again too.
+2. Save a new key backup and a new copy of `publisher/keys.json`, next to
+   the older copies. Once
+   the catalog is published, destroy every backup of the revoked key.
 3. Take down your old QR code and link everywhere (posters, website,
    emails): a phone that adds the old one trusts the stolen key until
    the statement reaches it.
 4. Show your new QR code or link, only in person or on your official
    website, where people can see it is really yours. Phones
    cannot tell you from the thief, so each person decides by adding
-   your new code. Until then your publisher shows as revoked there, and
-   your old code is refused.
+   your new code. Until then, phones that added the revoked key show
+   your publisher as revoked and refuse its code. If a phone says that your publisher is
+   already added with another key, it knows an older key of yours: remove
+   your publisher there, then add the new code.
 
-**If you lost the computer:** "Revoke a lost key from a backup", with
-your newest backup, uses the ready-made revocation in the file; it needs
-no passphrase and cannot be undone. (An older backup holds an older key;
-revoking it also cuts off the keys that replaced it.) You then have no
-key: put the revocation into your catalog (the app saves it in
-`publisher/keys.json`; see "Tell phones about it"), then create a new
-key in "Publish your own", save a backup and show its QR code again, as
-above. With no backup at all you can neither revoke
+**If you lost the computer** and someone else may have it, revoke its key
+on the new computer, before you create a key there. (If it only broke,
+restore your backup instead: see "New computer".)
+
+1. In "Publish your own", choose "Revoke a lost key from a backup" and
+   your newest backup. It uses the ready-made revocation in the file; it
+   needs no passphrase and cannot be undone. The app saves the
+   revocation in `publisher/keys.json`. Your catalog needs it together
+   with the statements in your copies of that file.
+2. Choose "Create publisher key", with exactly the same publisher name as
+   before. Under another name, phones refuse your guides as belonging to
+   someone else.
+3. Publish each guide and map again, with a higher version than before:
+   the signed records were on the lost computer. For a guide, raise
+   `version` in its `draft.json` and build it again. If the draft is lost
+   too, start again at "Make it".
+4. Go through the steps under "If the key was stolen", without pressing
+   "Revoke the key" again.
+
+If you already created a key on the new computer, the button for a lost
+key is not shown there: do step 1 on another computer or in another user
+account, and add the statement to your catalog. Sticks and the base of
+your new computer then do not carry it: without a catalog on the
+internet, ask people to remove your publisher and add your new code.
+
+An older backup revokes only its older key. People who added your newer
+key keep trusting the lost one. If you have no backup of the newest key,
+ask people to remove your publisher and add your new code.
+
+With no backup at all you can neither revoke
 nor replace the key: whoever has the computer can sign in your name
 until people remove your publisher, so ask them to remove it and add
 your new one.
@@ -213,11 +287,6 @@ away, every way you publish:
     "keys": [ … the list from keys.json … ]
   }
   ```
-
-After a revocation, also publish your guides again: the app signed the
-newest version of each with the new key and keeps those records in
-`publisher/records/`. Records of the revoked key are no longer used, so
-a catalog that still lists only those shows nothing.
 
 Phones also keep a copy of your catalog they fetched earlier, so the
 statements stay with them offline.
