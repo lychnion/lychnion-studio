@@ -89,8 +89,11 @@ The commands below are the same on macOS and Windows.
      between the cells. A cell that spans several rows is repeated in
      each; an empty cell stays an empty place. ` / ` stands between the
      lines of a cell: they can be one wrapped name or two shelters, and the
-     PDF does not say which. `draft` names those pages. Delete the ` / `
-     where a name was only wrapped, or people do not find it.
+     PDF does not say which. Delete the ` / ` where a name was only
+     wrapped, or people do not find it. The one exception is a word written
+     downwards, one kanji or kana in each line, beside more ruled rows than
+     it has characters (a district and its shelters): it is joined. `draft`
+     names the pages with either.
    - A table **without** ruled lines, or text in columns, cannot be read
      for certain. `draft` names those pages: check that every address
      and number is in the row of the right place.
@@ -99,8 +102,9 @@ The commands below are the same on macOS and Windows.
      picture. It is then missing; `draft` names the pages where this may
      be so.
    - Furigana, page numbers and text nobody can see (drawn invisibly, on
-     a layer that is off, cut off, or under a box or picture) are left
-     out. White text on white is **not** noticed: it stays in the draft.
+     a layer that is off, cut off, under a box or picture, or only the
+     outline of a shape in which nothing is painted) are left out. `draft`
+     names the pages with the last three. White text on white is **not** noticed: it stays in the draft.
    - Large pictures, notes, stamps and marks on top of a page, filled-in
      form fields and text on its side: `draft` names the pages, so you can type
      or move what is needed.

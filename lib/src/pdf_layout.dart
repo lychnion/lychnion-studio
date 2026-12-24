@@ -14,18 +14,21 @@ import 'pdf_page.dart';
 /// Between the cells of a table row.
 const cellMark = ' | ';
 
-/// Between the lines of a cell that can be rows of their own.
+/// Between the lines of a cell. They can be one wrapped name or two entries:
+/// a PDF does not say which.
 const lineMark = ' / ';
 
 /// The lines of a page; whether it has columns without ruled lines, for
 /// which nobody can tell from the PDF what belongs to one row; whether a
-/// character seems to be drawn as a picture; and whether cells side by side
-/// have several lines ([lineMark]).
+/// character seems to be drawn as a picture; whether a cell has several lines
+/// ([lineMark]); and whether a cell's characters were read downwards as one
+/// word.
 typedef PageLines = ({
   List<String> lines,
   bool looseColumns,
   bool drawn,
   bool stacked,
+  bool downwards,
 });
 
 /// Lays out [page] as lines of text.
@@ -98,7 +101,8 @@ PageLines layOut(PageContent page) {
         if (l.trim().isNotEmpty) l.trim(),
     ],
     looseColumns: bands.length >= 2,
-    stacked: tableOf.keys.any((c) => c.text.contains(lineMark)),
+    stacked: tableOf.keys.any((c) => c.lines.length > 1 && !c.downwards),
+    downwards: tableOf.keys.any((c) => c.downwards),
     drawn: _drawnCharacter(page, glyphs),
   );
 }
@@ -215,8 +219,6 @@ bool _wide(String s, {bool last = false}) {
       c >= 0x20000 && c <= 0x3ffff;
 }
 
-final _digit = RegExp('[0-9０-９]');
-
 /// [a] and [b] as one text: a space only between words that need one.
 String _join(String a, String b) {
   final (l, r) = (a.trimRight(), b.trimLeft());
@@ -252,51 +254,14 @@ class _Cell {
   @override
   int get hashCode => Object.hash(top, bottom, left, right);
 
-  /// Its lines can be rows or items of their own. A wrapped name looks the
-  /// same, so nothing here tries to tell them apart.
-  bool stacked = false;
-
   late final lines = _sortedLines(glyphs);
 
-  /// Sentences: their full lines go on in the next one.
-  late final bool _prose = lines.any((l) => l.text.contains(RegExp('[。、]')));
+  /// Its lines are read as one word, see [_isDownwards].
+  bool downwards = false;
 
-  /// Whether [l] is a full line of more than ten kanji.
-  bool _long(_CellLine l) =>
-      right >= 0 &&
-      l.right > grid.verticals[right].at - 1.7 * l.size &&
-      l.right - l.left > 10 * l.size;
-
-  /// Whether this is a name written downwards, one character in each line,
-  /// with ruled rows [beside] it: a district and its shelters.
-  bool downwards(Iterable<_Cell> beside) {
-    if (lines.any((l) => l.text.runes.length > 1)) return false;
-    // Two cells above each other.
-    final first = <double, _Cell>{};
-    for (final o in beside) {
-      final f = first.putIfAbsent(o.start, () => o);
-      if (f.lower >= o.upper - 1 || o.lower >= f.upper - 1) return true;
-    }
-    return false;
-  }
-
-  late final String text = () {
-    var out = '';
-    for (final (i, l) in lines.indexed) {
-      if (i == 0) {
-        out = l.text;
-      } else if (stacked && !(_prose && _long(lines[i - 1]))) {
-        out = '$out$lineMark${l.text}';
-      } else if (_digit.hasMatch(out[out.length - 1]) &&
-          _digit.hasMatch(l.text[0])) {
-        // Two numbers never become one.
-        out = '$out ${l.text}';
-      } else {
-        out = _join(out, l.text);
-      }
-    }
-    return out.replaceAll(cellMark.trim(), '｜');
-  }();
+  late final String text = lines
+      .map((l) => l.text.replaceAll(cellMark.trim(), '｜'))
+      .join(downwards ? '' : lineMark);
 }
 
 /// The ruled lines of a page.
@@ -421,11 +386,39 @@ List<List<_Cell>> _tables(Set<_Cell> cells) {
   ];
 }
 
+/// Characters that are often an entry of their own: an answer, a direction, a
+/// kind of disaster.
+final _alone = RegExp(
+  '^[可否有無要不済未適良優大中小上下左右東西南北男女高低新旧内外'
+  '洪土津潮震火雪風水地空満開閉休]+\$',
+);
+
+/// Whether [cell] holds one word written downwards, such as a district
+/// beside its shelters: single kana or kanji near each other, and more ruled
+/// rows [beside] them than characters. With one row for each they can be
+/// entries of their own.
+bool _isDownwards(_Cell cell, List<_Cell> beside) {
+  final lines = cell.lines;
+  for (final (i, l) in lines.indexed) {
+    if (l.text.runes.length != 1) return false;
+    if (!_kana(l.text) && !_kanji(l.text)) return false;
+    // Also false for vertical writing, which has no height here (NaN).
+    if (i > 0 && !(lines[i - 1].y - l.y < 3.2 * l.size)) return false;
+  }
+  if (_alone.hasMatch(lines.map((l) => l.text).join())) return false;
+  // The cells below each other in each column.
+  final rows = <double, int>{};
+  for (final o in beside) {
+    rows.update(o.start, (n) => n + 1, ifAbsent: () => 1);
+  }
+  return rows.values.any((n) => n > lines.length);
+}
+
 /// The rows of a table from top to bottom.
 Iterable<String> _rows(List<_Cell> table) sync* {
   for (final a in table) {
     if (a.lines.length < 2) continue;
-    a.stacked = !a.downwards([
+    a.downwards = _isDownwards(a, [
       for (final b in table)
         if (a != b &&
             math.min(a.upper, b.upper) - math.max(a.lower, b.lower) > 1)

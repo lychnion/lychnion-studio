@@ -79,8 +79,8 @@ class PageContent {
   /// was scanned in strips add up.
   double pictures = 0;
 
-  /// Whether text was left out because something is drawn over it or it is
-  /// cut off.
+  /// Whether text was left out because something is drawn over it, it is cut
+  /// off, or it only cuts out a shape in which nothing is painted.
   bool covered = false;
 
   /// Whether something is drawn over text and it is not known if the text
@@ -116,7 +116,9 @@ class _State {
       blends = s.blends,
       masked = s.masked,
       pattern = s.pattern,
-      group = s.group;
+      group = s.group,
+      cut = s.cut,
+      nextCut = s.nextCut;
 
   PdfMatrix ctm = PdfMatrix.identity;
   PdfFont? font;
@@ -140,7 +142,18 @@ class _State {
   bool masked = false;
   bool pattern = false;
   bool group = false;
+
+  /// The letters that cut off what is painted now, and those that will at
+  /// the end of this text.
+  _Cut? cut;
+  _Cut? nextCut;
   bool get opaque => strength >= 1 && !blends && !masked && !pattern && !group;
+}
+
+/// Letters that only cut out their shape. They can be seen where something
+/// is painted into them: a pattern, a picture.
+class _Cut {
+  final painted = <Box>[];
 }
 
 /// Reads the pages of [document].
@@ -330,6 +343,9 @@ class PageReader {
 
     void paint({required bool stroke, required bool fill}) {
       if (hidden == 0) {
+        if (s.cut != null) {
+          if (_around(path, boxes, round, s.ctm) case final b?) _into(b, s);
+        }
         _rules(path, boxes, s.ctm, stroke: stroke, fill: fill);
         if (fill && round == null) _cover(path, boxes, s);
         if (round case final r?) {
@@ -366,6 +382,12 @@ class PageReader {
           ).concat(s.ctm);
         case 'BT':
           text = line = PdfMatrix.identity;
+        case 'ET':
+          if (s.nextCut != null) {
+            s
+              ..cut = s.nextCut
+              ..nextCut = null;
+          }
         case 'Tf':
           s.size = n(1);
           s.font = o.isNotEmpty && o[0] is CosName
@@ -479,7 +501,10 @@ class PageReader {
           // It can have holes: it hides nothing here.
           if (hidden == 0) _picture(s, solid: false);
         case 'sh':
-          if (hidden == 0) _out.hasPicture = true;
+          if (hidden == 0) {
+            _out.hasPicture = true;
+            _into(_box, s);
+          }
         case 'Do':
           if (hidden > 0 || o.isEmpty) break;
           final objects = cos.resolve(resources['XObject']);
@@ -565,8 +590,7 @@ class PageReader {
     }
     // From 4 on the text also cuts off what follows, in its own shape.
     if (s.mode >= 4) s.clipIsBox = false;
-    // 7: only cuts out its shape; a pattern painted there makes it visible.
-    if (s.mode == 7 && !hidden) _out.maybeCovered = true;
+    if (s.mode >= 4) s.nextCut ??= _Cut();
     final seen = !hidden && s.mode != 3;
     final start = PdfMatrix(
       s.size * s.scale,
@@ -594,11 +618,34 @@ class PageReader {
       pen += step;
     }
     if (out.isNotEmpty) {
-      _runs.add(_Run(start, out, s.clip, vertical: font.vertical));
+      final run = _Run(
+        start,
+        out,
+        s.clip,
+        vertical: font.vertical,
+        cut: s.mode == 7 ? s.nextCut : null,
+      );
+      _runs.add(run);
+      if (s.mode != 7 && s.cut != null) {
+        final (_, at, width) = out.last;
+        _into(
+          run.vertical
+              ? _onPage(-0.5, at - 1, 1, 1 - at, start)
+              : _onPage(0, 0, at + width, 1, start),
+          s,
+        );
+      }
     }
     return font.vertical
         ? text.preTranslated(0, pen)
         : text.preTranslated(pen, 0);
+  }
+
+  /// Notes that [b] is painted, for the letters that cut it off.
+  void _into(Box b, _State s) {
+    final cut = s.cut;
+    if (cut == null) return;
+    if (cut.painted.length < _maxRules) cut.painted.add(_both(b, s.clip));
   }
 
   /// Notes a picture: it fills the unit square. One that is not [solid]
@@ -608,6 +655,7 @@ class PageReader {
     final whole = _onPage(0, 0, 1, 1, s.ctm);
     _shape(whole);
     final shown = _both(_both(whole, _box), s.clip);
+    _into(whole, s);
     _out.pictures +=
         (shown.right - shown.left) *
         (shown.top - shown.bottom) /
@@ -933,7 +981,10 @@ class PageReader {
         if (text.trim().isNotEmpty) {
           final (x, y) = r.middle(px, py, width);
           final clip = r.clip;
-          var hidden = clip != null && !_inside(clip, x, y, -1);
+          final cut = r.cut;
+          var hidden =
+              clip != null && !_inside(clip, x, y, -1) ||
+              cut != null && !cut.painted.any((b) => _inside(b, x, y, 0));
           for (var c = next; c < _covers.length && !hidden; c++) {
             if (!_inside(_covers[c].box, x, y, 0.2 * r.size)) continue;
             _covers[c].sure ? hidden = true : _out.maybeCovered = true;
@@ -1049,11 +1100,14 @@ class PageReader {
 /// Text drawn with one command: each shape with its place along the line
 /// and its width, both in font sizes.
 class _Run {
-  _Run(this.m, this.shapes, this.clip, {required this.vertical});
+  _Run(this.m, this.shapes, this.clip, {required this.vertical, this.cut});
 
   final PdfMatrix m;
   final List<(String, double, double)> shapes;
   final bool vertical;
+
+  /// For letters that are not drawn themselves.
+  final _Cut? cut;
 
   /// What is outside is cut off.
   final Box? clip;
