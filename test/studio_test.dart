@@ -473,6 +473,22 @@ void main() {
     expect(lost[1], contains('"避難所は[U+E000]川公園です。開設の時間は…"'));
     expect(lost[2], startsWith('passages[1].text: '));
     expect(lost[2], contains('[U+100000]橋'));
+    // Each kind, also as a key; a whole rare kanji or emoji is fine.
+    for (final c in [
+      '\ufffd',
+      '\ufffc',
+      '\ue000',
+      '\uf8ff',
+      '\u{f0001}',
+      '\u{100000}',
+      '𠮷'.substring(0, 1),
+      '𠮷'.substring(1),
+    ]) {
+      final at = c.runes.single.toRadixString(16).toUpperCase();
+      expect(lostCharacters({'a': '避難所は$c川'}).single, contains('[U+$at]川'));
+      expect(lostCharacters({'x$c': 'a'}).single, contains('[U+$at]'));
+    }
+    expect(lostCharacters({'a': '𠮷野家 🏥 葛\u{e0100}'}), isEmpty);
     expect(
       () => buildGuide(d, tmp),
       throwsA(isA<BuildError>().having((e) => e.problems, 'problems', lost)),

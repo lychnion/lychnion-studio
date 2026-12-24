@@ -149,7 +149,8 @@ bool _privateUse(int c) =>
     c >= 0x100000 && c <= 0x10fffd;
 
 /// The texts in [draft] with a character people cannot read: U+FFFD, which
-/// stands for one that was lost, or a private-use character. Each with
+/// stands for one that was lost, half a character, the sign for a picture,
+/// or a private-use character. Each with
 /// where it is, the first place and what to do. A wrong character in the
 /// name of a shelter does harm, so [draftProblems] has these too.
 List<String> lostCharacters(Object? draft) {
@@ -182,7 +183,14 @@ List<String> lostCharacters(Object? draft) {
 /// The first lost character in [text] as `[U+FFFD]`, with the text around
 /// it, or null when there is none.
 String? _lostPlace(String text) {
-  bool lost(int c) => c == 0xfffd || _privateUse(c);
+  bool lost(int c) =>
+      c == 0xfffd ||
+      // What stands for a picture in copied text.
+      c == 0xfffc ||
+      // Half of a character, from a text cut in its middle: the guide's
+      // database would store it as U+FFFD.
+      c >= 0xd800 && c <= 0xdfff ||
+      _privateUse(c);
   final chars = text.runes.toList();
   final at = chars.indexWhere(lost);
   if (at < 0) return null;
