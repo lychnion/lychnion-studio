@@ -79,8 +79,10 @@ The commands below are the same on macOS and Windows.
    - `--suggestion "避難所はどこですか？"`: a first question people can tap,
      in the guide's language. Give the option once for each question; the
      app shows the first three. Each gets the icon `book`; in the draft you
-     can change it to `waves`, `healing`, `water_drop`, `forest`,
-     `thunderstorm`, `volcano`, `snow`, `fire` or `map`.
+     can change it to `waves`, `water_drop`, `thunderstorm`, `volcano`,
+     `snow`, `fire`, `forest`, `bug`, `map`, `healing`,
+     `medical_services`, `health_and_safety`, `hiking`, `sailing` or
+     `downhill_skiing`.
 
    **What is left out.** Passages under 25 characters are mostly menus and
    captions, so `draft` drops them, unless they end a longer passage. It
@@ -107,10 +109,13 @@ The commands below are the same on macOS and Windows.
    - `skip_headings`: drops the text under a heading with exactly this
      text, up to the next heading of any size. `""` is the text before the
      first heading, often the path to the page.
-   - `drop_lines`: drops lines with exactly this text, wherever they are.
+   - `drop_lines`: drops lines of text with exactly this text, wherever they
+     are. It never drops a heading: use `skip_headings`.
    - `end_marker`: drops the first line or heading that contains this text,
      and everything after it. Choose a text that is only in the footer: if
-     it is also in a sentence higher up, the page ends there.
+     it is also in a sentence higher up, the page ends there. The fixed
+     lines above count only if the marker is the whole line, for example
+     `ページの先頭へ`.
 
    You can leave out any of the three. `draft` says what each rule
    dropped, puts it under `dropped` too, and warns when a rule matched

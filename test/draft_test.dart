@@ -145,6 +145,17 @@ void main() {
             reason: path,
           );
         }
+        // With a password, and not in what is said.
+        await expectLater(
+          readPage('https://u:pw@city.example/nohost'),
+          throwsA(
+            isA<PageError>().having(
+              (e) => e.message,
+              'message',
+              startsWith('https://city.example/nohost: redirected'),
+            ),
+          ),
+        );
       });
     });
 
@@ -236,6 +247,32 @@ void main() {
       ]);
     });
 
+    test(
+      'an end marker is not found in a fixed line, as in the data tools',
+      () {
+        final text = '関連リンク\n## 川\n${'あ' * 30}\nページの先頭へ\n## 関連ページ\n一覧';
+        RuledPage cut(String m) => ruledPassages(text, SiteRules(endMarker: m));
+        expect(cut('関連').passages.single.heading, '川');
+        expect(cut('関連').dropped.single.text, '## 関連ページ\n一覧');
+        expect(cut('ページの先頭へ').dropped.single.text, startsWith('ページの先頭へ'));
+        expect(cut('先頭へ').endFound, isFalse);
+      },
+    );
+
+    test('warnings do not show a password', () async {
+      final warnings = <String>[];
+      await makeDraft(
+        id: 'x',
+        publisher: 'p',
+        sources: ['https://u:pw@example.org/'],
+        read: (s) async => (text: '', isHtml: true, url: s, pdf: null),
+        rules: const SiteRules(endMarker: '関連'),
+        onWarning: warnings.add,
+      );
+      expect(warnings, hasLength(2));
+      expect(warnings.join(), isNot(contains('pw')));
+    });
+
     test('a skipped section does not join its neighbours', () {
       final skipped = <(String, String?)>[];
       final short = <String>[];
@@ -278,14 +315,14 @@ void main() {
             {
               'source': 's',
               'why': 'short',
-              'heading': '\x1b[2J',
+              'heading': '\x1b[2J\u202e\u2028',
               'text': 'あ' * 80,
             },
         ],
       });
       expect(said, hasLength(22));
       expect(said.last, '  … and 5 more');
-      expect(said.join(), isNot(contains('\x1b')));
+      expect(said.join(), isNot(matches('[\x1b\u202e\u2028]')));
       expect(said[1], endsWith('${'あ' * 60}…'));
       expect(droppedSummary({}), isEmpty);
     });

@@ -573,6 +573,11 @@ void main() {
     expect(ruled['area'], ['JP-28', 'JP-27']);
     expect((ruled['suggestions'] as Map)['ja'], hasLength(2));
     expect(ruled['passages'], hasLength(1));
+    rules.writeAsStringSync('{"end_marker": "地震"}');
+    r = await run([...args, '--force', '--rules', rules.path]);
+    expect(r.exitCode, 1);
+    expect(r.stderr, contains('end_marker "地震": '));
+    expect(r.stderr, contains('No passages left'));
     rules.writeAsStringSync('{"end": "x"}');
     r = await run([...args, '--force', '--rules', rules.path]);
     expect(r.exitCode, 1);

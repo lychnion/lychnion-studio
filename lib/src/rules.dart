@@ -27,7 +27,8 @@ class SiteRules {
   final Set<String> dropLines;
 
   /// The first line (or heading) that contains this goes, with everything
-  /// after it.
+  /// after it. As in lychnion-data, a fixed line that many sites repeat
+  /// ([isFurniture]) does not count, unless the marker is all of it.
   final String? endMarker;
 
   /// The rules in [text], the content of a rules file. Throws a
@@ -112,12 +113,14 @@ RuledPage ruledPassages(String text, SiteRules rules) {
   final dropped = <Dropped>[];
   final usedHeadings = <String>{};
   final usedLines = <String>{};
-  // The rules see the page furniture too ("ページの先頭へ" is a good marker).
+  // Rules can name page furniture too: "ページの先頭へ" is a good end marker.
   var lines = cleanLines(text, keepFurniture: true);
   final marker = rules.endMarker;
   final end = marker == null
       ? -1
-      : lines.indexWhere((l) => oneLine(l).contains(marker));
+      : lines.indexWhere(
+          (l) => isFurniture(l) ? l == marker : oneLine(l).contains(marker),
+        );
   if (end >= 0) {
     dropped.add((
       why: 'end_marker "$marker"',

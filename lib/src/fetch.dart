@@ -20,6 +20,14 @@ class PageError implements Exception {
 /// file. [pdf] has the text of a PDF by pages; its [text] is empty.
 typedef Page = ({String text, bool isHtml, String url, PdfText? pdf});
 
+/// [url] without a user name or password in it.
+String publicUrl(String url) {
+  final u = Uri.tryParse(url);
+  return u == null || u.userInfo.isEmpty
+      ? url
+      : u.replace(userInfo: '').toString();
+}
+
 /// Reads [source]: a saved file when one exists at that path, else an
 /// http(s) address, within [timeout] in all. Only web pages and plain
 /// text in UTF-8, Shift_JIS or EUC-JP, and PDFs (read within [pdfLimits],
@@ -34,6 +42,8 @@ Future<Page> readPage(
   final uri = Uri.tryParse(source);
   final web = uri != null && (uri.isScheme('http') || uri.isScheme('https'));
   if (!web) return _readFile(source, pdfLimits);
+  // For messages: they end up in logs and bug reports.
+  final shown = publicUrl(source);
   final client = HttpClient()
     ..connectionTimeout = timeout
     ..userAgent = 'lychnion-studio';
@@ -42,30 +52,30 @@ Future<Page> readPage(
   try {
     // One deadline for everything: a server sending a byte now and then
     // cannot hold the tool.
-    (bytes, type) = await _fetch(client, uri, source).timeout(
+    (bytes, type) = await _fetch(client, uri, shown).timeout(
       timeout,
       onTimeout: () =>
-          throw PageError('$source: not read within ${timeout.inSeconds} s'),
+          throw PageError('$shown: not read within ${timeout.inSeconds} s'),
     );
   } on SocketException catch (e) {
-    throw PageError('$source: ${e.message}');
+    throw PageError('$shown: ${e.message}');
   } on HttpException catch (e) {
-    throw PageError('$source: ${e.message}');
+    throw PageError('$shown: ${e.message}');
   } on ArgumentError {
     // An address without a host, here or in a redirect.
-    throw PageError('$source: not the address of a web page');
+    throw PageError('$shown: not the address of a web page');
   } finally {
     client.close(force: true);
   }
   if (_kind(type) == 'application/pdf' || looksLikePdf(bytes)) {
-    return _pdf(bytes, source, source, pdfLimits);
+    return _pdf(bytes, shown, source, pdfLimits);
   }
   if (_kind(type) == _unnamed) {
-    throw PageError('$source: not a web page or PDF ($_unnamed)');
+    throw PageError('$shown: not a web page or PDF ($_unnamed)');
   }
   final isHtml = _isHtml(type);
   return (
-    text: _text(bytes, source, header: type?.charset, isHtml: isHtml),
+    text: _text(bytes, shown, header: type?.charset, isHtml: isHtml),
     isHtml: isHtml,
     url: source,
     pdf: null,
@@ -154,7 +164,8 @@ Future<HttpClientResponse> _get(
       throw PageError('$source: redirected without a usable address');
     }
     var next = at.resolveUri(ref);
-    if (!next.isScheme('http') && !next.isScheme('https')) {
+    if (!next.isScheme('http') && !next.isScheme('https') ||
+        next.host.isEmpty) {
       throw PageError(
         '$source: redirected to an address that is not a web page',
       );
@@ -162,7 +173,7 @@ Future<HttpClientResponse> _get(
     if (at.isScheme('https') && !next.isScheme('https')) {
       throw PageError(
         '$source: redirected from https to http '
-        '(${next.replace(userInfo: '')}), where anyone on the way can change '
+        '(${publicUrl('$next')}), where anyone on the way can change '
         'the page. Give the https address of the page itself, or save the '
         'page in the browser and give the file.',
       );

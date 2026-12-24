@@ -19,4 +19,4 @@ export 'src/draft.dart';
 export 'src/extract.dart';
 export 'src/fetch.dart';
 export 'src/pdf.dart' show PdfLimits, PdfPageText, PdfProblem, PdfText, readPdf;
-export 'src/rules.dart' show SiteRules;
+export 'src/rules.dart' show RuledPage, SiteRules, ruledPassages;

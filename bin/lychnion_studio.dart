@@ -116,11 +116,18 @@ Future<int> _run(List<String> args) async {
       }
       final n = (draft['passages'] as List).length;
       if (n == 0) {
-        _sayDropped(draft, warnings);
+        // No draft to look it up in: say more of it here.
+        _sayDropped(draft, warnings, max: 200);
         stderr.writeln(
-          'No passages found: everything was left out, or the pages need a '
-          'browser to show their text. Then copy the text into a UTF-8 text file and give that file '
-          'instead (see docs/publishing.md). Nothing was written.',
+          draft['dropped'] == null
+              ? 'No passages found: the pages may need a browser to show their '
+                    'text. Copy the text into a UTF-8 text file and give that '
+                    'file instead (see docs/publishing.md). Nothing was '
+                    'written.'
+              : 'No passages left: everything found was left out, for the '
+                    'reasons above. Check your rules, and whether the pages '
+                    'need a browser to show their text (see '
+                    'docs/publishing.md). Nothing was written.',
         );
         return 1;
       }
@@ -240,8 +247,9 @@ void _sayDropped(
   Map<String, Object?> draft,
   List<String> warnings, {
   String? out,
+  int max = 20,
 }) {
-  final dropped = droppedSummary(draft);
+  final dropped = droppedSummary(draft, max: max);
   if (dropped.isNotEmpty) {
     stderr.writeln(
       'Left out${out == null ? '' : ' (all of it is under "dropped" in $out; '

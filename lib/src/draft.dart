@@ -70,14 +70,6 @@ Map<String, List<String>> defaultNotice(
   };
 }
 
-/// [url] without a user name or password in it.
-String _publicUrl(String url) {
-  final u = Uri.tryParse(url);
-  return u == null || u.userInfo.isEmpty
-      ? url
-      : u.replace(userInfo: '').toString();
-}
-
 /// Fetches [sources] (addresses or saved files) and makes a draft guide
 /// from them: one source per page, its passages in order. A saved file's
 /// address is left empty: the publisher fills in the page's web address.
@@ -131,8 +123,9 @@ Future<Map<String, Object?>> makeDraft({
   final ruled = <(String, RuledPage)>[];
   final srcs = <Map<String, Object?>>[];
   final rows = <Map<String, Object?>>[];
-  for (final (i, s) in sources.indexed) {
-    final page = await read(s);
+  for (final (i, given) in sources.indexed) {
+    final page = await read(given);
+    final s = publicUrl(given);
     // Unique beyond this guide: the app merges the sources of all guides.
     final sid = '$id/s${i + 1}';
     final pdf = page.pdf;
@@ -147,7 +140,7 @@ Future<Map<String, Object?>> makeDraft({
       'id': sid,
       'title': text.title,
       'publisher': publisher,
-      'url': web ? _publicUrl(page.url) : '',
+      'url': web ? publicUrl(page.url) : '',
       // The publisher's own pages: no licence question, they decide.
       'licence': '© $publisher',
       'attribution': publisher,
@@ -259,11 +252,18 @@ String _short(String text, int max) {
   return printable(chars.length > max ? '$cut…' : cut);
 }
 
-/// [text] without control characters, which could change what a terminal
-/// shows.
-String printable(String text) => String.fromCharCodes([
-  for (final c in text.runes) c < 0x20 || c >= 0x7f && c < 0xa0 ? 0x20 : c,
-]);
+/// [text] without control characters, line separators and signs that turn
+/// the direction of writing, which could change what a terminal shows.
+String printable(String text) =>
+    String.fromCharCodes([for (final c in text.runes) _steers(c) ? 0x20 : c]);
+
+bool _steers(int c) =>
+    c < 0x20 ||
+    c >= 0x7f && c < 0xa0 ||
+    c == 0x61c ||
+    c >= 0x200e && c <= 0x200f ||
+    c >= 0x2028 && c <= 0x202e ||
+    c >= 0x2066 && c <= 0x2069;
 
 /// The app reads at most this many characters of one entry in a guide's
 /// meta table (PackageLimits.metaValue).

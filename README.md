@@ -16,8 +16,8 @@ dart run bin/lychnion_studio.dart check build/jp.city.example.bousai.sqlite
   `.pdf` files) and writes `draft.json`: the guide's name, notice, sources and
   passages. Review and edit it. Pages can be in UTF-8, Shift_JIS or
   EUC-JP. PDFs need real text: scans are refused, there is no OCR.
-  What it leaves out (short passages, and what your own rules for your
-  site drop) is listed in the draft too.
+  Short passages it leaves out, and what your own rules for your site
+  drop, are listed in the draft too.
 - `build` writes `build/<id>.sqlite` in the format the app reads, and
   checks it.
 - `check` opens a guide file as the app does.
