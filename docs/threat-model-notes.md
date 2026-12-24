@@ -6,7 +6,7 @@ contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
-not filed.
+not filed. File and line numbers are those of commit `5513e21`.
 
 ## How the first version was made (2026-12-16)
 
@@ -70,6 +70,41 @@ not filed.
   routing table is producer-side and not committed (`.threat-model/` is
   ignored).
 
+## The PDF revision (2026-12-24)
+
+- Bound to `5513e21`, the merge of PR #24 (issue #3: `draft` reads PDFs).
+  This was one of the changes listed in §1.16. The whole difference since
+  `a0760a4` was looked at: also the Japanese encodings (#2), the id rule
+  (#17), lost characters and the key guide (#11). The model already had
+  these; only line numbers and small wording changed for them.
+- The PDF reader is a family of its own, `pdf`, with three properties
+  (`pdf-limits`, `pdf-hidden-dropped`, `pdf-no-silent-loss`), four
+  disclaimers and one known non-finding. The rulings of 2026-12-16 are
+  unchanged.
+- The claims rest on the README ("PDFs are untrusted input"),
+  `docs/publishing.md` (step 1, "PDFs") and comments in `lib/src/pdf*.dart`.
+  What none of them says became Q21 to Q24. The maintainer accepted all
+  four proposed answers on 2026-12-24, so the model is accepted again, with
+  no inferred or assumption tag left.
+- Tried with small PDFs made for it: white, fully transparent and tiny
+  text, zero-width and direction-changing characters, a font table that
+  names other characters than the page shows, and a title only in the
+  properties all reach the draft, and `draft` names no page (issues 20 and
+  21). A part of 3 GB packed twice (a file of 6 KB) was stopped by the
+  memory limit after about 2 s. An action with a script did nothing.
+- `pdf_cos` 16.6.0: its source imports no `dart:io`, so it cannot open files
+  or connections itself. It unpacks through the package `archive`
+  4.8.0, whose source can open files by a path its caller gives. `pdf_cos`
+  gives it only bytes in memory (`filters/zlib_inflate_io.dart`,
+  `builder.dart` and `compactor.dart` were read for this; the rest of
+  `archive` was only searched for such calls).
+- Checks run: `dart analyze` and `dart test` (87 tests pass) on macOS. The
+  validator passes with the same warning about length (about 12,700 words).
+  Each file and line number was compared by a script with the line it
+  named at `a0760a4`.
+- Ruleset 29688763 was read again with `gh api`: not changed since
+  2026-12-16.
+
 To regenerate the companions after editing the prose: rebuild
 `threat-model.yaml` from the prose tables, run the plugin's `export_json.py`,
 complete `description` and `trust_boundaries` in the JSON from §1.4, then
@@ -87,7 +122,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 1. **Ids `NUL`, `CON` and ids ending in a dot were accepted** (confirmed by
    running `draft --id NUL` and `--id x.`; low; `draft-shape-before-build`;
    filed as #17).
-   The studio's id rule (`lib/src/draft.dart:16`) was the app's older
+   The studio's id rule (now `lib/src/draft.dart:18`) was the app's older
    record rule. On Windows, `build` writes `NUL.sqlite`, a device name, and
    an id ending in a dot loses the dot in the file name. The app's record
    rule now refuses both, so the desktop app would refuse to sign; the harm
@@ -102,7 +137,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
    hidden with `style="display:none"`, by a CSS class or off screen, text
    in `textarea`, and zero-width (U+200B) and direction-changing characters
    (U+202E, U+202C) all reach a passage. Only the `hidden` attribute and
-   `aria-hidden="true"` are honoured (`lib/src/extract.dart:166`). The
+   `aria-hidden="true"` are honoured (`lib/src/extract.dart:167`). The
    `pageText` doc comment said "without menus, scripts and hidden text",
    which read as more than that; it is corrected in this pull request
    (Q7, comment only), and `docs/publishing.md` "Review" now warns about
@@ -113,8 +148,8 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
    control characters.
 3. **A redirect from https to http is followed** (confirmed by reading;
    medium; `fetched-page-integrity`). `HttpClient` follows redirects with
-   its defaults (`lib/src/fetch.dart:31`); only non-web schemes are
-   refused (`lib/src/fetch.dart:46`). Already on #8.
+   its defaults (`lib/src/fetch.dart:37`); only non-web schemes are
+   refused (`lib/src/fetch.dart:54`). Already on #8.
 4. **Redirects and addresses may reach private hosts** (confirmed by
    reading; low; `outbound-request-reach`). A page can redirect `draft` to
    `localhost`, a router or a cloud metadata address, and the text of the
@@ -123,25 +158,25 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
    Fix, if wanted: refuse redirects to private and loopback addresses.
 5. **Query strings and fragments are published** (confirmed by reading;
    medium; `url-query-published`). `_publicUrl` removes only a user name
-   and password (`lib/src/draft.dart:49`). A session token in the query
+   and password (`lib/src/draft.dart:73`). A session token in the query
    goes into the guide and is shown to every reader. Fix: warn in `draft`
    when an address has a query string, and say it in `docs/publishing.md`.
 6. **Credentials are printed in error lines** (confirmed by reading; low;
    `terminal-output-redaction`). Errors repeat the address as typed,
-   user name and password included (`lib/src/fetch.dart:43`,
-   `lib/src/fetch.dart:85`, printed at `bin/lychnion_studio.dart:81`), and
+   user name and password included (`lib/src/fetch.dart:51`,
+   `lib/src/fetch.dart:140`, printed at `bin/lychnion_studio.dart:85`), and
    a `SocketException` message may repeat the host and address again.
    Fix: print the address through `_publicUrl`.
 7. **The source address is the one typed, not the one read** (confirmed by
-   reading; low; `fetched-page-integrity`). `_fetch` returns
-   `url: source` (`lib/src/fetch.dart:110`), so after a redirect the guide
+   reading; low; `fetched-page-integrity`). `readPage`
+   returns `url: source` (`lib/src/fetch.dart:70`), so after a redirect the guide
    links to the first address while its text came from another. Fix: say
    so in the draft, or keep the final address for review.
 8. **`check` does not check source addresses** (confirmed by reading the
    pinned `lychnion_guide`; low; `check-means-safe`). A guide with a
    `javascript:` or `file:` source address passes `check`; `build` refuses
    it only because `draftProblems` checks drafts
-   (`lib/src/draft.dart:175`). The app's `source-label-destination`
+   (`lib/src/draft.dart:323`). The app's `source-label-destination`
    property covers what phones do with it. Fix belongs in
    `lychnion_guide` (app repository).
 9. **`check` opens files without `trusted_schema=OFF`** (suspected; low;
@@ -152,7 +187,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 10. **Requests go through a proxy named in the environment** (confirmed
     by reading and reproduced; was medium, now ruled deliberate;
     §1.5; a proxy changing `http://` pages is `fetched-page-integrity`).
-    `HttpClient` is created without `findProxy` (`lib/src/fetch.dart:31`),
+    `HttpClient` is created without `findProxy` (`lib/src/fetch.dart:37`),
     so the default reads `http_proxy`, `https_proxy` and `no_proxy` (also
     in capitals). A proxy left set on the publisher's computer, or set by
     other software, sees every address read, and for `http://` pages can
@@ -164,29 +199,31 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 11. **`HTTPS://` in capitals gives an empty source address** (confirmed by
     reading; low; `draft-defaults`). `readPage` accepts the scheme in any
     case, but `makeDraft` checks with a case-sensitive `startsWith`
-    (`lib/src/draft.dart:86`), so the address is left empty as for a saved
+    (`lib/src/draft.dart:118`), so the address is left empty as for a saved
     file. `build` then refuses the draft until it is filled in.
 12. **`readPage` doc comment has the order wrong** (confirmed; doc).
-    It says a saved file is tried first (`lib/src/fetch.dart:20`); the code
-    tries an http(s) address first (`lib/src/fetch.dart:29`).
+    It says a saved file is tried first (`lib/src/fetch.dart:23`); the code
+    tries an http(s) address first (`lib/src/fetch.dart:35`).
 13. **`draft.json.new` can be left behind** (confirmed by reading; low;
     `draft-not-replaced`). If the rename fails
-    (`bin/lychnion_studio.dart:106`), the `.new` file stays and is not in
+    (`bin/lychnion_studio.dart:110`), the `.new` file stays and is not in
     `.gitignore`.
 14. **A response without a `Content-Type` is read as HTML** (confirmed by
-    reading; low; `fetch-limits`). `lib/src/fetch.dart:88` treats a
-    missing type as `text/html`, so a PDF or image sent without a type is
-    decoded as text and refused only if its bytes do not fit the character
-    set (UTF-8, unless it names Shift_JIS or EUC-JP). The model
-    now says "when the server sends a type".
+    running; low; `fetch-limits`). Partly solved with PR #24: a body that
+    starts with `%PDF-` is now read as a PDF, whatever accepted type or no
+    type comes with it (`lib/src/fetch.dart:60`). Anything else without a
+    type is still taken for HTML (`lib/src/fetch.dart:79`). Most pictures
+    and other files are refused, because they hold bytes that are not text,
+    but a file of plain characters, or a PDF with something before its
+    `%PDF-`, is read as text. The model says so.
 15. **A kept passage can be longer than 420 characters** (confirmed by
     reading; low; `deep-pages-no-crash` wording). A short closing piece is
-    joined to the passage before it (`lib/src/extract.dart:289`), so the
+    joined to the passage before it (`lib/src/extract.dart:294`), so the
     joined passage can pass 420 characters. The model now says so; a limit
     after joining would keep passages within the app's expectations.
 16. **No test for the 5 MB limit while reading** (confirmed; test gap;
     `fetch-limits`). Tests cover `Content-Length` but not the streaming cap
-    (`lib/src/fetch.dart:104`) or a compressed body that grows past it.
+    (`lib/src/fetch.dart:154`) or a compressed body that grows past it.
 17. **`main` had no branch protection or required checks** (confirmed with
     `gh api`; medium; `main-review-enforcement`). Resolved on 2026-12-16:
     ruleset 29688763 "main: pull request and CI" requires a pull request
@@ -209,6 +246,56 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     passphrase leaked together; a revocation you did not make; and
     `publisher/keys.json` not being in the backup, so a restore loses
     earlier statements. Fixed: the guide now has these steps.
+
+### PDFs
+
+20. **Transparent and tiny text of a PDF reaches the draft without a note**
+    (confirmed by running; medium; `pdf-text-as-drawn`, Q21). Only text
+    drawn in the invisible mode is dropped (`lib/src/pdf_page.dart:570`).
+    The strength a PDF sets for its drawing (`ca`) is used only to decide
+    whether a box hides text. `docs/publishing.md` warns about white text
+    on white, not about these. Possible hardening: name the pages with text
+    that is fully transparent or far smaller than the rest.
+21. **A PDF can show one text and hand over another** (confirmed by
+    running; medium; `pdf-text-as-drawn`, Q21). The characters come from
+    the font's own table in the PDF, and the shapes are never looked at.
+    The title of a source can come from the PDF's properties, which no page
+    shows (`lib/src/pdf.dart:457`). Zero-width and direction-changing
+    characters stay, as for web pages (issue 2). Only comparing the draft
+    with the PDF finds this; `docs/publishing.md` could say so.
+
+22. **Lines of a table cell are joined silently in cells with sentences**
+    (confirmed by running; medium, a shelter name can be wrong;
+    `pdf-no-silent-loss`, a claimed property that is not fully kept). When
+    a cell holds `、` or `。` and a line fills the cell, the next line is
+    joined to it, and no page is named (`lib/src/pdf_layout.dart:262`). (A name
+    written downwards beside ruled rows is joined on purpose.) The pull request #25
+    changes this; it was open and not merged on 2026-12-24, and this model
+    does not describe it.
+23. **A cut part packed in two ways is not noticed** (confirmed by running;
+    low; `pdf-no-silent-loss`, not fully kept). The check for a part that
+    ends too early looks only at parts packed once with Flate in files that
+    are not encrypted (`lib/src/pdf_page.dart:268`). A page packed with
+    ASCIIHex and Flate and cut at two thirds lost half of its lines and was
+    not named. From reading: the same holds for encrypted files.
+24. **Text covered in other ways than by one upright box stays without a
+    note** (confirmed by running; low; `pdf-text-as-drawn`, Q21). Turned
+    boxes and pictures, polygons, overlapping boxes, boxes drawn in
+    one path with other straight-line shapes or inside a clip that is not a box, shadings, inline
+    and masked pictures, almost opaque boxes and shapes, clips that are not
+    a box, and layers with a visibility expression (`lib/src/pdf_page.dart:751`).
+    `docs/publishing.md` says that text cut off or under a box or picture is
+    left out: narrow the sentence (accepted with Q21, not done yet, because
+    pull request #25 edits the same sentence), and possibly name these pages.
+25. **Small silent losses in PDFs** (confirmed by running; low; outside
+    `pdf-no-silent-loss` as worded). The fixed lines of web sites (`印刷`,
+    `関連リンク`) are dropped from PDFs too (`lib/src/draft.dart:171`); text in
+    fill patterns is lost; a watermark note or a list field with several
+    chosen values is not named (`lib/src/pdf_page.dart:786`); a table
+    without ruled lines that is drawn column by column is not named; a font
+    with one-byte codes that names no encoding is read as plain letters,
+    unless it is in the file and marked as symbolic, is made of drawings
+    (Type 3) or is a symbol font (`lib/src/pdf_font.dart:97`), while the README says "never a guess".
 
 ## What the app model may want to change
 
