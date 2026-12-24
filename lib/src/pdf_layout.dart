@@ -51,6 +51,7 @@ PageLines layOut(PageContent page) {
     }
     cellOf.add(cell);
   }
+  final unclear = grid.unclear;
   // The cells whose sides go through words, and how often.
   Map<_Cell, int> cuts() {
     final cut = <_Cell, int>{};
@@ -133,6 +134,7 @@ PageLines layOut(PageContent page) {
         wrong.isNotEmpty ||
         tables.length < all.length ||
         tables.any(_overRows) ||
+        unclear && tables.isNotEmpty ||
         _beside(tables, glyphs, tableOf, cellOf) ||
         rowsOnly,
     stacked: tableOf.keys.any((c) => c.lines.length > 1 && !c.downwards),
@@ -227,7 +229,7 @@ bool _inRows(List<_Line> lines, _Grid grid) {
 }
 
 /// The lines of [grid] under or through words: as long as the words, and not
-/// drawn up to an upright line.
+/// meeting an upright line.
 Set<Rule> _underlines(_Grid grid, List<Glyph> glyphs) {
   final rows = <int, List<Glyph>>{};
   for (final g in glyphs) {
@@ -241,7 +243,8 @@ Set<Rule> _underlines(_Grid grid, List<Glyph> glyphs) {
         (v) =>
             v.from < r.at + 1 &&
             v.to > r.at - 1 &&
-            ((v.at - r.from).abs() < 1 || (v.at - r.to).abs() < 1),
+            v.at > r.from - 1 &&
+            v.at < r.to + 1,
       ))
         if ([
               for (var k = r.at ~/ 10 - 2; k <= r.at ~/ 10 + 2; k++)
@@ -446,6 +449,9 @@ class _Grid {
   final List<Rule> horizontal;
   final List<Rule> verticals;
 
+  /// Whether [cellAt] found a line that may or may not be the edge of a cell.
+  bool unclear = false;
+
   /// Lines that lie on each other or continue each other as one, sorted.
   /// Dots and dashes of one line may stand [dashes] apart. Not for upright
   /// lines: strokes in the rows of a table would join.
@@ -514,22 +520,36 @@ class _Grid {
     while (right > 0 && verticals[right - 1].at == verticals[right].at) {
       right--;
     }
-    bool short(Rule r) =>
-        left >= 0 && r.from > verticals[left].at + 5 ||
-        right >= 0 && r.to < verticals[right].at - 5;
-    // A line shorter than the cell is not its edge: a line under some words,
-    // or the edge of an arrow. Then the edge is further away. The sides stay:
-    // a longer cell could reach over the next column.
+    final start = left < 0 ? null : verticals[left].at;
+    final end = right < 0 ? null : verticals[right].at;
+    // Whether a line reaches the sides, null if it is an open question.
+    bool? edge(Rule r) {
+      final before = start == null ? 0.0 : math.max(0.0, r.from - start);
+      final after = end == null ? 0.0 : math.max(0.0, end - r.to);
+      if (before <= 5 && after <= 5) return true;
+      final inside =
+          (start == null || r.from > start - 1) &&
+          (end == null || r.to < end + 1);
+      final gaps = before + after;
+      if (inside && gaps > 0.2 * (r.to - r.from + gaps)) return false;
+      return start == null || end == null ? true : null;
+    }
+
+    // A line much shorter than the cell is not its edge: a line under some
+    // words. Then the edge is further away. One that nearly fills the cell, or
+    // goes on in the next column, may be the line between two rows: no cell.
+    // The sides stay: a longer cell could reach over the next column.
     for (var tries = 0; tries < 10; tries++) {
-      final (above, below) = (
-        short(horizontal[top]),
-        short(horizontal[bottom]),
-      );
-      if (!above && !below) {
+      final (above, below) = (edge(horizontal[top]), edge(horizontal[bottom]));
+      if (above == null || below == null) {
+        unclear = true;
+        return null;
+      }
+      if (above && below) {
         return _Cell(top, bottom, left, right, this, stretched: tries > 0);
       }
-      if (above) top = next(top, 1);
-      if (below) bottom = next(bottom, -1);
+      if (!above) top = next(top, 1);
+      if (!below) bottom = next(bottom, -1);
       if (bottom < 0 || top >= horizontal.length) return null;
     }
     return null;

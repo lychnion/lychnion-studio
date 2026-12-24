@@ -1077,20 +1077,125 @@ void main() {
         at(55, 650, '南小学校') + at(185, 650, '北小学校') + at(305, 650, '119'),
       ]);
       expect(text.pages.single.lines, [
-        '東小学校 / 南小学校 | 西小学校 / 北小学校 | 111 / 119',
+        '東小学校 | 西小学校 | 111',
+        '南小学校 | 北小学校 | 119',
       ]);
-      expect(text.notes.single, contains('several rows'));
-      // A line that is an edge for one cell and too short for the next.
+      // The same upright line in pieces beside a cell with a short line.
       text = await read([
-        for (final y in [700, 640]) rule(50, y, 350, y),
-        rule(56, 670, 350, 670),
-        for (final x in [50, 300, 350]) rule(x, 640, x, 700),
-        rule(180, 640, 180, 670),
-        at(305, 680, '電話'),
-        at(55, 650, '東小学校') + at(185, 650, '西小学校') + at(305, 650, '119'),
+        for (final y in [700, 600]) rule(50, y, 350, y),
+        for (final x in [50, 350]) rule(x, 600, x, 700),
+        rule(200, 600, 200, 658) + rule(200, 664, 200, 700),
+        rule(55, 661, 140, 661) + rule(210, 661, 260, 661),
+        at(55, 680, '中央小学校') + at(55, 640, '体育館'),
+        at(215, 680, '111') + at(215, 640, '112'),
       ]);
-      expect(text.pages.single.lines, contains('東小学校 | 西小学校 | 119'));
-      expect(text.notes.single, contains('columns or a table'));
+      expect(text.pages.single.lines, ['中央小学校 / 体育館 | 111 / 112']);
+      // A line that is an edge for one cell and too short for the next: the
+      // name can be in the wrong rows or in none, and the page is named.
+      for (final (line, name) in [
+        (rule(56, 670, 350, 670), '東小学校'),
+        (
+          rule(60, 670, 140, 670) + rule(180, 670, 350, 670),
+          '東小学校 | 西小学校 | 119',
+        ),
+      ]) {
+        text = await read([
+          for (final y in [700, 640]) rule(50, y, 350, y),
+          line,
+          for (final x in [50, 300, 350]) rule(x, 640, x, 700),
+          rule(180, 640, 180, 670),
+          at(305, 680, '電話'),
+          at(55, 650, '東小学校') + at(185, 650, '西小学校') + at(305, 650, '119'),
+        ]);
+        expect(text.pages.single.lines, contains(name));
+        expect(text.notes.single, contains('columns or a table'));
+      }
+    });
+
+    test('a line that may divide rows is not passed over', () async {
+      const names = ['東小学校', '西小学校', '南小学校'];
+      final text = [
+        at(55, 680, '避難所') + at(205, 680, '電話'),
+        for (final (i, n) in names.indexed)
+          at(55, 650 - 30 * i, n) + at(205, 650 - 30 * i, '11$i'),
+      ].join();
+      final rows = [
+        '避難所 | 電話',
+        for (final (i, n) in names.indexed) '$n | 11$i',
+      ];
+      // Lines between the rows from [from] to [to].
+      String lines(num from, num to) => [
+        for (final y in [670, 640, 610]) rule(from, y, to, y),
+      ].join();
+      String box(List<num> xs) => [
+        for (final y in [700, 580]) rule(xs.first, y, xs.last, y),
+        for (final x in xs) rule(x, 580, x, 700),
+      ].join();
+      for (final (reason, drawn, named) in [
+        (
+          'a frame around a table without outer sides',
+          '30 400 540 370 re S\n${lines(50, 350)}${rule(50, 700, 350, 700)}'
+              '${rule(50, 580, 350, 580)}${rule(200, 580, 200, 700)}',
+          true,
+        ),
+        (
+          'lines short at both ends',
+          box([50, 200, 350]) + lines(56, 344),
+          true,
+        ),
+        (
+          'the same in each cell',
+          box([50, 200, 350]) + lines(60, 190) + lines(210, 340),
+          true,
+        ),
+        (
+          'a line as long as the text of its row',
+          rule(55, 700, 220, 700) +
+              rule(55, 580, 220, 580) +
+              rule(200, 580, 200, 700) +
+              [
+                for (final y in [677, 647, 617]) rule(55, y, 220, y),
+              ].join(),
+          false,
+        ),
+      ]) {
+        final pdf = await readPdf(pdfPages([drawn + text]));
+        expect(pdf.pages.single.lines, rows, reason: reason);
+        expect(
+          pdf.notes,
+          named ? [contains('columns or a table')] : isEmpty,
+          reason: reason,
+        );
+      }
+      // A line that starts in one column and goes on in the next.
+      final half = await readPdf(
+        pdfPages([
+          '${box([50, 200, 350])}${rule(120, 640, 350, 640)}'
+              '${at(125, 680, '東小学校')}${at(205, 680, '111')}'
+              '${at(125, 600, '西小学校')}${at(205, 600, '112')}',
+        ]),
+      );
+      expect(half.pages.single.lines, ['東小学校 | 111', '西小学校 | 112']);
+      // No outer sides, and a line that nearly reaches the middle.
+      final open = await readPdf(
+        pdfPages([
+          '${rule(50, 700, 350, 700)}${rule(50, 580, 350, 580)}'
+              '${rule(200, 580, 200, 700)}'
+              '${rule(50, 640, 190, 640)}${rule(210, 640, 350, 640)}'
+              '${at(55, 680, '東小学校')}${at(215, 680, '111')}'
+              '${at(55, 600, '西小学校')}${at(215, 600, '112')}',
+        ]),
+      );
+      expect(open.pages.single.lines, ['東小学校 | 111', '西小学校 | 112']);
+      expect(open.notes, isEmpty);
+      // Rows filled in different columns are not made one.
+      final two = await readPdf(
+        pdfPages([
+          '${box([50, 200, 350])}${rule(56, 640, 344, 640)}'
+              '${at(55, 680, '東小学校')}${at(205, 600, '西小学校は閉鎖')}',
+        ]),
+      );
+      expect(two.pages.single.lines, ['東小学校', '西小学校は閉鎖']);
     });
 
     test('an edge beyond a shorter line does not cut a word', () async {
@@ -1099,7 +1204,8 @@ void main() {
           [
             for (final y in [700, 600]) rule(50, y, 350, y),
             for (final x in [50, 200, 350]) rule(x, 600, x, 700),
-            rule(55, 650, 150, 650),
+            // Not under the first character.
+            rule(70, 650, 150, 650),
             at(55, 680, '東小学校'),
             at(205, 680, '１２０人'),
             at(160, 620, '市役所の電話番号'),
