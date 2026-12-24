@@ -715,7 +715,7 @@ List<String> _paragraphs(
 }
 
 /// Text in brackets: a note to an entry can be a sentence.
-final _brackets = RegExp('[（(「『【〔][^）)」』】〕]*[）)」』】〕]');
+final _brackets = RegExp('[（(「『【〔][^（(「『【〔）)」』】〕]*[）)」』】〕]');
 final _hiragana = RegExp('[ぁ-ん]');
 
 /// Whether [text] reads like a sentence: a quarter of it is hiragana. Names

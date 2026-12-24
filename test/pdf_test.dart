@@ -851,6 +851,11 @@ void main() {
             'くわしくは市役所で聞いてください。',
           ],
         ),
+        (
+          'lines shorter than on a printed page',
+          [for (final l in paragraph.take(3)) l.substring(0, 27), end],
+        ),
+        ('a comma after a short entry', ['水と食べ物と電灯、', '薬と現金']),
         ('no end of the sentence', [first, second, third, '心です']),
         ('the end after a gap', [first, second, third, '', end]),
         (
@@ -872,6 +877,10 @@ void main() {
             if (r.isNotEmpty) r,
         ], reason: reason);
       }
+
+      // Lines below one that is longer: only the last two can be a sentence.
+      final [a, b, c] = [for (final l in paragraph.take(3)) l.substring(0, 32)];
+      expect(await read([first, b, c, end, '', a]), [first, b, '$c$end', a]);
 
       // Entries beside a paragraph, which is still joined.
       final rest = [second, third, end].join();
