@@ -94,13 +94,13 @@ The commands below are the same on macOS and Windows.
      downwards, one kanji or kana in each line, beside more ruled rows than
      it has characters (a district and its shelters): it is joined. `draft`
      names the pages with either.
-   - Outside a table, a long line (more than 12 characters wide) can be
-     joined with the next one, as in a wrapped sentence. `draft` does
-     **not** name these places: in a list without thin ruled lines between
-     the entries (coloured rows or thick bars do not count), check that two
-     shelters did not become one. Lines of text with ruled lines around or
-     between them are never joined, so a sentence in a frame stays in
-     several lines.
+   - Outside a table, a long line (more than 12 kanji wide) can be joined
+     with the next one, as in a wrapped sentence. `draft` does **not** name
+     these places: in every list, check that two shelters were not joined
+     into one line. Only a thin line between the entries, or a box with
+     square corners made of thin lines around them, stops this. Coloured
+     rows, round corners and thick bars do not. A sentence in such a thin
+     box keeps its line breaks.
    - A table **without** ruled lines, or text in columns, cannot be read
      for certain. `draft` names those pages: check that every address
      and number is in the row of the right place.
@@ -110,11 +110,12 @@ The commands below are the same on macOS and Windows.
      be so.
    - Furigana, page numbers and text nobody can see are left out: drawn
      invisibly, on a layer that is off, outside the page, cut off by a
-     shape, under a plain box or picture, or only the outline of a shape in
-     which nothing is painted. `draft` names the pages with the last three.
-     Text under anything else (a round, slanted or see-through shape)
-     stays in the draft, and `draft` names only some of these pages. White
-     text on white is **not** noticed either: it stays in the draft.
+     rectangle, under a solid rectangle or a picture, or only the outline
+     of a shape in which nothing is painted. `draft` names the pages with
+     the last three. Text that is hidden in another way (by a round,
+     slanted or see-through shape) stays in the draft, and `draft` names
+     only some of these pages. `draft` never notices white text on white:
+     it stays in the draft.
    - Large pictures, notes, stamps and marks on top of a page, filled-in
      form fields and text on its side: `draft` names the pages, so you can type
      or move what is needed.
