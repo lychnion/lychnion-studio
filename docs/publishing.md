@@ -88,10 +88,9 @@ The commands below are the same on macOS and Windows.
    - A table with ruled lines becomes one line per row, with ` | `
      between the cells. A cell that spans several rows is repeated in
      each; an empty cell stays an empty place. ` / ` stands between the
-     lines of a cell unless the cells beside it show that they are one
-     text: without a ruled line between them they could be rows of their
-     own. `draft` names those pages. Delete the ` / ` where a name was only
-     wrapped, or people do not find it.
+     lines of a cell: they can be one wrapped name or two shelters, and the
+     PDF does not say which. `draft` names those pages. Delete the ` / `
+     where a name was only wrapped, or people do not find it.
    - A table **without** ruled lines, or text in columns, cannot be read
      for certain. `draft` names those pages: check that every address
      and number is in the row of the right place.

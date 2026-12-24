@@ -187,10 +187,10 @@ void main() {
       final text = await readPdf(pdfPages([_table]));
       expect(text.pages.single.lines, [
         '地区 | 避難所 | 電話 | 収容人数',
-        '中央 | みなと小学校体育館 | 000-111 | 350',
+        '中央 | みなと小学校 / 体育館 | 000-111 | 350',
         '中央 | 東公民館 |  | 80',
       ]);
-      expect(text.notes, isEmpty);
+      expect(text.notes.single, contains('several rows'));
     });
 
     test('ruled lines drawn as thin filled boxes', () async {
@@ -636,8 +636,10 @@ void main() {
         '取り消し',
         '透明のまま',
         '混ぜたまま',
+        // A pattern painted into the letters makes them visible.
+        '東',
       ]);
-      expect(text.notes, isEmpty);
+      expect(text.notes.single, contains('drawn over text'));
     });
 
     test('a page without text to see, and a round box on text', () async {
@@ -669,7 +671,7 @@ void main() {
       expect(text.notes.single, contains('drawn over text'));
     });
 
-    test('lines of a cell are only joined when it is sure', () async {
+    test('lines of a cell are never joined silently', () async {
       Future<PdfText> cells(List<(int, String)> a, List<(int, String)> b) =>
           readPdf(
             pdfPages([
@@ -694,10 +696,16 @@ void main() {
         '第一東部小学校体育館前広場 / 第二西部中学校体育館前広場 | 東町一丁目 / 西町三丁目',
       ]);
       expect(text.notes.single, contains('several rows'));
-      // The number stands between them: one row.
-      text = await cells([(660, '東小学校'), (640, '体育館')], [(650, '１２０人')]);
-      expect(text.pages.single.lines, ['東小学校体育館 | １２０人']);
-      expect(text.notes, isEmpty);
+      // The number stands between them: one school or two, nobody can tell.
+      text = await cells([(660, '東小学校'), (640, '西小学校')], [(650, '１２０人')]);
+      expect(text.pages.single.lines, ['東小学校 / 西小学校 | １２０人']);
+      expect(text.notes.single, contains('several rows'));
+      // Sentences go on in the next line.
+      text = await cells(
+        [(660, '大雨のとき、川の近くには行'), (640, 'かないでください。')],
+        [(650, '洪水')],
+      );
+      expect(text.pages.single.lines, ['大雨のとき、川の近くには行かないでください。 | 洪水']);
       // A district written downwards beside two ruled rows.
       expect(
         await linesOf(
@@ -752,7 +760,7 @@ void main() {
           ].join(),
         ]),
       );
-      expect(text.pages.single.lines, ['東小学校 | １２０ ３０', '西小学校 | ８０']);
+      expect(text.pages.single.lines, ['東小学校 | １２０ / ３０', '西小学校 | ８０']);
     });
 
     test('notes on top of a page and text on its side are named', () async {
@@ -885,12 +893,12 @@ void main() {
           (
             '2ページ',
             '地区 | 避難所 | 電話 | 収容人数\n'
-                '中央 | みなと小学校体育館 | 000-111 | 350\n'
+                '中央 | みなと小学校 / 体育館 | 000-111 | 350\n'
                 '中央 | 東公民館 | | 80',
           ),
         ],
       );
-      expect(notes, isEmpty);
+      expect(notes.single, contains('page 2: table cells'));
       expect(draftProblems(d), isEmpty);
     });
 

@@ -457,7 +457,7 @@ class PageReader {
           curve(n(2), n(3));
           (px, py) = (n(2), n(3));
         case 'h':
-          path.add((px, py, sx, sy));
+          if (px != sx || py != sy) path.add((px, py, sx, sy));
           (px, py) = (sx, sy);
         case 're':
           boxes.add((n(0), n(1), n(2), n(3)));
@@ -565,8 +565,9 @@ class PageReader {
     }
     // From 4 on the text also cuts off what follows, in its own shape.
     if (s.mode >= 4) s.clipIsBox = false;
-    // 3: invisible, 7: only cuts out a shape.
-    final seen = !hidden && s.mode != 3 && s.mode != 7;
+    // 7: only cuts out its shape; a pattern painted there makes it visible.
+    if (s.mode == 7 && !hidden) _out.maybeCovered = true;
+    final seen = !hidden && s.mode != 3;
     final start = PdfMatrix(
       s.size * s.scale,
       0,
@@ -709,7 +710,13 @@ class PageReader {
       if (boxes.isEmpty) _hide([?_boxOf(path)], s);
       return;
     }
-    if (boxes.length > 100) return;
+    if (boxes.length > 100) {
+      if (s.opaque) {
+        final around = _around(path, boxes, null, s.ctm)!;
+        _addCover(_both(around, s.clip), sure: false);
+      }
+      return;
+    }
     bool apart(int i, int j) {
       final a = _onPage(
         boxes[i].$1,

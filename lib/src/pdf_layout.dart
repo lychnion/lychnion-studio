@@ -252,7 +252,8 @@ class _Cell {
   @override
   int get hashCode => Object.hash(top, bottom, left, right);
 
-  /// Its lines can be rows of their own.
+  /// Its lines can be rows or items of their own. A wrapped name looks the
+  /// same, so nothing here tries to tell them apart.
   bool stacked = false;
 
   late final lines = _sortedLines(glyphs);
@@ -266,28 +267,17 @@ class _Cell {
       l.right > grid.verticals[right].at - 1.7 * l.size &&
       l.right - l.left > 10 * l.size;
 
-  /// Whether the cells [beside] this one show that its lines are one text
-  /// that wrapped: one has its text between two of them, or ruled rows
-  /// stand beside it (a district and its shelters), and none has text at the
-  /// height of one of them. A name written downwards, one character in each
-  /// line, beside ruled rows is always one text.
-  bool wrapped(Iterable<_Cell> beside) {
+  /// Whether this is a name written downwards, one character in each line,
+  /// with ruled rows [beside] it: a district and its shelters.
+  bool downwards(Iterable<_Cell> beside) {
+    if (lines.any((l) => l.text.runes.length > 1)) return false;
     // Two cells above each other.
     final first = <double, _Cell>{};
-    var spans = false;
     for (final o in beside) {
       final f = first.putIfAbsent(o.start, () => o);
-      spans = spans || f.lower >= o.upper - 1 || o.lower >= f.upper - 1;
+      if (f.lower >= o.upper - 1 || o.lower >= f.upper - 1) return true;
     }
-    if (spans && lines.every((l) => l.text.runes.length == 1)) return true;
-    var between = spans;
-    for (final o in beside) {
-      for (final k in o.lines) {
-        if (lines.any((l) => (k.y - l.y).abs() < 0.3 * l.size)) return false;
-        between = between || k.y < lines.first.y && k.y > lines.last.y;
-      }
-    }
-    return between;
+    return false;
   }
 
   late final String text = () {
@@ -435,7 +425,7 @@ List<List<_Cell>> _tables(Set<_Cell> cells) {
 Iterable<String> _rows(List<_Cell> table) sync* {
   for (final a in table) {
     if (a.lines.length < 2) continue;
-    a.stacked = !a.wrapped([
+    a.stacked = !a.downwards([
       for (final b in table)
         if (a != b &&
             math.min(a.upper, b.upper) - math.max(a.lower, b.lower) > 1)
