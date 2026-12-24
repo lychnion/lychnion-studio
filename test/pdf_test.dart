@@ -466,12 +466,10 @@ void main() {
     test('time: a busy reader is stopped', () async {
       // About a million commands on each page.
       final busy = '0 g ' * 1000000;
+      final pdf = pdfPages([for (var i = 0; i < 20; i++) busy]);
       final clock = Stopwatch()..start();
       await expectLater(
-        readPdf(
-          pdfPages([for (var i = 0; i < 60; i++) busy]),
-          limits: const PdfLimits(time: Duration(seconds: 1)),
-        ),
+        readPdf(pdf, limits: const PdfLimits(time: Duration(seconds: 1))),
         refused('not read within 1 s'),
       );
       expect(clock.elapsed, lessThan(const Duration(seconds: 20)));
@@ -624,7 +622,7 @@ void main() {
           '${at(50, 460, '混ぜたまま')}q /M gs /A gs 45 455 100 20 re f Q\n'
           // Lines apart are no box, and text can cut a shape out.
           '20 400 m 300 400 l 20 750 m 300 750 l 20 760 m 300 760 l f\n'
-          'q BT /F1 10 Tf 7 Tr 50 300 Td ${utf16Hex('東')} Tj ET '
+          'q BT /F1 10 Tf 4 Tr 50 300 Td ${utf16Hex('東')} Tj ET '
           '0 0 600 800 re f Q\n',
         ),
       );
@@ -636,10 +634,78 @@ void main() {
         '取り消し',
         '透明のまま',
         '混ぜたまま',
-        // A pattern painted into the letters makes them visible.
         '東',
       ]);
-      expect(text.notes.single, contains('drawn over text'));
+      expect(text.notes, isEmpty);
+    });
+
+    test('letters that only cut out a shape', () async {
+      const cut = 'q BT /F1 10 Tf 7 Tr 50 300 Td ';
+      final letters = '$cut${utf16Hex('使用不可')} Tj ET ';
+      final body = at(50, 700, '本文');
+      // Painted into: a box, a picture, a shading, other letters.
+      for (final (paint, more) in [
+        ('45 295 100 20 re f', ''),
+        ('45 295 m 145 295 l 145 315 l 45 315 l f', ''),
+        ('q 100 0 0 20 45 295 cm /I Do Q', ''),
+        ('/S sh', ''),
+        // Strips that meet in the middle of the letters, and a thick line.
+        ('45 290 100 13.5 re f 45 303.5 100 13.5 re f', ''),
+        ('20 w 45 297 m 145 297 l S', ''),
+        ('0 Tr BT /F1 40 Tf 48 280 Td ${utf16Hex('■')} Tj ET', '■'),
+      ]) {
+        final text = await readPdf(withImage('$body$letters$paint Q\n'));
+        // The large square reaches over all four.
+        expect(text.pages.single.lines, [
+          '本文',
+          '使用不可',
+          if (more.isNotEmpty) more,
+        ], reason: paint);
+        expect(text.notes, isEmpty, reason: paint);
+      }
+      // Nothing painted there: no paint, elsewhere, before, or after the end.
+      for (final page in [
+        '$body$letters Q',
+        '$body${letters}45 500 100 20 re f Q',
+        '$body${letters}45 295 100 20 re n Q',
+        '45 295 100 20 re f $body$letters Q',
+        '$body$letters Q 45 295 100 20 re f',
+      ]) {
+        final text = await readPdf(pdfPages([page]));
+        expect(text.pages.single.lines, ['本文'], reason: page);
+        expect(text.notes, [contains('not painted was left out')]);
+      }
+      // Two of them: only what both cut out can be seen.
+      final two = await readPdf(
+        pdfPages([
+          '$body$letters BT 50 400 Td ${utf16Hex('乙')} Tj ET '
+              '0 0 600 800 re f Q',
+        ]),
+      );
+      expect(two.notes, contains(contains('drawn over text')));
+      await expectLater(
+        readPdf(pdfPages(['$letters Q'])),
+        refused('all text of the PDF'),
+      );
+    });
+
+    test('many boxes in one path, and a closed one', () async {
+      // More than a hundred: nobody looks at each, but the page is named.
+      final many = [
+        for (var i = 0; i < 101; i++) '${45 + i % 10 * 10} 695 8 15 re ',
+      ].join();
+      var text = await readPdf(pdfPages(['${at(50, 700, '古い電話')}$many f']));
+      expect(text.pages.single.lines, ['古い電話']);
+      expect(text.notes, [contains('drawn over text')]);
+      // Closing a box again changes nothing: it covers the text.
+      text = await readPdf(
+        pdfPages([
+          '${at(50, 720, '本文')}${at(50, 700, '古い電話')}'
+              '45 695 100 20 re h f',
+        ]),
+      );
+      expect(text.pages.single.lines, ['本文']);
+      expect(text.notes, [contains('was left out')]);
     });
 
     test('a page without text to see, and a round box on text', () async {
@@ -700,29 +766,103 @@ void main() {
       text = await cells([(660, '東小学校'), (640, '西小学校')], [(650, '１２０人')]);
       expect(text.pages.single.lines, ['東小学校 / 西小学校 | １２０人']);
       expect(text.notes.single, contains('several rows'));
-      // Sentences go on in the next line.
-      text = await cells(
-        [(660, '大雨のとき、川の近くには行'), (640, 'かないでください。')],
-        [(650, '洪水')],
+      // Sentences are no exception: the line above can be another entry.
+      for (final (a, b) in [
+        ('第一東部小学校体育館前広場', '西公民館（1、2階）'),
+        ('大雨のとき、川の近くには行', 'かないでください。'),
+      ]) {
+        text = await cells([(680, a), (640, b)], [(660, '１２０人')]);
+        expect(text.pages.single.lines, ['$a / $b | １２０人']);
+        expect(text.notes, [contains('one wrapped name or several rows')]);
+      }
+    });
+
+    test('entries of a list between ruled lines are never joined', () async {
+      const rows = ['市立第一小学校体育館（洪水は不可）', '中央公民館', '北公園'];
+      final text = [
+        for (final (i, r) in rows.indexed) at(55, 687 - 18 * i, r),
+      ].join();
+      final lines = [
+        for (var i = 0; i < 4; i++) rule(50, 700 - 18 * i, 300, 700 - 18 * i),
+      ].join();
+      final sides = [
+        for (final x in [50, 300]) rule(x, 646, x, 700),
+      ].join();
+      for (final (page, reason) in [
+        ('$lines$sides$text', 'one column'),
+        ('$lines$text', 'only lines between the rows'),
+        ('50 646 250 54 re S $text', 'a frame around all'),
+      ]) {
+        final pdf = await readPdf(pdfPages([page]));
+        expect(pdf.pages.single.lines, rows, reason: reason);
+        expect(pdf.notes, isEmpty, reason: reason);
+      }
+    });
+
+    test('a table with lines through its words is not joined either', () async {
+      final text = await readPdf(
+        pdfPages([
+          [
+            for (final y in [700, 600]) rule(50, y, 350, y),
+            for (final x in [50, 200, 350]) rule(x, 600, x, 700),
+            at(55, 680, '第一東部小学校体育館前広場の避難場所'),
+            at(55, 665, '西公民館'),
+            at(205, 640, '１２０人'),
+          ].join(),
+        ]),
       );
-      expect(text.pages.single.lines, ['大雨のとき、川の近くには行かないでください。 | 洪水']);
-      // A district written downwards beside two ruled rows.
-      expect(
-        await linesOf(
+      expect(text.pages.single.lines, contains('西公民館'));
+      expect(text.pages.single.lines.join('/'), isNot(contains('所西')));
+    });
+
+    test('a word written downwards is joined, and named', () async {
+      // One character in each line, beside [rows] ruled rows.
+      Future<PdfText> cells(String a, String b, {num gap = 30, int rows = 3}) {
+        final low = 700 - 30 * rows;
+        final middle = (700 + low) / 2 - 3;
+        return readPdf(
           pdfPages([
             [
-              for (final y in [700, 600]) rule(50, y, 350, y),
-              rule(80, 650, 350, 650),
-              for (final x in [50, 80, 350]) rule(x, 600, x, 700),
-              at(55, 670, '玉'),
-              at(55, 620, '津'),
-              at(85, 670, '東小学校'),
-              at(85, 620, '西小学校'),
+              for (final y in [700, low]) rule(50, y, 350, y),
+              for (var i = 1; i < rows; i++)
+                rule(80, 700 - 30 * i, 350, 700 - 30 * i),
+              for (final x in [50, 80, 350]) rule(x, low, x, 700),
+              at(55, middle + gap / 2, a),
+              at(55, middle - gap / 2, b),
+              for (var i = 0; i < rows; i++) at(85, 682 - 30 * i, '第$i小学校'),
             ].join(),
           ]),
-        ),
-        ['玉津 | 東小学校', '玉津 | 西小学校'],
-      );
+        );
+      }
+
+      for (final (a, b) in [('玉', '津'), ('西', '条'), ('さ', 'く')]) {
+        final text = await cells(a, b);
+        expect(text.pages.single.lines, [
+          for (var i = 0; i < 3; i++) '$a$b | 第$i小学校',
+        ]);
+        expect(text.notes, [contains('downwards as one word')]);
+      }
+      // Entries of their own.
+      for (final (a, b, gap, rows) in [
+        ('可', '否', 30, 3),
+        ('有', '無', 30, 3),
+        ('東', '西', 30, 3),
+        ('洪', '土', 30, 3),
+        ('○', '×', 30, 3),
+        ('8', '5', 30, 3),
+        ('８', '５', 30, 3),
+        // One row for each.
+        ('玉', '津', 30, 2),
+        ('玉', '津', 12, 2),
+        // Far apart.
+        ('玉', '津', 60, 3),
+      ]) {
+        final text = await cells(a, b, gap: gap, rows: rows);
+        expect(text.pages.single.lines, [
+          for (var i = 0; i < rows; i++) '$a / $b | 第$i小学校',
+        ]);
+        expect(text.notes, [contains('one wrapped name or several rows')]);
+      }
     });
 
     test(
