@@ -553,6 +553,30 @@ void main() {
     expect(r.exitCode, 0);
     r = await run(['draft', '--id', 'x']);
     expect(r.exitCode, 64);
+    // Rules, area and questions.
+    final rules = File('${tmp.path}/rules.json')
+      ..writeAsStringSync('{"skip_headings": ["避難所", "地図"]}');
+    r = await run([
+      ...args,
+      '--force',
+      '--rules=${rules.path}',
+      '--area',
+      'JP-28, JP-27',
+      '--suggestion',
+      '家具は？',
+      '--suggestion=水は？',
+    ]);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    expect(r.stderr, contains('skip_headings "避難所": 2 lines on 1 page'));
+    expect(r.stderr, contains('skip_headings "地図": matched nothing'));
+    final ruled = jsonDecode(File(draft).readAsStringSync()) as Map;
+    expect(ruled['area'], ['JP-28', 'JP-27']);
+    expect((ruled['suggestions'] as Map)['ja'], hasLength(2));
+    expect(ruled['passages'], hasLength(1));
+    rules.writeAsStringSync('{"end": "x"}');
+    r = await run([...args, '--force', '--rules', rules.path]);
+    expect(r.exitCode, 1);
+    expect(r.stderr, contains('rules.json: no rule "end"'));
     // A lost character: the draft is written, with a warning.
     f.writeAsStringSync(_page.replaceFirst('市内', '市\ufffd'));
     r = await run([...args, '--force']);

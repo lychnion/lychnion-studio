@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'extract.dart';
 import 'fetch.dart';
 import 'pdf.dart';
+import 'rules.dart';
 import 'package:lychnion_guide/lychnion_guide.dart';
 
 // A draft guide: what `draft` writes and `build` reads, in the shape of
@@ -82,6 +83,12 @@ String _publicUrl(String url) {
 /// address is left empty: the publisher fills in the page's web address.
 /// The passages of a PDF have its page number as their heading. [onNote] is
 /// told what the publisher should compare with the PDF.
+///
+/// What is left out of the other pages, for being short or by one of the
+/// [rules] of the site, is in `dropped`: `build` does not read it.
+/// [onWarning] is told of rules that match nothing and pages without
+/// passages. [area] is the places the guide is for (region codes, none:
+/// anywhere), [suggestions] first questions in [language].
 Future<Map<String, Object?>> makeDraft({
   required String id,
   required String publisher,
@@ -91,6 +98,10 @@ Future<Map<String, Object?>> makeDraft({
   String? version,
   Future<Page> Function(String source) read = readPage,
   void Function(String note)? onNote,
+  SiteRules rules = const SiteRules(),
+  void Function(String warning)? onWarning,
+  List<String> area = const [],
+  List<String> suggestions = const [],
 }) async {
   if (_idProblem(id) case final p?) {
     throw FormatException('not a valid id: $id ($p)');
@@ -102,6 +113,22 @@ Future<Map<String, Object?>> makeDraft({
     throw FormatException('not a region code (e.g. JP or JP-28): $region');
   }
   if (publisher.trim().isEmpty) throw const FormatException('no publisher');
+  final suggested = {
+    if (suggestions.isNotEmpty)
+      language: [
+        for (final s in suggestions) {'icon': 'book', 'text': s.trim()},
+      ],
+  };
+  if ([
+        if (area.isNotEmpty) ..._areaProblems(area),
+        ..._suggestionProblems(suggested),
+      ]
+      case [final p, ...]) {
+    throw FormatException(p);
+  }
+  final warn = onWarning ?? (_) {};
+  final dropped = <Map<String, Object?>>[];
+  final ruled = <(String, RuledPage)>[];
   final srcs = <Map<String, Object?>>[];
   final rows = <Map<String, Object?>>[];
   for (final (i, s) in sources.indexed) {
@@ -125,13 +152,28 @@ Future<Map<String, Object?>> makeDraft({
       'licence': '© $publisher',
       'attribution': publisher,
     });
-    final found = pdf == null
-        ? passages(cleanLines(text.text))
-        : _pdfPassages(pdf, s, language, onNote ?? (_) {});
+    final List<Passage> found;
+    if (pdf == null) {
+      final page = ruledPassages(text.text, rules);
+      ruled.add((s, page));
+      found = page.passages;
+      for (final d in page.dropped) {
+        dropped.add({
+          'source': sid,
+          'why': d.why,
+          'heading': d.heading,
+          'text': d.text,
+        });
+      }
+    } else {
+      found = _pdfPassages(pdf, s, language, onNote ?? (_) {});
+    }
+    if (found.isEmpty) warn('$s: no passages from this page');
     for (final p in found) {
       rows.add({'source': sid, 'heading': p.heading, 'text': p.text});
     }
   }
+  _unusedRules(rules, ruled).forEach(warn);
   final notice = defaultNotice(publisher, region: region);
   return {
     'draft': draftFormat,
@@ -142,10 +184,116 @@ Future<Map<String, Object?>> makeDraft({
     'title': publisher,
     'name': {language: publisher},
     'notice': {language: notice[language] ?? notice['en']!},
+    if (area.isNotEmpty) 'area': area,
+    if (suggestions.isNotEmpty) 'suggestions': suggested,
     'sources': srcs,
     'passages': rows,
+    if (dropped.isNotEmpty) 'dropped': dropped,
   };
 }
+
+/// The [rules] that matched nothing on [pages] (each with its source): a
+/// site that changed, or a typing error. An end marker is expected on every
+/// page: without it the footer stays.
+List<String> _unusedRules(SiteRules rules, List<(String, RuledPage)> pages) {
+  final any =
+      rules.skipHeadings.isNotEmpty ||
+      rules.dropLines.isNotEmpty ||
+      rules.endMarker != null;
+  if (!any) return const [];
+  if (pages.isEmpty) return ['the rules were not used: they are not for PDFs'];
+  return [
+    for (final h in rules.skipHeadings)
+      if (!pages.any((p) => p.$2.used.headings.contains(h)))
+        h.isEmpty
+            ? 'skip_headings "": matched nothing (no text before a heading)'
+            : 'skip_headings "$h": matched nothing',
+    for (final l in rules.dropLines)
+      if (!pages.any((p) => p.$2.used.lines.contains(l)))
+        'drop_lines "$l": matched nothing',
+    if (rules.endMarker case final m?)
+      for (final (source, page) in pages)
+        if (!page.endFound) 'end_marker "$m": not found in $source',
+  ];
+}
+
+/// Lines that say what [draft] left out: one for each reason, then up to
+/// [max] of the texts, shortened. Empty when nothing was.
+List<String> droppedSummary(Map<String, Object?> draft, {int max = 20}) {
+  final all = ((draft['dropped'] as List?) ?? const []).cast<Map>();
+  final reasons = <String, List<Map>>{};
+  for (final d in all) {
+    (reasons[d['why'] as String] ??= []).add(d);
+  }
+  String count(int n, String what) => '$n $what${n == 1 ? '' : 's'}';
+  final out = <String>[];
+  for (final MapEntry(key: why, value: list) in reasons.entries) {
+    final pages = count({for (final d in list) d['source']}.length, 'page');
+    final lines = [
+      for (final d in list) (d['text'] as String).split('\n').length,
+    ].fold(0, (a, b) => a + b);
+    out.add(
+      printable(
+        why == tooShort
+            ? '${count(list.length, 'passage')} under $minPassageChars '
+                  'characters, on $pages'
+            : '$why: ${count(lines, 'line')} on $pages',
+      ),
+    );
+  }
+  for (final d in all.take(max)) {
+    final heading = d['heading'] as String;
+    out.add(
+      '  ${d['source']}: ${heading.isEmpty ? '' : '[${_short(heading, 30)}] '}'
+      '${_short(d['text'] as String, 60)}',
+    );
+  }
+  if (all.length > max) out.add('  … and ${all.length - max} more');
+  return out;
+}
+
+/// The first [max] characters of [text] in one line, safe for a terminal.
+String _short(String text, int max) {
+  final chars = oneLine(text).runes;
+  final cut = String.fromCharCodes(chars.take(max));
+  return printable(chars.length > max ? '$cut…' : cut);
+}
+
+/// [text] without control characters, which could change what a terminal
+/// shows.
+String printable(String text) => String.fromCharCodes([
+  for (final c in text.runes) c < 0x20 || c >= 0x7f && c < 0xa0 ? 0x20 : c,
+]);
+
+/// The app reads at most this many characters of one entry in a guide's
+/// meta table (PackageLimits.metaValue).
+const _maxMetaChars = 64 << 10;
+
+/// What is wrong with an `area`: the codes of the places a guide is for, as
+/// in lychnion-data's manifests.
+List<String> _areaProblems(Object? area) {
+  if (area is! List || area.isEmpty) {
+    return ['area: a list of region codes, e.g. ["JP-28"] (or leave it out)'];
+  }
+  return [
+    for (final c in area)
+      if (c is! String || !regionCode.hasMatch(c))
+        'area: "$c" is not a region code like JP or JP-28 (upper case)',
+    if (area.toSet().length != area.length) 'area: a code is there twice',
+    if (jsonEncode(area).length > _maxMetaChars) 'area: too long for the app',
+  ];
+}
+
+/// What is wrong with `suggestions` of the right shape.
+List<String> _suggestionProblems(Map<Object?, Object?> suggestions) => [
+  for (final MapEntry(:key, :value) in suggestions.entries)
+    for (final (i, s) in (value as List).indexed)
+      if ('${(s as Map)['text']}'.trim().isEmpty)
+        'suggestions.$key[$i]: a question without text',
+  if (jsonEncode(suggestions).length > _maxMetaChars)
+    'suggestions: more than $_maxMetaChars characters, the app cannot read '
+        'them',
+];
 
 /// The passages of a PDF, each under the number of its page. Nothing is
 /// dropped for being short: it can be the last row of a table.
@@ -213,6 +361,8 @@ List<String> lostCharacters(Object? draft) {
   void look(String where, Object? v) {
     if (v is Map) {
       for (final MapEntry(:key, :value) in v.entries) {
+        // What `draft` left out: not in the guide.
+        if (where.isEmpty && key == 'dropped') continue;
         final k = where.isEmpty ? '$key' : '$where.$key';
         look('$where (a key)'.trim(), key);
         look(k, value);
@@ -256,8 +406,7 @@ String? _lostPlace(String text) {
     if (lost(c)) {
       out.write('[U+${c.toRadixString(16).toUpperCase()}]');
     } else {
-      // Control characters could change what a terminal shows.
-      out.writeCharCode(c < 0x20 || c >= 0x7f && c < 0xa0 ? 0x20 : c);
+      out.write(printable(String.fromCharCode(c)));
     }
   }
   if (to < chars.length) out.write('…');
@@ -290,9 +439,17 @@ List<String> draftProblems(Object? draft) {
     ('synonyms', synonymsShape),
   ]) {
     if (draft[k] == null) continue;
-    if (shape(draft[k]) case final want?) p.add('$k: $want');
+    if (shape(draft[k]) case final want?) {
+      p.add('$k: $want');
+    } else if (k == 'suggestions') {
+      p.addAll(_suggestionProblems(draft[k] as Map));
+    }
   }
-  for (final k in ['icon', 'area', 'note', 'translation']) {
+  // '' was how a draft said "anywhere" before `area` was a list.
+  if (draft['area'] != null && draft['area'] != '') {
+    p.addAll(_areaProblems(draft['area']));
+  }
+  for (final k in ['icon', 'note', 'translation']) {
     if (draft[k] != null && draft[k] is! String) p.add('$k: text');
   }
   if (draft['gaps'] != null && draft['gaps'] is! List) p.add('gaps: a list');

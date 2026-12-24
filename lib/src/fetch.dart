@@ -52,8 +52,8 @@ Future<Page> readPage(
   } on HttpException catch (e) {
     throw PageError('$source: ${e.message}');
   } on ArgumentError {
-    // A redirect to something other than http(s), e.g. file:.
-    throw PageError('$source: redirected to an address that is not a web page');
+    // An address without a host, here or in a redirect.
+    throw PageError('$source: not the address of a web page');
   } finally {
     client.close(force: true);
   }
@@ -128,13 +128,63 @@ Future<Page> _readFile(String source, PdfLimits pdfLimits) async {
   }
 }
 
+/// At most this many redirects are followed (as `dart:io` does).
+const _maxRedirects = 5;
+
+/// The answer to a GET for [uri], after its redirects. They are followed
+/// here and not by [HttpClient], which would also go from https to http,
+/// where anyone on the way can change the page.
+Future<HttpClientResponse> _get(
+  HttpClient client,
+  Uri uri,
+  String source,
+) async {
+  var at = uri;
+  for (var n = 0; ; n++) {
+    final req = await client.getUrl(at)
+      ..followRedirects = false;
+    final res = await req.close();
+    if (!res.isRedirect) return res;
+    if (n == _maxRedirects) {
+      throw PageError('$source: more than $_maxRedirects redirects');
+    }
+    final location = res.headers.value(HttpHeaders.locationHeader);
+    final ref = location == null ? null : Uri.tryParse(location);
+    if (ref == null) {
+      throw PageError('$source: redirected without a usable address');
+    }
+    var next = at.resolveUri(ref);
+    if (!next.isScheme('http') && !next.isScheme('https')) {
+      throw PageError(
+        '$source: redirected to an address that is not a web page',
+      );
+    }
+    if (at.isScheme('https') && !next.isScheme('https')) {
+      throw PageError(
+        '$source: redirected from https to http '
+        '(${next.replace(userInfo: '')}), where anyone on the way can change '
+        'the page. Give the https address of the page itself, or save the '
+        'page in the browser and give the file.',
+      );
+    }
+    // The name and password in the address stay valid on the same server.
+    if (next.userInfo.isEmpty &&
+        at.userInfo.isNotEmpty &&
+        next.origin == at.origin) {
+      next = next.replace(userInfo: at.userInfo);
+    }
+    // Its text is not needed: not read, however long it is.
+    res.listen(null, onError: (_) {}).cancel().ignore();
+    at = next;
+  }
+}
+
 Future<(Uint8List, ContentType?)> _fetch(
   HttpClient client,
   Uri uri,
   String source,
 ) async {
-  final req = await client.getUrl(uri);
-  final res = await req.close();
+  final res = await _get(client, uri, source);
   if (res.statusCode != 200) {
     // Not read: the client is closed right after.
     throw PageError('$source: HTTP ${res.statusCode}');

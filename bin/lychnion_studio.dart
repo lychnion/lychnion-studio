@@ -7,7 +7,9 @@ const _usage = '''
 Turns your own web pages into a Lychnion guide.
 
   lychnion_studio draft --id ID --publisher NAME [--language ja]
-                        [--region JP] [--out draft.json] [--force] PAGE...
+                        [--region JP] [--area JP-28,JP-27]
+                        [--suggestion QUESTION]... [--rules rules.json]
+                        [--out draft.json] [--force] PAGE...
       Reads each PAGE (an http(s) address, or a saved .html, .txt or .pdf
       file; web pages in UTF-8, Shift_JIS or EUC-JP, text files in UTF-8,
       PDFs with text, not scans) and writes a draft: the guide's name,
@@ -15,6 +17,11 @@ Turns your own web pages into a Lychnion guide.
       Check and edit it before you build. An existing draft is not
       replaced unless you add --force. --region: where the guide applies,
       e.g. JP or JP-28 (Hyogo).
+      --area: the places the guide is for, for ranking downloads (none:
+      anywhere). --suggestion: a first question people can tap; give it
+      once for each question. --rules: what to leave out of every page of
+      your site (skip_headings, drop_lines, end_marker). What was left out
+      is listed under "dropped" in the draft.
 
   lychnion_studio build DRAFT [--out DIR]
       Writes DIR/<id>.sqlite (default DIR: build) from the draft, and
@@ -54,13 +61,20 @@ Future<int> _run(List<String> args) async {
     stdout.write(_usage);
     return 0;
   }
-  final (options, flags, rest) = _options(args.skip(1).toList());
+  final (options, questions, flags, rest) = _options(args.skip(1).toList());
   final allowed = switch (args.first) {
-    'draft' => {'id', 'publisher', 'language', 'region', 'out', 'force'},
+    'draft' => {
+      'id', 'publisher', 'language', 'region', 'area', 'rules', //
+      'suggestion', 'out', 'force',
+    },
     'build' => {'out'},
     _ => <String>{},
   };
-  for (final o in [...options.keys, ...flags]) {
+  for (final o in [
+    ...options.keys,
+    if (questions.isNotEmpty) 'suggestion',
+    ...flags,
+  ]) {
     if (!allowed.contains(o)) throw _Usage('${args.first}: no option --$o');
   }
   switch (args.first) {
@@ -72,7 +86,12 @@ Future<int> _run(List<String> args) async {
       }
       final Map<String, Object?> draft;
       final notes = <String>[];
+      final warnings = <String>[];
       try {
+        final rules = switch (options['rules']) {
+          final path? => _readRules(path),
+          null => const SiteRules(),
+        };
         draft = await makeDraft(
           id: id,
           publisher: publisher,
@@ -80,6 +99,13 @@ Future<int> _run(List<String> args) async {
           language: options['language'] ?? 'ja',
           region: options['region'] ?? 'JP',
           onNote: notes.add,
+          rules: rules,
+          onWarning: warnings.add,
+          area: [
+            if (options['area'] case final a?)
+              for (final c in a.split(',')) c.trim(),
+          ],
+          suggestions: questions,
         );
       } on PageError catch (e) {
         stderr.writeln(e.message);
@@ -90,9 +116,10 @@ Future<int> _run(List<String> args) async {
       }
       final n = (draft['passages'] as List).length;
       if (n == 0) {
+        _sayDropped(draft, warnings);
         stderr.writeln(
-          'No passages found: the pages may need a browser to show their '
-          'text. Copy the text into a UTF-8 text file and give that file '
+          'No passages found: everything was left out, or the pages need a '
+          'browser to show their text. Then copy the text into a UTF-8 text file and give that file '
           'instead (see docs/publishing.md). Nothing was written.',
         );
         return 1;
@@ -121,6 +148,10 @@ Future<int> _run(List<String> args) async {
         for (final n in notes) {
           stderr.writeln('  $n');
         }
+      }
+      _sayDropped(draft, warnings, out: out.path);
+      if (questions.length > 3) {
+        stderr.writeln('The app shows only the first 3 suggestions.');
       }
       final lost = lostCharacters(draft);
       if (lost.isNotEmpty) {
@@ -194,12 +225,53 @@ Future<int> _run(List<String> args) async {
   }
 }
 
-/// `--name value` (or `--name=value`) options, `--force`, and the other
-/// arguments in order.
-(Map<String, String>, Set<String>, List<String>) _options(List<String> args) {
-  const known = {'id', 'publisher', 'language', 'region', 'out'};
+/// The rules in the file at [path]; a [FormatException] names the file.
+SiteRules _readRules(String path) {
+  try {
+    return SiteRules.parse(File(path).readAsStringSync());
+  } on FormatException catch (e) {
+    throw FormatException('$path: ${e.message}');
+  }
+}
+
+/// Says what was left out of [draft] (written to [out], when it was) and
+/// what the publisher should look at.
+void _sayDropped(
+  Map<String, Object?> draft,
+  List<String> warnings, {
+  String? out,
+}) {
+  final dropped = droppedSummary(draft);
+  if (dropped.isNotEmpty) {
+    stderr.writeln(
+      'Left out${out == null ? '' : ' (all of it is under "dropped" in $out; '
+                'move what people need to "passages")'}:',
+    );
+    for (final l in dropped) {
+      stderr.writeln('  $l');
+    }
+  }
+  if (warnings.isNotEmpty) {
+    stderr.writeln('Check:');
+    for (final w in warnings) {
+      stderr.writeln('  ${printable(w)}');
+    }
+  }
+}
+
+/// `--name value` (or `--name=value`) options, the values of
+/// `--suggestion` (the only one that can be given again), `--force`, and
+/// the other arguments in order.
+(Map<String, String>, List<String>, Set<String>, List<String>) _options(
+  List<String> args,
+) {
+  const known = {
+    'id', 'publisher', 'language', 'region', 'area', 'rules', //
+    'suggestion', 'out',
+  };
   const switches = {'force'};
   final options = <String, String>{};
+  final questions = <String>[];
   final flags = <String>{};
   final rest = <String>[];
   for (var i = 0; i < args.length; i++) {
@@ -220,13 +292,19 @@ Future<int> _run(List<String> args) async {
     }
     if (!known.contains(name)) throw _Usage('unknown option: $a');
     if (options.containsKey(name)) throw _Usage('--$name given twice');
+    final String value;
     if (eq >= 0) {
-      options[name] = a.substring(eq + 1);
+      value = a.substring(eq + 1);
     } else if (i + 1 < args.length) {
-      options[name] = args[++i];
+      value = args[++i];
     } else {
       throw _Usage('$a needs a value');
     }
+    if (name == 'suggestion') {
+      questions.add(value);
+    } else {
+      options[name] = value;
+    }
   }
-  return (options, flags, rest);
+  return (options, questions, flags, rest);
 }
