@@ -6,7 +6,7 @@ contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
-not filed. Issue 23 breaks one too and is still open. File and line numbers are those of commit `d8bd5ab`.
+not filed. Issue 23 breaks one too and is still open. File and line numbers are those of commit `fa25f05`.
 
 ## How the first version was made (2026-12-16)
 
@@ -104,12 +104,17 @@ not filed. Issue 23 breaks one too and is still open. File and line numbers are 
   named at `a0760a4`.
 - Ruleset 29688763 was read again with `gh api`: not changed since
   2026-12-16.
-- Update of 2026-12-25: bound to `d8bd5ab`, the merge of PR #25. Lines of a
+- Update of 2026-12-25: bound to `fa25f05`, the merge of PR #28,
+  which also holds PR #25. Lines of a
   cell stay apart, a word written downwards is joined and named,
   letters that only cut out a shape are left out and named unless something
   is painted there (only the box around it is looked at), rows between thin ruled lines are not joined. Each was
   tried with small PDFs, also at `5513e21` for issue 22. Issue 22 is fixed,
-  issue 26 is new, and no question was added.
+  issue 26 is new, and no question was added. PR #28 made
+  issue 26 rare: its rule was read in the code and tried with 18 small PDFs
+  (lists with and without `、`, `。`, thin lines, a frame and coloured rows,
+  and tables with only horizontal lines). `dart analyze` is clean and all
+  93 tests pass on macOS.
 
 To regenerate the companions after editing the prose: rebuild
 `threat-model.yaml` from the prose tables, run the plugin's `export_json.py`,
@@ -298,15 +303,22 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     with one-byte codes that names no encoding is read as plain letters,
     unless it is in the file and marked as symbolic, is made of drawings
     (Type 3) or is a symbol font (`lib/src/pdf_font.dart:97`), while the README says "never a guess".
-26. **Two entries of a list can become one line** (confirmed
-    by running at `d8bd5ab`; medium, a shelter name can be wrong; disclaimed
-    in `pdf-tables-and-order`). A line more than 12 kanji wide is joined with
-    the next one, as in a wrapped sentence (`lib/src/pdf_layout.dart:666`),
-    and no page is named. Coloured rows, thick filled bars and boxes with
-    round corners do not stop it. A table with only horizontal lines has the
-    same problem: two shelters in one cell became one name. PR #25
-    left this open; the guide asks the publisher to check every list.
-    Possible hardening: name these pages, or keep short lists apart.
+26. **Two entries of a list can become one line** (confirmed by running at
+    `fa25f05`; low since PR #28, medium before; a shelter name can be wrong;
+    disclaimed in `pdf-tables-and-order`). At `d8bd5ab` every line more than
+    12 kanji wide could be joined with the next one. Now only two cases are
+    left (`lib/src/pdf_layout.dart:705`): an entry of more than 12
+    characters that ends with `、`, and entries that read like sentences
+    without `。`, each about 30 kanji wide or more, before a line with `。`.
+    Coloured rows do not stop it, and no page is named; the guide tells the
+    publisher to check such lists. The price of the new rule: many real
+    sentences keep a line break, also inside a word, so a search can miss
+    that word; the guide says to join such lines by hand.
+27. **In a table with only horizontal lines a phone number can stand on a
+    line of its own** (confirmed by running at `fa25f05`; low; disclaimed in
+    `pdf-tables-and-order`). It happens when the number is centred beside a
+    name of two lines. The page is named only if two other lines have wide
+    gaps.
 
 ## What the app model may want to change
 

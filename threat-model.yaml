@@ -1,7 +1,7 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:9b19598c2278d83de8246a3cc0cdb4acf9f3cce0db4c8d7078c1cd4cb97c50a7
+prose_version: threat-model.md@sha256:59dfb85dab1e1d51256809e743601f13ee024d30daa1dfe0c2c25596e9031292
 model_status: accepted
 triage_policy: strict
 confidence:
@@ -1040,9 +1040,10 @@ properties_claimed:
     can be read, the PDF is refused. Left out or changed without a note, outside this property: text drawn invisibly, on a
     layer that is off or outside the page (also when it is all a page has), furigana, the second copy of a character drawn
     twice, page numbers (only as - 3 -, or counting along on three pages in a row), the few fixed lines that web sites repeat,
-    text in fill patterns, and some kinds of notes on top of a page; a long line without such lines between or around can
-    be joined with the next one (§1.12 pdf-tables-and-order), and a font with one-byte codes that names no encoding is read
-    as plain letters, unless it is in the file and marked as symbolic, is made of drawings (Type 3) or is a symbol font'
+    text in fill patterns, and some kinds of notes on top of a page; outside a table, a line that ends with 、 or looks like
+    part of a printed sentence can be joined with the next one, and a line break inside a sentence or word can stay (§1.12
+    pdf-tables-and-order), and a font with one-byte codes that names no encoding is read as plain letters, unless it is in
+    the file and marked as symbolic, is made of drawings (Type 3) or is a symbol font'
   violation_symptoms:
   - wrong-output
   provenance:
@@ -1602,13 +1603,17 @@ properties_disclaimed:
   components:
   - pdf
   statement: 'The right row, column or order for every text of a PDF: tables without ruled lines, columns, flow charts and
-    posters; nor that two entries of a list, or of a table with only horizontal lines, stay two lines when no thin line stands
-    between them'
+    posters; nor that two entries of a list that end with 、 or read like a sentence stay two lines, nor that a wrapped sentence
+    becomes one line again'
   conditions: 'pdf: pages where the tool sees wide gaps in two or more lines are named; a table drawn column by column, with
-    narrow gaps or with one row is not, and neither is a flow chart in another order; outside a table a line more than 12
-    kanji wide can be joined with the next one, also when they are two shelters, and no page is named: only a thin, level
-    line between them or a frame of thin straight lines around them stops this; coloured rows, thick filled bars and boxes
-    with round corners do not; text in pictures, notes, stamps and form fields is not read'
+    narrow gaps or with one row is not, and neither is a flow chart in another order; in a table with only horizontal lines
+    a phone number can stand on a line of its own; outside a table a line is joined with the next one, also when they are
+    two shelters, and no page is named, in two cases: it is more than 12 kanji wide and ends with 、, or both are part of a
+    sentence that ends with 。, at least a quarter of each is hiragana, and the first is about 30 kanji wide or more, like
+    at least two other lines of the page that end at the same place; a longer next line, much the same words at the same places,
+    a thin, level line between them or a frame of thin straight lines around them stops this; coloured rows, thick filled
+    bars and boxes with round corners do not; all other lines stay apart, also where that cuts a word in two, and no page
+    is named; text in pictures, notes, stamps and form fields is not read'
   tier: correctness-only
   false_friend: false
   provenance:
@@ -1757,8 +1762,9 @@ downstream_responsibilities:
     date: 2026-12
 - id: r-compare-with-pdf
   component: pdf
-  statement: Compare the draft with the PDF, above all the pages draft names, and every list, also in a box, because two entries
-    can be one line there, and draft does not name these pages; look for text the PDF does not show, and type what is missing.
+  statement: Compare the draft with the PDF, above all the pages draft names, and lists whose entries end with 、 or are as
+    long as the lines of a page, because two entries can be one line there, and draft does not name these pages; join the
+    lines where a word was cut in two; look for text the PDF does not show, and type what is missing.
   enforces:
   - ob-compare-with-pdf
   provenance:
