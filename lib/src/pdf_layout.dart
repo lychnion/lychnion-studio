@@ -34,7 +34,9 @@ typedef PageLines = ({
 /// Lays out [page] as lines of text.
 PageLines layOut(PageContent page) {
   final glyphs = _readable(page.glyphs);
-  final grid = _Grid(page.horizontal, page.verticals);
+  final ruled = _Grid(page.horizontal, page.verticals);
+  final underlines = _underlines(ruled, glyphs);
+  final grid = ruled.without(underlines);
   // Which characters stand in the cells of a table.
   final cells = <_Cell>{};
   final cellOf = <_Cell?>[];
@@ -42,27 +44,53 @@ PageLines layOut(PageContent page) {
   for (final g in glyphs) {
     var cell = grid.cellAt(g.centerX, g.centerY);
     if (cell != null) {
-      cell = byKey.putIfAbsent(cell, () => cell!);
+      final found = cell;
+      cell = byKey.putIfAbsent(found, () => found);
+      if (found.stretched) cell.stretched = true;
+      if (found.stretched ||
+          underlines.isNotEmpty &&
+              !found.isAt(ruled.cellAt(g.centerX, g.centerY))) {
+        cell.guessed++;
+      }
       cell.glyphs.add(g);
       cells.add(cell);
     }
     cellOf.add(cell);
   }
-  final cut = <_Cell, int>{};
-  for (var i = 1; i < glyphs.length; i++) {
-    final (a, b) = (cellOf[i - 1], cellOf[i]);
-    if (a == b || !_touch(glyphs[i - 1], glyphs[i])) continue;
-    for (final c in [?a, ?b]) {
-      cut.update(c, (n) => n + 1, ifAbsent: () => 1);
+  final unclear = grid.unclear;
+  // The cells whose sides go through words, and how often.
+  Map<_Cell, int> cuts() {
+    final cut = <_Cell, int>{};
+    for (var i = 1; i < glyphs.length; i++) {
+      final (a, b) = (cellOf[i - 1], cellOf[i]);
+      if (a == b || !_touch(glyphs[i - 1], glyphs[i])) continue;
+      for (final c in [?a, ?b]) {
+        cut.update(c, (n) => n + 1, ifAbsent: () => 1);
+      }
     }
+    return cut;
   }
-  // Lines that go through words are not those of a table.
-  final tables = [
-    for (final t in _tables(cells))
-      if (t.fold(0, (n, c) => n + (cut[c] ?? 0)) <=
-          0.02 * t.fold(0, (n, c) => n + c.glyphs.length))
-        t,
-  ];
+
+  var cut = cuts();
+  // An edge looked for beyond a shorter line is wrong if it cuts a word.
+  final wrong = {
+    for (final c in cut.keys)
+      if (c.stretched) c,
+  };
+  if (wrong.isNotEmpty) {
+    cells.removeAll(wrong);
+    for (var i = 0; i < cellOf.length; i++) {
+      if (wrong.contains(cellOf[i])) cellOf[i] = null;
+    }
+    cut = cuts();
+  }
+  // Lines that go through words are not those of a table, or the tool reads
+  // them wrong. Characters found beyond a shorter line do not speak for one.
+  bool whole(List<_Cell> t) =>
+      t.fold(0, (n, c) => n + (cut[c] ?? 0)) <=
+      0.02 * t.fold(0, (n, c) => n + c.glyphs.length - c.guessed);
+  final all = _tables(cells);
+  final tables = [...all.where(whole)];
   final tableOf = {
     for (final t in tables)
       for (final c in t) c: t,
@@ -77,6 +105,7 @@ PageLines layOut(PageContent page) {
       if (cellOf[i] != null) g,
   };
   final bands = <int, int>{};
+  var rowsOnly = false;
   void flush() {
     if (free.isEmpty) return;
     final lines = _freeLines(free);
@@ -85,7 +114,8 @@ PageLines layOut(PageContent page) {
         bands.update(l.y.round(), (n) => n + 1, ifAbsent: () => 1);
       }
     }
-    out.addAll(_paragraphs(lines, framed, grid.horizontal));
+    rowsOnly = rowsOnly || _inRows(lines, ruled);
+    out.addAll(_paragraphs(lines, framed, ruled.horizontal));
     free.clear();
   }
 
@@ -105,11 +135,142 @@ PageLines layOut(PageContent page) {
       for (final l in out)
         if (l.trim().isNotEmpty) l.trim(),
     ],
-    looseColumns: bands.length >= 2,
+    looseColumns:
+        bands.length >= 2 ||
+        wrong.isNotEmpty ||
+        tables.length < all.length ||
+        tables.any(_overRows) ||
+        unclear && tables.isNotEmpty ||
+        _beside(tables, glyphs, tableOf, cellOf) ||
+        rowsOnly,
     stacked: tableOf.keys.any((c) => c.lines.length > 1 && !c.downwards),
     downwards: tableOf.keys.any((c) => c.downwards),
     drawn: _drawnCharacter(page, glyphs),
   );
+}
+
+/// Whether a character stands beside the cells of one of [tables] but in none
+/// of them: it is missing in its row.
+bool _beside(
+  List<List<_Cell>> tables,
+  List<Glyph> glyphs,
+  Map<_Cell, List<_Cell>> tableOf,
+  List<_Cell?> cellOf,
+) {
+  final free = [
+    for (final (i, g) in glyphs.indexed)
+      if (tableOf[cellOf[i]] == null && g.text.trim().isNotEmpty) g,
+  ];
+  if (free.isEmpty) return false;
+  for (final t in tables) {
+    final left = t.map((c) => c.start).reduce(math.min);
+    final right = t.map((c) => c.end).reduce(math.max);
+    // The heights with cells, without overlaps.
+    final rows = <(double, double)>[];
+    for (final c in [...t]..sort((a, b) => a.lower.compareTo(b.lower))) {
+      if (rows.isNotEmpty && c.lower <= rows.last.$2) {
+        rows.last = (rows.last.$1, math.max(rows.last.$2, c.upper));
+      } else {
+        rows.add((c.lower, c.upper));
+      }
+    }
+    if (free.any(
+      (g) =>
+          g.centerX > left &&
+          g.centerX < right &&
+          rows.any((r) => g.centerY > r.$1 && g.centerY < r.$2),
+    )) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// Whether an edge beyond a shorter line or an underline can be wrong, as
+/// that line may be the edge: the cell reaches over several rows, or its text
+/// stands higher or lower than all text of a cell beside it.
+bool _overRows(List<_Cell> table) => table.any(
+  (a) =>
+      a.guessed > 0 &&
+      table.any(
+        (b) =>
+            b.upper < a.upper + 1 &&
+                b.lower > a.lower - 1 &&
+                b.upper - b.lower < a.upper - a.lower - 1 ||
+            math.min(a.upper, b.upper) - math.max(a.lower, b.lower) > 1 &&
+                (a.textLower > b.textUpper || b.textLower > a.textUpper),
+      ),
+);
+
+/// Whether [lines] have a table that has only lines between its rows: at
+/// least three below each other, no upright line that meets them, and texts
+/// with a wide gap between them in one row.
+bool _inRows(List<_Line> lines, _Grid grid) {
+  final rows = <(Rule, Rule), List<_Line>>{};
+  for (final l in lines) {
+    if (l.vertical) continue;
+    final wide = [
+      for (final r in grid.horizontal)
+        if (r.from < l.left + 1 && r.to > l.right - 1) r,
+    ];
+    final y = l.glyphs.first.centerY;
+    final above = wide.indexWhere((r) => r.at > y);
+    if (wide.length < 3 || above < 1) continue;
+    final (low, high) = (wide[above - 1], wide[above]);
+    if (high.at - y > 6 * l.size || y - low.at > 6 * l.size) continue;
+    (rows[(low, high)] ??= []).add(l);
+  }
+  bool open(Rule r) => !grid.verticals.any(
+    (v) =>
+        v.from < r.at + 1 &&
+        v.to > r.at - 1 &&
+        v.at > r.from - 1 &&
+        v.at < r.to + 1,
+  );
+  return rows.entries.any((e) {
+    final gap =
+        e.value.any((l) => l.columns > 1) ||
+        e.value.map((l) => l.left).reduce(math.max) >
+            e.value.map((l) => l.right).reduce(math.min) +
+                2 * e.value.first.size;
+    return gap && open(e.key.$1) && open(e.key.$2);
+  });
+}
+
+/// The lines of [grid] under or through words: as long as the words, and not
+/// meeting an upright line.
+Set<Rule> _underlines(_Grid grid, List<Glyph> glyphs) {
+  final rows = <int, List<Glyph>>{};
+  for (final g in glyphs) {
+    if (!g.vertical && g.text.trim().isNotEmpty) {
+      (rows[g.y ~/ 10] ??= []).add(g);
+    }
+  }
+  return {
+    for (final r in grid.horizontal)
+      if (!grid.verticals.any(
+        (v) =>
+            v.from < r.at + 1 &&
+            v.to > r.at - 1 &&
+            v.at > r.from - 1 &&
+            v.at < r.to + 1,
+      ))
+        if ([
+              for (var k = r.at ~/ 10 - 2; k <= r.at ~/ 10 + 2; k++)
+                for (final g in rows[k] ?? const <Glyph>[])
+                  if (r.at < g.y + 0.6 * g.size &&
+                      r.at > g.y - 0.35 * g.size &&
+                      g.centerX > r.from &&
+                      g.centerX < r.to)
+                    g,
+            ]
+            case final over when over.isNotEmpty)
+          if ((over.map((g) => g.left).reduce(math.min) - r.from).abs() <
+                  0.2 * over.first.size &&
+              (over.map((g) => g.right).reduce(math.max) - r.to).abs() <
+                  0.2 * over.first.size)
+            r,
+  };
 }
 
 /// Whether [b] follows [a] within a word.
@@ -234,19 +395,33 @@ String _join(String a, String b) {
 /// A cell of a table: the ruled lines around it, as numbers of [_Grid]
 /// lines. A side without a line is -1.
 class _Cell {
-  _Cell(this.top, this.bottom, this.left, this.right, this.grid);
+  _Cell(
+    this.top,
+    this.bottom,
+    this.left,
+    this.right,
+    this.grid, {
+    this.stretched = false,
+  });
 
   final int top;
   final int bottom;
   final int left;
   final int right;
   final _Grid grid;
+
+  /// Whether a shorter line inside it was passed over.
+  bool stretched;
+
+  /// How many of its characters were found beyond such a line or an underline.
+  int guessed = 0;
   final glyphs = <Glyph>[];
 
   double get upper => grid.horizontal[top].at;
   double get lower => grid.horizontal[bottom].at;
   double get start =>
       left < 0 ? double.negativeInfinity : grid.verticals[left].at;
+  double get end => right < 0 ? double.infinity : grid.verticals[right].at;
 
   @override
   bool operator ==(Object other) =>
@@ -258,6 +433,22 @@ class _Cell {
 
   @override
   int get hashCode => Object.hash(top, bottom, left, right);
+
+  /// Whether [other], of another grid, has the same lines above and below,
+  /// and no shorter line was passed over for it.
+  bool isAt(_Cell? other) =>
+      other != null &&
+      !other.stretched &&
+      other.upper == upper &&
+      other.lower == lower;
+
+  /// The height of its text.
+  late final double textUpper = glyphs
+      .map((g) => g.centerY + g.size / 2)
+      .reduce(math.max);
+  late final double textLower = glyphs
+      .map((g) => g.centerY - g.size / 2)
+      .reduce(math.min);
 
   late final lines = _sortedLines(glyphs);
 
@@ -275,8 +466,19 @@ class _Grid {
     : horizontal = _merge(horizontal, dashes: 8),
       verticals = _merge(verticals);
 
+  _Grid._(this.horizontal, this.verticals);
+
+  /// This without some of its [horizontal] lines.
+  _Grid without(Set<Rule> lines) => _Grid._([
+    for (final r in horizontal)
+      if (!lines.contains(r)) r,
+  ], verticals);
+
   final List<Rule> horizontal;
   final List<Rule> verticals;
+
+  /// Whether [cellAt] found a line that may or may not be the edge of a cell.
+  bool unclear = false;
 
   /// Lines that lie on each other or continue each other as one, sorted.
   /// Dots and dashes of one line may stand [dashes] apart. Not for upright
@@ -320,20 +522,85 @@ class _Grid {
   /// The cell around a point, or null when there is none: a line above and
   /// below, and at least one at its side.
   _Cell? cellAt(double x, double y) {
-    final (bottom, top) = _around(horizontal, y, x);
-    if (bottom < 0 || top < 0) return null;
+    bool passes(Rule r) => x >= r.from - 1 && x <= r.to + 1;
+    int next(int i, int step) {
+      do {
+        i += step;
+      } while (i >= 0 && i < horizontal.length && !passes(horizontal[i]));
+      return i;
+    }
+
+    var top = 0;
+    while (top < horizontal.length && horizontal[top].at <= y) {
+      top++;
+    }
+    var bottom = next(top, -1);
+    top = next(top - 1, 1);
+    if (bottom < 0 || top >= horizontal.length) return null;
     // Only lines as high as the cell: not strokes or marks inside it.
     final height = horizontal[top].at - horizontal[bottom].at;
-    final (left, right) = _around(verticals, x, y, length: 0.8 * height);
+    var (left, right) = _around(verticals, x, y, length: 0.8 * height);
     if (left < 0 && right < 0) return null;
-    // And lines above and below along all of it: not the edge of an arrow.
-    if (left >= 0 && right >= 0) {
-      for (final r in [horizontal[top], horizontal[bottom]]) {
-        if (r.from > verticals[left].at + 5) return null;
-        if (r.to < verticals[right].at - 5) return null;
-      }
+    // Pieces of one upright line are the same side.
+    while (left > 0 && verticals[left - 1].at == verticals[left].at) {
+      left--;
     }
-    return _Cell(top, bottom, left, right, this);
+    while (right > 0 && verticals[right - 1].at == verticals[right].at) {
+      right--;
+    }
+    final start = left < 0 ? null : verticals[left].at;
+    final end = right < 0 ? null : verticals[right].at;
+    // Whether the next columns have a line at the same height: the lines
+    // between two rows can be drawn in each column.
+    bool goesOn(int i) {
+      final at = horizontal[i].at;
+      for (final step in [-1, 1]) {
+        for (var k = i + step; k >= 0 && k < horizontal.length; k += step) {
+          final o = horizontal[k];
+          if ((o.at - at).abs() >= 1) break;
+          if (start != null && o.to < start + 1) return true;
+          if (end != null && o.from > end - 1) return true;
+        }
+      }
+      return false;
+    }
+
+    // Whether a line reaches the sides, null if it is an open question. With
+    // one side only it is then taken for the edge.
+    bool? edge(int i) {
+      final r = horizontal[i];
+      final before = start == null ? 0.0 : math.max(0.0, r.from - start);
+      final after = end == null ? 0.0 : math.max(0.0, end - r.to);
+      if (before <= 5 && after <= 5) return true;
+      final inside =
+          (start == null || r.from > start - 1) &&
+          (end == null || r.to < end + 1);
+      final gaps = before + after;
+      if (inside && gaps > 0.2 * (r.to - r.from + gaps) && !goesOn(i)) {
+        return false;
+      }
+      return start == null || end == null ? true : null;
+    }
+
+    // A line much shorter than the cell is not its edge: a line under some
+    // words. Then the edge is further away. One that nearly fills the cell, or
+    // goes on in the next column, may be the line between two rows: no cell,
+    // if it has two sides.
+    // The sides stay: a longer cell could reach over the next column.
+    for (var tries = 0; tries < 10; tries++) {
+      final (above, below) = (edge(top), edge(bottom));
+      if (above == null || below == null) {
+        unclear = true;
+        return null;
+      }
+      if (above && below) {
+        return _Cell(top, bottom, left, right, this, stretched: tries > 0);
+      }
+      if (!above) top = next(top, 1);
+      if (!below) bottom = next(bottom, -1);
+      if (bottom < 0 || top >= horizontal.length) return null;
+    }
+    return null;
   }
 
   /// The nearest lines before and after [at] that pass [across].
@@ -670,13 +937,14 @@ List<String> _paragraphs(
         return follows;
       }(),
   ];
+  final prose = [for (final l in lines) _isProse(l.text)];
   // Whether each line is part of a sentence that ends in it or in the lines
   // that follow.
   final sentence = List.filled(lines.length, false);
   for (var i = lines.length - 1; i >= 0; i--) {
     final text = lines[i].text.replaceAll(_brackets, '');
     sentence[i] =
-        _isProse(text) &&
+        prose[i] &&
         (text.contains('。') ||
             i + 1 < lines.length && follows[i + 1] && sentence[i + 1]);
   }
@@ -704,7 +972,9 @@ List<String> _paragraphs(
     if (follows[i] &&
         (p.text.trimRight().endsWith('、') ||
             sentence[i] &&
-                _isProse(p.text.replaceAll(_brackets, '')) &&
+                prose[i - 1] &&
+                // A note in brackets ends an entry more often than a line.
+                !_noteEnd.hasMatch(p.text) &&
                 printed(p))) {
       out.last = _join(out.last, l.text);
     } else {
@@ -716,13 +986,20 @@ List<String> _paragraphs(
 
 /// Text in brackets: a note to an entry can be a sentence.
 final _brackets = RegExp('[（(「『【〔][^（(「『【〔）)」』】〕]*[）)」』】〕]');
+final _noteEnd = RegExp(r'[)）]\s*$');
+final _notes = RegExp('[（(][^（()）]*[)）]');
 final _hiragana = RegExp('[ぁ-ん]');
 
-/// Whether [text] reads like a sentence: a quarter of it is hiragana. Names
-/// and addresses have less.
-bool _isProse(String text) =>
-    4 * _hiragana.allMatches(text).length >=
-    math.max(1, text.replaceAll(' ', '').length);
+/// Whether [text] reads like a sentence: a quarter of it is hiragana, not
+/// counting what stands in brackets. Names and addresses have less. A name
+/// with its address in brackets is no sentence: more than half stands in them.
+bool _isProse(String text) {
+  final outside = text.replaceAll(_brackets, '').replaceAll(' ', '');
+  final notes = _notes.allMatches(text).fold(0, (n, m) => n + m[0]!.length);
+  return outside.isNotEmpty &&
+      4 * _hiragana.allMatches(outside).length >= outside.length &&
+      2 * notes <= text.length;
+}
 
 /// Whether two lines have the same characters at the same places, such as
 /// 洪水のときは東小学校へ and 津波のときは西小学校へ: entries of a list.

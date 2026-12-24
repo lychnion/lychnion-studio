@@ -102,9 +102,11 @@ The commands below are the same on macOS and Windows.
      entries of a list, but also many sentences, for example in narrow
      columns. Where that cut a word in two, join the lines yourself, or
      people do not find it. `draft` does **not** name joined lines: check
-     lists whose entries are as long as the lines of a page.
-   - A table **without** ruled lines, or text in columns, cannot be read
-     for certain. `draft` names those pages: check that every address
+     lists whose entries are as long as the lines of a page, and lists with
+     entries that end with `、`.
+   - A table **without** ruled lines, with lines only between its rows or
+     through its words, or text in columns, cannot be read for certain.
+     `draft` names the pages where it notices this: check that every address
      and number is in the row of the right place.
    - In a flow chart or poster the boxes can come in another order.
    - Some PDFs draw a character (①, a rare kanji in a name) as a small

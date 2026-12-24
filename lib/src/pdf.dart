@@ -280,7 +280,7 @@ PdfText _read(Uint8List bytes, PdfLimits limits) {
         '${list(words)}: table cells with one character in each line, read '
             'downwards as one word: compare with the PDF.',
       if (loose.isNotEmpty)
-        '${list(loose)}: columns or a table without ruled lines. The tool '
+        '${list(loose)}: columns or a table without clear ruled lines. The tool '
             'cannot tell for sure what belongs to one row: compare each row '
             'with the PDF.',
       if (shapes.isNotEmpty)
