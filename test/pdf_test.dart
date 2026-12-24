@@ -1575,6 +1575,140 @@ void main() {
       expect(result.pages.single.lines, contains('地震の時は火を消す'));
     });
 
+    test('frames in a row may differ a little in height', () async {
+      final result = await readPdf(
+        pdfPages([
+          [
+            for (final y in [700, 670, 640]) rule(50, y, 380, y),
+            for (final x in [50, 160, 270, 380]) rule(x, 640, x, 700),
+            at(60, 680, '避難所') + at(170, 680, '可否') + at(280, 680, '電話'),
+            at(60, 652, '東小学校') + at(170, 652, '可') + at(280, 652, '119'),
+            '56 650 48 13 re S\n166 649.4 20 13 re S\n',
+            '276 648.8 30 13 re S\n',
+          ].join(),
+        ]),
+      );
+      expect(result.pages.single.lines, ['避難所 | 可否 | 電話', '東小学校 | 可 | 119']);
+      expect(result.notes, isEmpty);
+    });
+
+    test('a frame on the lines between rows does not join them', () async {
+      const names = ['東小学校', '西小学校', '南小学校'];
+      // The lines between the rows are drawn in each column.
+      String table(Set<int> numbers) => [
+        rule(50, 700, 270, 700) + rule(50, 640, 270, 640),
+        for (final y in [680, 660]) rule(52, y, 158, y) + rule(162, y, 268, y),
+        for (final x in [50, 160, 270]) rule(x, 640, x, 700),
+        for (final (i, name) in names.indexed) at(60, 686 - 20 * i, name),
+        for (final i in numbers) at(184, 686 - 20 * i, '1${i}5'),
+      ].join();
+      for (final inset in [0, 0.5, 0.9, 1.5]) {
+        final frame =
+            '${162 + inset} ${660 + inset} ${106 - 2 * inset} '
+            '${20 - 2 * inset} re S\n';
+        final all = await readPdf(
+          pdfPages([
+            table({0, 1, 2}) + frame,
+          ]),
+        );
+        expect(all.pages.single.lines, [
+          '東小学校 | 105',
+          '西小学校 | 115',
+          '南小学校 | 125',
+        ], reason: '$inset');
+        final one = await readPdf(
+          pdfPages([
+            table({1}) + frame,
+          ]),
+        );
+        for (final name in ['東小学校', '南小学校']) {
+          expect(one.pages.single.lines, contains(name), reason: '$inset');
+        }
+      }
+    });
+
+    test('a frame beside several rows is not given to all of them', () async {
+      const names = ['東小学校', '西小学校', '南小学校'];
+      // The rows beside it have lines between them, or frames of their own.
+      for (final rows in [
+        rule(50, 670, 200, 670) + rule(50, 640, 200, 640),
+        [
+          for (final y in [675, 645, 615]) '53 $y 60 18 re S\n',
+        ].join(),
+      ]) {
+        final result = await readPdf(
+          pdfPages([
+            [
+              rule(50, 700, 350, 700) + rule(50, 610, 350, 610) + rows,
+              for (final x in [50, 200, 350]) rule(x, 610, x, 700),
+              for (final (i, name) in names.indexed) at(55, 680 - 30 * i, name),
+              '${at(215, 650, '119')}210 645 50 18 re S\n',
+            ].join(),
+          ]),
+        );
+        expect(result.pages.single.lines, contains('119'), reason: rows);
+      }
+    });
+
+    test('empty frames in a cell keep a framed text out of it', () async {
+      final result = await readPdf(
+        pdfPages([
+          [
+            '47 647 252 56 re S\n',
+            for (final (x, y) in [
+              (133, 675),
+              (50, 650),
+              (133, 650),
+              (216, 650),
+            ])
+              '$x $y 80 24 re S\n',
+            at(58, 683, '東小学校') + at(224, 683, '205'),
+            at(58, 658, '西小学校') + at(224, 658, '215'),
+          ].join(),
+        ]),
+      );
+      final lines = result.pages.single.lines;
+      expect(lines, hasLength(2));
+      expect(lines.first, allOf(startsWith('東小学校'), endsWith('205')));
+      expect(lines.last, allOf(startsWith('西小学校'), endsWith('215')));
+    });
+
+    test('a frame a little over the edge of its row loses no row', () async {
+      for (final frame in ['52 679 106 18', '52 680 106 19']) {
+        final result = await readPdf(
+          pdfPages([
+            [
+              for (final y in [700, 680, 660]) rule(50, y, 270, y),
+              for (final x in [50, 160, 270]) rule(x, 660, x, 700),
+              at(65, 684, '東小学校') + at(181, 686, '105'),
+              at(73, 666, '西小学校') + at(182, 666, '115'),
+              '$frame re S\n',
+            ].join(),
+          ]),
+        );
+        expect(result.pages.single.lines, [
+          '東小学校 | 105',
+          '西小学校 | 115',
+        ], reason: frame);
+      }
+    });
+
+    test('rows below a table whose lines may divide them are named', () async {
+      // The last line of each column nearly fills it.
+      final result = await readPdf(
+        pdfPages([
+          [
+            for (final y in [700, 670, 610]) rule(50, y, 350, y),
+            for (final x in [50, 200, 350]) rule(x, 610, x, 700),
+            rule(60, 640, 190, 640) + rule(210, 640, 340, 640),
+            at(55, 680, '避難所') + at(205, 680, '電話'),
+            at(55, 650, '東小学校') + at(55, 620, '西小学校'),
+          ].join(),
+        ]),
+      );
+      expect(result.notes, contains(contains('columns or a table')));
+    });
+
     test(
       'several small frames in a cell are left as they are, and named',
       () async {

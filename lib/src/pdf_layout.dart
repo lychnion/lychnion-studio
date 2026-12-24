@@ -35,15 +35,20 @@ typedef PageLines = ({
 PageLines layOut(PageContent page) {
   final glyphs = _readable(page.glyphs);
   final drawn = _Grid(page.horizontal, page.verticals);
-  final ruled = _withoutFrames(drawn, glyphs);
+  final drawnCells = [
+    for (final g in glyphs) drawn.cellAt(g.centerX, g.centerY),
+  ];
+  final ruled = _withoutFrames(drawn, glyphs, drawnCells);
   final underlines = _underlines(ruled, glyphs);
-  final grid = ruled.without(underlines);
+  final grid = underlines.isEmpty ? ruled : ruled.without(underlines);
   // Which characters stand in the cells of a table.
   final cells = <_Cell>{};
   final cellOf = <_Cell?>[];
   final byKey = <_Cell, _Cell>{};
-  for (final g in glyphs) {
-    var cell = grid.cellAt(g.centerX, g.centerY);
+  for (final (i, g) in glyphs.indexed) {
+    var cell = grid == drawn
+        ? drawnCells[i]
+        : grid.cellAt(g.centerX, g.centerY);
     if (cell != null) {
       final found = cell;
       cell = byKey.putIfAbsent(found, () => found);
@@ -52,8 +57,7 @@ PageLines layOut(PageContent page) {
           underlines.isNotEmpty &&
               !found.isAt(ruled.cellAt(g.centerX, g.centerY))) {
         cell.guessed++;
-      } else if (ruled != drawn &&
-          !found.isAt(drawn.cellAt(g.centerX, g.centerY))) {
+      } else if (ruled != drawn && !found.isAt(drawnCells[i])) {
         cell.framed++;
       }
       cell.glyphs.add(g);
@@ -653,34 +657,29 @@ class _Grid {
 }
 
 /// [grid] without the small frames around the text of one cell, such as a
-/// number in a box of its own. Such a frame meets no other line and is the
-/// only one in a cell with lines on both sides.
-_Grid _withoutFrames(_Grid grid, List<Glyph> glyphs) {
-  bool near(double a, double b) => (a - b).abs() < 1;
+/// number in a box of its own; [cellOf] has the cells of [glyphs]. The cell
+/// around it has two sides and no other line between them, so that the frame
+/// meets none, and there is no line between rows beside it: else the text could
+/// belong to one of them only.
+_Grid _withoutFrames(_Grid grid, List<Glyph> glyphs, List<_Cell?> cellOf) {
+  // Lines of nearly the same height have become one.
+  bool near(double a, double b) => (a - b).abs() < 2;
   final frames = <_Cell, ({List<Rule> flat, List<Rule> upright})>{};
-  final texts = <_Cell, List<Glyph>>{};
-  for (final g in glyphs) {
-    final c = grid.cellAt(g.centerX, g.centerY);
-    if (c != null && c.left >= 0 && c.right >= 0) (texts[c] ??= []).add(g);
-  }
-  for (final c in texts.keys) {
+  for (final c in {...cellOf}) {
+    if (c == null || c.left < 0 || c.right < 0) continue;
     final flat = [grid.horizontal[c.top], grid.horizontal[c.bottom]];
     if (!flat.every((r) => near(r.from, c.start) && near(r.to, c.end))) {
       continue;
     }
     // Not by index: pieces of one upright line have the same one in a cell.
     final upright = [
-      for (final r in grid.verticals)
+      for (final r in _between(grid.verticals, c.start - 1, c.end + 1))
         if ((r.at == c.start || r.at == c.end) &&
             near(r.from, c.lower) &&
             near(r.to, c.upper))
           r,
     ];
-    if (upright.length == 2 &&
-        !_meets(grid.horizontal, flat, c.start, c.end, c.lower, c.upper) &&
-        !_meets(grid.verticals, upright, c.lower, c.upper, c.start, c.end)) {
-      frames[c] = (flat: flat, upright: upright);
-    }
+    if (upright.length == 2) frames[c] = (flat: flat, upright: upright);
   }
   if (frames.isEmpty) return grid;
   _Grid leaveOut(Iterable<_Cell> cells) => grid.without(
@@ -688,44 +687,44 @@ _Grid _withoutFrames(_Grid grid, List<Glyph> glyphs) {
     {for (final c in cells) ...frames[c]!.upright},
   );
   final rest = leaveOut(frames.keys);
-  final inside = <_Cell, List<_Cell>>{};
-  for (final c in frames.keys) {
-    // The same cell for all its text.
-    final around = {
-      for (final g in texts[c]!) rest.cellAt(g.centerX, g.centerY),
-    };
-    final cell = around.length == 1 ? around.single : null;
-    if (cell != null && cell.left >= 0 && cell.right >= 0) {
-      (inside[cell] ??= []).add(c);
-    }
+  final notRows = {
+    for (final f in frames.values) ...f.flat,
+    ..._underlines(grid, glyphs),
+  };
+
+  bool alone(_Cell c) {
+    final around = rest.cellAt((c.start + c.end) / 2, (c.lower + c.upper) / 2);
+    if (around == null || around.left < 0 || around.right < 0) return false;
+    final (low, high) = (around.lower + 1, around.upper - 1);
+    return _between(grid.horizontal, low, high).every(notRows.contains) &&
+        _between(grid.verticals, around.start + 1, around.end - 1).every(
+          (r) =>
+              r.to <= low || r.from >= high || frames[c]!.upright.contains(r),
+        );
   }
-  return leaveOut([
-    for (final cells in inside.values)
-      if (cells.length == 1) cells.single,
-  ]);
+
+  final left = [
+    for (final c in frames.keys)
+      if (alone(c)) c,
+  ];
+  return left.isEmpty ? grid : leaveOut(left);
 }
 
-/// Whether one of [rules] other than [sides] touches or crosses the frame that
-/// goes from [from] to [to] along the rules and from [low] to [high] across.
-bool _meets(
-  List<Rule> rules,
-  List<Rule> sides,
-  double from,
-  double to,
-  double low,
-  double high,
-) => rules.any(
-  (r) =>
-      !sides.contains(r) &&
-      r.at > low - 1 &&
-      r.at < high + 1 &&
-      r.to > from - 1 &&
-      r.from < to + 1 &&
-      !(r.at > low + 1 &&
-          r.at < high - 1 &&
-          r.from > from + 1 &&
-          r.to < to - 1),
-);
+/// Those of [rules], which are sorted, that lie between [low] and [high].
+Iterable<Rule> _between(List<Rule> rules, double low, double high) sync* {
+  var (a, b) = (0, rules.length);
+  while (a < b) {
+    final middle = (a + b) ~/ 2;
+    if (rules[middle].at > low) {
+      b = middle;
+    } else {
+      a = middle + 1;
+    }
+  }
+  for (; a < rules.length && rules[a].at < high; a++) {
+    yield rules[a];
+  }
+}
 
 /// The tables among [cells]: groups that share ruled lines and have at
 /// least one row with two cells. A frame around text is not a table.
@@ -807,12 +806,16 @@ Iterable<String> _rows(List<_Cell> table) sync* {
   // A row is as high as its lowest cells; higher cells span several.
   final bands = {for (final c in filled) (c.upper, c.lower)}.toList()
     ..sort((a, b) => b.$1.compareTo(a.$1));
-  for (final (upper, lower) in bands) {
-    if (bands.any(
-      (b) => b != (upper, lower) && b.$1 <= upper + 1 && b.$2 >= lower - 1,
+  bool holds((double, double) a, (double, double) b) =>
+      b.$1 <= a.$1 + 1 && b.$2 >= a.$2 - 1;
+  for (final (i, band) in bands.indexed) {
+    // Of two with nearly the same height the first stays.
+    if (bands.indexed.any(
+      (o) => o.$1 != i && holds(band, o.$2) && (o.$1 < i || !holds(o.$2, band)),
     )) {
       continue;
     }
+    final (upper, lower) = band;
     final middle = (upper + lower) / 2;
     final row = [
       for (final c in filled)
