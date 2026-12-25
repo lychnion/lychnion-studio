@@ -121,7 +121,7 @@ Future<Map<String, Object?>> makeDraft({
   }
   final warn = onWarning ?? (_) {};
   final dropped = <Map<String, Object?>>[];
-  final outsideSeen = <Passage>{};
+  final outsideSeen = <(Passage?, Passage)>{};
   final ruled = <(String, RuledPage)>[];
   final srcs = <Map<String, Object?>>[];
   final rows = <Map<String, Object?>>[];
@@ -196,12 +196,14 @@ Future<Map<String, Object?>> makeDraft({
 }
 
 /// The text outside a page's main part ([parts]), under its headings. Menus
-/// stand on every page of a site, so what was the same on a page before
-/// ([seen], heading and all lines) is not listed again; single lines are
-/// never left out, or a place could lose its status. A heading without text
-/// of its own is listed as text: a notice can be only a heading.
-List<Passage> _outside(List<String> parts, Set<Passage> seen) {
+/// stand on every page of a site, so a block (heading and all lines) that
+/// was the same on a page before, after the same block ([seen]), is not
+/// listed again. What follows a new heading always is, or a place could lose
+/// its status. A heading without text of its own is listed as text: a notice
+/// can be only a heading.
+List<Passage> _outside(List<String> parts, Set<(Passage?, Passage)> seen) {
   final all = <Passage>[];
+  final onlyHeading = <int>{}; // indexes in [all]
   for (final part in parts) {
     var heading = '';
     final buf = <String>[];
@@ -210,6 +212,7 @@ List<Passage> _outside(List<String> parts, Set<Passage> seen) {
         all.add((heading: heading, text: buf.join('\n')));
         buf.clear();
       } else if (heading.isNotEmpty && !isFurniture(heading)) {
+        onlyHeading.add(all.length);
         all.add((heading: '', text: heading));
       }
     }
@@ -224,11 +227,16 @@ List<Passage> _outside(List<String> parts, Set<Passage> seen) {
     }
     flush();
   }
-  final out = [
-    for (final p in all)
-      if (!seen.contains(p)) p,
-  ];
-  seen.addAll(all);
+  final out = <Passage>[];
+  final here = <(Passage?, Passage)>[];
+  var listed = false; // the block before
+  for (final (i, p) in all.indexed) {
+    final key = (i == 0 ? null : all[i - 1], p);
+    here.add(key);
+    listed = !seen.contains(key) || listed && onlyHeading.contains(i - 1);
+    if (listed) out.add(p);
+  }
+  seen.addAll(here);
   return out;
 }
 
@@ -301,10 +309,13 @@ List<String> droppedSummary(Map<String, Object?> draft, {int max = 20}) {
     out.add(said(d, d['text'] as String));
   }
   if (inside.length > max) out.add('  … and ${inside.length - max} more');
+  final shown = <(Object?, String)>{};
   final around = [
     for (final d in all)
       if (d['why'] == outsideMain)
-        for (final l in (d['text'] as String).split('\n')) (d, l),
+        for (final l in (d['text'] as String).split('\n'))
+          // Once: the same address on every page would fill the list.
+          if (shown.add((d['heading'], l))) (d, l),
   ];
   if (around.isNotEmpty) {
     final some = [...around]

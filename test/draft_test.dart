@@ -224,9 +224,10 @@ void main() {
         around(1, 'お知らせ', '川沿いの地区の人は、今すぐ高い所へ避難してください。'),
         around(1, '', '海辺市役所'),
         around(2, 'お知らせ', '北小学校は使えません。'),
+        around(2, '', '海辺市役所'), // after something new
       ]);
       expect(droppedSummary(d, max: 4), [
-        'outside the main part: 5 lines, repeated blocks once',
+        'outside the main part: 6 lines, repeated blocks once',
         '  outside the main part, the longest lines:',
         '  x/s1: [お知らせ] 川沿いの地区の人は、今すぐ高い所へ避難してください。',
         '  x/s2: [お知らせ] 北小学校は使えません。',
@@ -278,6 +279,43 @@ void main() {
           ('x/s2', '避難指示を発令中', '使えません。'),
         ],
       );
+    });
+
+    test('a place on a later page keeps its status', () async {
+      String page(String aside) =>
+          '<body><main><p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p>'
+          '</main><aside>$aside</aside><footer>海辺市役所</footer></body>';
+      for (final make in <String Function(String)>[
+        (s) => '<section><header><h2>$s</h2></header><p>使えません。</p></section>',
+        (s) => '<h2>$s</h2><h3>状況</h3><p>使用不可</p>',
+        (s) => '<h2>$s</h2><h3>状況</h3><h4>今日</h4><p>使用不可</p>',
+        (s) => '<header><p>$s</p></header><p>使えません。</p>',
+      ]) {
+        final (d, _) = await _draft(
+          pages: [
+            for (final s in ['北小学校', '南小学校', '南小学校']) page(make(s)),
+          ],
+        );
+        List<String> on(int n) => [
+          for (final e in _dropped(d))
+            if (e['source'] == 'x/s$n') '${e['heading']}|${e['text']}',
+        ];
+        expect(on(2).first, '|南小学校');
+        expect(on(2).join(), matches('使えません|使用不可'), reason: make('x'));
+        expect(on(3), isEmpty); // the same page again
+      }
+    });
+
+    test('a line on every page does not fill the screen', () async {
+      final (d, _) = await _draft(
+        pages: [
+          for (var i = 1; i <= 12; i++)
+            '<body><main><p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p></main>'
+                '<footer><p>現在地 $i</p><p>海辺市役所 海辺市中央一丁目一番地一号</p>'
+                '${i == 12 ? '<p>北小学校は使えません。</p>' : ''}</footer></body>',
+        ],
+      );
+      expect(droppedSummary(d).join(), contains('北小学校は使えません。'));
     });
 
     test('rules drop, and say what', () async {
