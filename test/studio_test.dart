@@ -696,6 +696,32 @@ void main() {
       expect(ps.single.text, endsWith('\n川に近づかない。'));
     });
 
+    test('a very long heading is cut, and nothing is lost', () {
+      final long = 'h ' * 200000;
+      final watch = Stopwatch()..start();
+      final ps = passages(['## $long', 'x' * 200000], skipHeadings: {'メニュー'});
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      expect({for (final p in ps) p.heading.length}, {199});
+      String bare(String s) => s.replaceAll(RegExp(r'\s'), '');
+      expect(
+        bare(ps.first.heading) + bare(ps.map((p) => p.text).join()),
+        bare(long) + 'x' * 200000,
+      );
+      // A rule names the whole heading.
+      final heading = 'あ' * 300;
+      final skipped = <String>[];
+      expect(
+        passages(
+          ['## $heading', 'い' * 30],
+          skipHeadings: {heading},
+          onSkip: (h, p) => skipped.add('$h${p?.text}'),
+        ),
+        isEmpty,
+      );
+      expect(skipped, ['${heading}null', '$heading${'あ' * 100}\n${'い' * 30}']);
+      expect(passages(['## ${'あ' * 200}', 'い' * 30]).single.text, 'い' * 30);
+    });
+
     test('many short texts under a heading that repeats stay short', () {
       // 200,000 of them took 25 s and gave one passage.
       final watch = Stopwatch()..start();

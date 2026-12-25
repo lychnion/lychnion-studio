@@ -81,9 +81,9 @@ Map<String, List<String>> defaultNotice(
 /// [rules] of the site or for standing outside a page's main part, is in
 /// `dropped`: `build` does not read it.
 /// [onWarning] is told of rules that match nothing, pages without passages
-/// and pages marked hidden, as a whole or in large parts. Web pages are read within
-/// [pageLimits]. [area] is the places the guide is for (region codes, none:
-/// anywhere), [suggestions] first questions in [language].
+/// and pages marked hidden, as a whole or in large parts. Web pages are read
+/// within [pageLimits]. [area] is the places the guide is for (region codes,
+/// none: anywhere), [suggestions] first questions in [language].
 Future<Map<String, Object?>> makeDraft({
   required String id,
   required String publisher,
@@ -184,13 +184,17 @@ Future<Map<String, Object?>> makeDraft({
       );
     }
     // Nothing else says so: text marked hidden is not in `dropped`.
-    if (text.hiddenSize >= minPassageChars &&
-        (found.isEmpty || text.hiddenSize > text.size)) {
+    // Compared with the text that was read, which can be only a dialog.
+    if (found.isEmpty
+        ? text.hiddenSize >= minPassageChars
+        : text.hiddenProse >= minPassageChars &&
+              text.hiddenProse >
+                  text.text.replaceAll(RegExp(r'\s+'), '').runes.length) {
       warn(
         '$s: ${text.hiddenSize} characters are in parts of the page marked as '
         'hidden, and were left out. If people see them in the browser, copy '
-        'them into a UTF-8 text file and give that file instead (see '
-        'docs/publishing.md)',
+        'the whole text of the page into a UTF-8 text file and give that file '
+        'instead (see docs/publishing.md)',
       );
     }
     if (found.isEmpty) warn('$s: no passages from this page');
@@ -356,14 +360,13 @@ List<String> droppedSummary(Map<String, Object?> draft, {int max = 20}) {
       if (d['why'] == outsideMain)
         for (final l in (d['text'] as String).split('\n'))
           // Once: the same address on every page would fill the list.
-          if (shown.add((d['heading'], l))) (d, l),
+          if (shown.add((d['heading'], l))) (d, l, l.runes.length),
   ];
   if (around.isNotEmpty) {
-    final some = [...around]
-      ..sort((a, b) => b.$2.runes.length.compareTo(a.$2.runes.length));
+    final some = [...around]..sort((a, b) => b.$3.compareTo(a.$3));
     final n = max ~/ 2;
     out.add('  $outsideMain${around.length > n ? ', the longest lines' : ''}:');
-    for (final (d, l) in some.take(n)) {
+    for (final (d, l, _) in some.take(n)) {
       out.add(said(d, l));
     }
     if (around.length > n) out.add('  … and ${around.length - n} more');
