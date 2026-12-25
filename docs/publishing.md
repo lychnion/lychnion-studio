@@ -95,6 +95,32 @@ The commands below are the same on macOS and Windows.
    them in the part that is read, and the fixed lines `子項目を開閉`, `この記事で伝えたいトピックス`,
    `関連リンク`, `ページの先頭へ`, `印刷` and `このページの本文へ移動`.
 
+   **Move an entry to `passages`.** In `draft.json`, cut the whole entry
+   from `dropped`, from its `{` to its `}`, and paste it into the list
+   `passages`, where people should read it. The line `why` can stay. Put a
+   comma between two entries and none after the last one, in both lists. If
+   something is wrong there, `build` stops and says so. Here the first
+   entry was moved:
+
+   ```json
+   "passages": [
+     {
+       "source": "jp.city.example.bousai/s1",
+       "why": "short",
+       "heading": "川の近くでは",
+       "text": "川に近づかない。"
+     },
+     {
+       "source": "jp.city.example.bousai/s1",
+       "heading": "避難所",
+       "text": "大雨のときは、早めに避難してください。"
+     }
+   ],
+   ```
+
+   If `text` starts with a line such as `## 避難所`, move that heading to
+   `heading`, without `## `.
+
    **Text around the main part.** Many pages mark their main part (`<main>`,
    `<article>` or `role="main"`). If the largest one holds at least a fifth of the page's
    text, the passages come only from there; otherwise they come from the
@@ -108,8 +134,8 @@ The commands below are the same on macOS and Windows.
 
    **Rules for your site.** If every page of your site brings the same
    menu, contact block or footer into the draft, write them once into a
-   file, for example `rules.json` (saved as UTF-8), and add
-   `--rules rules.json`:
+   file, for example `rules.json` (saved as UTF-8), in the folder of
+   Lychnion Studio, where you run the commands:
 
    ```json
    {
@@ -117,6 +143,14 @@ The commands below are the same on macOS and Windows.
      "drop_lines": ["本文へスキップ"],
      "end_marker": "関連ページ一覧"
    }
+   ```
+
+   Then make the draft again with `--rules rules.json`. `--force` replaces
+   the draft you have, with every change you made in it, so write the rules
+   before you edit the draft:
+
+   ```bash
+   dart run bin/lychnion_studio.dart draft --id jp.city.example.bousai --publisher "Example City" --rules rules.json --force https://www.city.example.lg.jp/bousai/jishin.html
    ```
 
    - `skip_headings`: drops the text under a heading with exactly this
@@ -351,14 +385,16 @@ your key or a backup of it. Then:
 
 1. Publish your catalog again, with the statement in it (see "Tell phones
    about it") and with the new records from `publisher/records/` in place
-   of the old ones. Records of the revoked key are no longer used: a
-   catalog that still lists only those shows nothing. (Take the newest
-   version of each. If a guide has no new record there, for example after
+   of the old ones. (No catalog on the internet? Do the steps under
+   "Without a catalog on the internet" below instead.) Records of the
+   revoked key are no longer used: a catalog that still lists only those
+   shows nothing. (Take the newest version of each. If a guide has no new record there, for example after
    a restore, publish it again with a higher version.) Make your USB
    sticks again too.
 2. Save a new key backup and a new copy of `publisher/keys.json`, next to
-   the older copies. Once
-   the catalog is published, destroy every backup of the revoked key.
+   the older copies. Once the catalog is published, or the steps under
+   "Without a catalog on the internet" are done, destroy every backup of
+   the revoked key.
 3. Take down your old QR code and link everywhere (posters, website,
    emails): a phone that adds the old one trusts the stolen key until
    the statement reaches it.
@@ -369,6 +405,28 @@ your key or a backup of it. Then:
    your publisher as revoked and refuse its code. If a phone says that your publisher is
    already added with another key, it knows an older key of yours: remove
    your publisher there, then add the new code.
+
+**Without a catalog on the internet**, a phone learns of the revocation
+only from a base that has the statement, or from a phone that already knows
+and shares its guides ("Share with people nearby"). Until then it trusts
+the stolen key, also for new guides the thief signs. So do all of this:
+
+- If a guide has no new record in `publisher/records/`, publish it again
+  with a higher version.
+- On the computer where you revoked the key, make a new USB stick
+  (Settings → "Offline data" → "Download settings" → "Copy to a USB
+  stick"). It carries the statement and your newly signed guides. If this
+  computer is a base, it passes on the statement already.
+- Go to every other base that has your guides, and keep this order. Load
+  the stick ("Load from a USB stick", at the same place): the base learns
+  that the key was revoked. Remove your publisher, which also deletes its
+  guides there, and add your new code. Then load the stick again: now your
+  guides are back. If you remove your publisher before the first loading,
+  the base never passes on the statement.
+- Ask everyone else to remove your publisher and add your new code: on your
+  official website, and with notices at your office and in the shelters.
+  Do not count on the statement reaching phones that never connect to one
+  of your bases.
 
 **If you lost the computer** and someone else may have it, revoke its key
 on the new computer, before you create a key there. (If it only broke,
