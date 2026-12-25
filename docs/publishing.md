@@ -445,7 +445,8 @@ they keep trusting a revoked key. Ask people to update.
   serves your signed records and files on any web server. People follow
   your catalog with a link (`lychnion://catalog?…`).
 - **Without any network:** copy to a USB stick in the desktop app
-  (Downloads settings) and load it on another base.
+  (Settings → "Offline data" → "Download settings" →
+  "Copy to a USB stick") and load it on another base.
 
 See [`docs/distribution.md`](https://github.com/lychnion/lychnion/blob/main/docs/distribution.md)
 in the app repository for how signing, versions and nodes work.
