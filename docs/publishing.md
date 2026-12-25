@@ -396,10 +396,12 @@ your key or a backup of it. Then:
 2. Save a new key backup and a new copy of `publisher/keys.json`, next to
    the older copies. Once the catalog is published, destroy every backup
    of the revoked key. Without a catalog on the internet, keep one, as
-   safely as the new one: if this computer breaks, only that backup can
+   safely as the new one, and write "revoked, never restore" on it: if this computer breaks, only that backup can
    still tell others that the key was revoked. On the new computer, first
    choose "Revoke a lost key from a backup" with it, then restore your
-   newest backup.
+   newest backup. After that, publish each guide and map again with a higher
+   version, and do the steps under "Without a catalog on the internet" for
+   every base that has not had them.
 3. Take down your old QR code and link everywhere (posters, website,
    emails): a phone that adds the old one trusts the stolen key until
    the statement reaches it.
@@ -427,8 +429,8 @@ the stolen key, also for new guides the thief signs. So do all of this:
    or maps, in this order. Load the stick ("Load from a USB stick", at the
    same place). The base learns that the key was revoked. The app counts
    your guides as "not trusted"; that is expected here.
-4. Remove your publisher (Settings → "Offline data" → "Publishers" →
-   "Remove"), which also deletes its guides and maps on this base. Then
+4. Remove your publisher (Settings → "Offline data" → "Publishers", then
+   the bin button, "Remove", next to your publisher), which also deletes its guides and maps on this base. Then
    choose "Add from a link" and paste your new link. Bring it as text: "Copy
    link" in "Publish your own" gives it to you. If you remove your publisher
    before step 3, the base never passes on the statement.
@@ -461,9 +463,16 @@ If you already created a key on the new computer, the button for a lost
 key is not shown there: do step 1 on another computer or in another user
 account, and add the statement to your catalog. Sticks and the base of
 your new computer then do not carry it. Without a catalog on the internet,
-make a second USB stick on that other computer. It holds only the
-statement: use it for the first loading on your other bases, and never
-copy to it from the new computer, which would remove the statement.
+you need two USB sticks for the steps there. Label them:
+
+- **Stick A:** make it as in step 2 there, but on your new computer. It holds
+  your new guides and maps, not the statement. Load it in step 5.
+- **Stick B:** make it on the other computer, where you revoked the key. It
+  holds only the statement. Load it in step 3; nothing is counted as "not
+  trusted" then. Never copy to it from your new computer: that removes the
+  statement.
+
+Your new computer itself does not need steps 3 to 5.
 
 An older backup revokes only its older key. People who added your newer
 key keep trusting the lost one. If you have no backup of the newest key,
