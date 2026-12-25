@@ -74,8 +74,8 @@ The commands below are the same on macOS and Windows.
    - `--area JP-28` (or several: `--area JP-27,JP-28`): the places the
      guide is for, as country or prefecture codes; without it, anywhere.
      The tool checks only the form of a code, not that the place exists.
-     The desktop app does not put the area into what it signs yet, so
-     today it only counts for guides signed with lychnion-data's tools.
+     The Lychnion app ranks its downloads by it. The desktop app signs the
+     area from its version of 2026-12-25 on; an older one leaves it out.
    - `--suggestion "避難所はどこですか？"`: a first question people can tap,
      in the guide's language. Give the option once for each question; the
      app shows the first three. Each gets the icon `book`; in the draft you
@@ -90,8 +90,19 @@ The commands below are the same on macOS and Windows.
    its end, under `dropped`. A short one can matter (`川に近づかない。`):
    move it to `passages`. `build` ignores what stays in `dropped`. Not
    listed: what is never read (see "Review"), headings without text under
-   them, and the fixed lines `子項目を開閉`, `この記事で伝えたいトピックス`,
+   them in the part that is read, and the fixed lines `子項目を開閉`, `この記事で伝えたいトピックス`,
    `関連リンク`, `ページの先頭へ`, `印刷` and `このページの本文へ移動`.
+
+   **Text around the main part.** Many pages mark their main part (`<main>`,
+   `<article>` or `role="main"`). If the largest one holds at least a fifth of the page's
+   text, the passages come only from there; otherwise they come from the
+   whole page without its header and footer. The rest is mostly menus, but
+   an urgent notice can stand there too. It is under `dropped` as
+   `outside the main part`, and `draft` shows its longest lines. A notice
+   can be short, so look through the list in `draft.json`. A block of text
+   that is the same on several pages, such as a menu, is listed once, for
+   the first of them. Move what belongs in the guide to `passages`. The
+   rules below do not apply to this list.
 
    **Rules for your site.** If every page of your site brings the same
    menu, contact block or footer into the draft, write them once into a
@@ -207,7 +218,7 @@ The commands below are the same on macOS and Windows.
      Check the names of places: they must read as on your page.
    - What the text says: the studio does not check its meaning. It
      drops menus, scripts and text marked hidden, but keeps everything
-     else a page holds, including text you do not see in the browser
+     else in the part it reads, including text you do not see in the browser
      (hidden by its style, or invisible characters) and text written to
      steer an AI, such as "ignore your instructions". Your review is the
      only check: delete whatever you would not say yourself.

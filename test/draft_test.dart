@@ -197,6 +197,127 @@ void main() {
       expect(checkGuide(buildGuide(d, tmp).path).passages, 6);
     });
 
+    test('text around the main part is listed, once for all pages', () async {
+      final main =
+          '<main><h1>避難所</h1><p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p></main>';
+      final (d, _) = await _draft(
+        pages: [
+          '<body><header><p>海辺市</p><nav>メニュー</nav></header>'
+              '<div><h2>避難指示を発令中</h2></div>$main'
+              '<aside><h2>お知らせ</h2><p>川沿いの地区の人は、今すぐ高い所へ避難してください。</p>'
+              '<p hidden>隠れた文</p></aside><footer>海辺市役所</footer></body>',
+          '<body><header><p>海辺市</p></header>$main'
+              '<aside><h2>お知らせ</h2><p>北小学校は使えません。</p></aside>'
+              '<footer>海辺市役所</footer></body>',
+        ],
+      );
+      expect(_headings(d), ['避難所', '避難所']);
+      Map<String, Object?> around(int page, String heading, String text) => {
+        'source': 'x/s$page',
+        'why': 'outside the main part',
+        'heading': heading,
+        'text': text,
+      };
+      expect(_dropped(d), [
+        around(1, '', '海辺市'),
+        around(1, '', '避難指示を発令中'),
+        around(1, 'お知らせ', '川沿いの地区の人は、今すぐ高い所へ避難してください。'),
+        around(1, '', '海辺市役所'),
+        around(2, 'お知らせ', '北小学校は使えません。'),
+        around(2, '', '海辺市役所'), // after something new
+      ]);
+      expect(droppedSummary(d, max: 4), [
+        'outside the main part: 6 lines, repeated blocks once',
+        '  outside the main part, the longest lines:',
+        '  x/s1: [お知らせ] 川沿いの地区の人は、今すぐ高い所へ避難してください。',
+        '  x/s2: [お知らせ] 北小学校は使えません。',
+        '  … and 3 more',
+      ]);
+      expect(droppedSummary(d), contains('  outside the main part:'));
+    });
+
+    test('without a main part, its header and footer are listed', () {
+      final t = pageText(
+        '<body><header><p>避難指示を発令中</p></header><p>本文</p>'
+        '<footer>海辺市役所</footer></body>',
+      );
+      expect(cleanLines(t.text), ['本文']);
+      expect(t.outside.expand(cleanLines), ['避難指示を発令中', '海辺市役所']);
+      // Unclosed headers, as in broken pages: each text once.
+      final many = pageText('<header><p>あいうえお</p>' * 2000);
+      expect(many.outside.expand(cleanLines), hasLength(2000));
+      // A page saved while a dialog was open.
+      final dialog = pageText(
+        '<body aria-hidden="true"><header><p>避難指示</p></header><p>本文</p>',
+      );
+      expect(dialog.outside.expand(cleanLines), ['避難指示']);
+      // Everything is the main part.
+      expect(pageText('<html role="main"><p>本文</p>').outside, isEmpty);
+    });
+
+    test('around the main part, no heading or line is lost', () async {
+      String page(String aside) =>
+          '<body><main><p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p>'
+          '</main><aside>$aside</aside></body>';
+      final (d, _) = await _draft(
+        pages: [
+          page(
+            '<h2>北小学校</h2><p>使えません。</p><h2>南小学校</h2><p>使えません。</p>'
+            '<h2>表</h2><table><tr><td>東中学校</td><td>使用不可</td></tr>'
+            '<tr><td>西中学校</td><td>使用不可</td></tr></table>',
+          ),
+          page('<h2>避難指示を発令中</h2><p>使えません。</p><h2>関連リンク</h2>'),
+          page('<h2>北小学校</h2><p>使えません。</p>'), // as on the first page
+        ],
+      );
+      expect(
+        [for (final e in _dropped(d)) (e['source'], e['heading'], e['text'])],
+        [
+          ('x/s1', '北小学校', '使えません。'),
+          ('x/s1', '南小学校', '使えません。'),
+          ('x/s1', '表', '東中学校\n使用不可\n西中学校\n使用不可'),
+          ('x/s2', '避難指示を発令中', '使えません。'),
+        ],
+      );
+    });
+
+    test('a place on a later page keeps its status', () async {
+      String page(String aside) =>
+          '<body><main><p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p>'
+          '</main><aside>$aside</aside><footer>海辺市役所</footer></body>';
+      for (final make in <String Function(String)>[
+        (s) => '<section><header><h2>$s</h2></header><p>使えません。</p></section>',
+        (s) => '<h2>$s</h2><h3>状況</h3><p>使用不可</p>',
+        (s) => '<h2>$s</h2><h3>状況</h3><h4>今日</h4><p>使用不可</p>',
+        (s) => '<header><p>$s</p></header><p>使えません。</p>',
+      ]) {
+        final (d, _) = await _draft(
+          pages: [
+            for (final s in ['北小学校', '南小学校', '南小学校']) page(make(s)),
+          ],
+        );
+        List<String> on(int n) => [
+          for (final e in _dropped(d))
+            if (e['source'] == 'x/s$n') '${e['heading']}|${e['text']}',
+        ];
+        expect(on(2).first, '|南小学校');
+        expect(on(2).join(), matches('使えません|使用不可'), reason: make('x'));
+        expect(on(3), isEmpty); // the same page again
+      }
+    });
+
+    test('a line on every page does not fill the screen', () async {
+      final (d, _) = await _draft(
+        pages: [
+          for (var i = 1; i <= 12; i++)
+            '<body><main><p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p></main>'
+                '<footer><p>現在地 $i</p><p>海辺市役所 海辺市中央一丁目一番地一号</p>'
+                '${i == 12 ? '<p>北小学校は使えません。</p>' : ''}</footer></body>',
+        ],
+      );
+      expect(droppedSummary(d).join(), contains('北小学校は使えません。'));
+    });
+
     test('rules drop, and say what', () async {
       final (d, warnings) = await _draft(
         rules: SiteRules.parse(
