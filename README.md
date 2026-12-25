@@ -24,7 +24,9 @@ dart run bin/lychnion_studio.dart check build/jp.city.example.bousai.sqlite
 
 You then sign and publish the file with the Lychnion desktop app
 ("Publish your own"). The whole process, what makes a good guide and how
-to keep your key: [docs/publishing.md](docs/publishing.md).
+to keep your key: [docs/publishing.md](docs/publishing.md), in Japanese
+[docs/publishing.ja.md](docs/publishing.ja.md). Change both together; a
+test compares their headings, steps, commands and links.
 
 The guide format is the one Lychnion's own guides use (built by
 `tool/build_package.py` in lychnion-data). The tables, writing a guide
