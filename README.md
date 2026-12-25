@@ -40,8 +40,9 @@ Not yet: text in pictures (scanned PDFs), translation, a desktop window,
 heading levels (the guide format has one heading for each passage).
 
 Web pages are untrusted input too: each is read in an isolate of its own
-that is stopped after 30 s, because the time the `html` package needs grows
-much faster than the page when it is nested very deep.
+that is stopped after 30 s or when it needs more than 1 GB of memory,
+because the `html` package can need far more of both than the size of a page
+suggests (`lib/src/limited.dart`).
 
 PDFs are untrusted input. `lib/src/pdf.dart` reads them in an isolate of
 its own with limits for pages (300), unpacked size (64 MB for one part,

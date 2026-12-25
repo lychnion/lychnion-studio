@@ -1,8 +1,7 @@
-import 'dart:async';
-import 'dart:isolate';
-
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
+
+import 'limited.dart';
 
 // Turns a web page into lines of text and the lines into passages, the
 // same way lychnion-data/tool/build_package.py does for Lychnion's own
@@ -68,33 +67,29 @@ class PageText {
   final bool markedHidden;
 }
 
-/// How long reading one web page may take, after it is here.
-const pageTime = Duration(seconds: 30);
-
-/// [pageText] in an isolate of its own, stopped after [time] with a
-/// [TimeoutException]: the time the html package needs grows with the square
-/// of how deep a page is nested, hours for a page made to do harm.
-Future<PageText> readPageText(String source, {Duration time = pageTime}) async {
-  final port = ReceivePort();
-  Isolate? worker;
-  try {
-    worker = await Isolate.spawn(
-      _work,
-      (port.sendPort, source),
-      onError: port.sendPort,
-      onExit: port.sendPort,
-    );
-    final answer = await port.first.timeout(time);
-    if (answer is PageText) return answer;
-    // An error the isolate did not catch, or its end without an answer.
-    throw const FormatException('the page is damaged');
-  } finally {
-    worker?.kill(priority: Isolate.immediate);
-    port.close();
-  }
+/// How long reading one web page may take after it is here, and how much the
+/// program's memory may grow meanwhile. More is refused.
+class PageLimits {
+  const PageLimits({
+    this.time = const Duration(seconds: 30),
+    this.memoryBytes = 1 << 30,
+  });
+  final Duration time;
+  final int memoryBytes;
 }
 
-void _work((SendPort, String) job) => Isolate.exit(job.$1, pageText(job.$2));
+/// [pageText] in an isolate of its own, within [limits]: the time and memory
+/// the html package needs can grow much faster than the page. Throws
+/// [WorkStopped].
+Future<PageText> readPageText(
+  String source, {
+  PageLimits limits = const PageLimits(),
+}) => runLimited(
+  pageText,
+  source,
+  time: limits.time,
+  memoryBytes: limits.memoryBytes,
+);
 
 /// The text of an HTML page: its main part when it marks one (`<main>`,
 /// `role="main"` or `<article>`, the largest one) and that holds most of
@@ -197,8 +192,11 @@ Map<Element, int> _textSizes(Element? root) {
   return sizes;
 }
 
-/// Never read, with everything inside it.
-bool _pruned(Element e) => _skip.contains(e.localName) || _hidden(e);
+/// Never read, with everything inside it. The page itself is, also when it is
+/// marked hidden ([PageText.markedHidden]).
+bool _pruned(Element e) =>
+    _skip.contains(e.localName) ||
+    _hidden(e) && e.localName != 'html' && e.localName != 'body';
 
 /// The elements under [root] (and [root]) that [test] picks, in page
 /// order, not inside skipped or hidden parts unless [all]. A loop, not
@@ -295,7 +293,7 @@ void _walk(
       continue;
     }
     final tag = item.localName ?? '';
-    if (_skip.contains(tag) || _hidden(item)) continue;
+    if (_pruned(item)) continue;
     if (_pageFrame.contains(tag)) {
       if (page) continue;
       if (onBreak != null) {

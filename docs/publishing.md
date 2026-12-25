@@ -224,7 +224,7 @@ The commands below are the same on macOS and Windows.
      only check: delete whatever you would not say yourself.
      If a page is marked hidden as a whole, its text is in the draft and
      `draft` names the page: some sites mark it so while a dialog is open.
-     Check that people see the text in the browser.
+     Check that people see the text in the browser, and delete it if not.
    - `version`: today's date. Each new version must be higher than the
      last one you published (versions only go up); a second one on the
      same day is `2026.11.18.1`.
