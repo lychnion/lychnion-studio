@@ -6,8 +6,8 @@ contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
-not filed. Issues 23 and 28 break one too and are still open. File and
-line numbers are those of commit `0cda88e`.
+not filed. Issues 23, 28, 32 and 33 break one too and are still open. File and
+line numbers are those of commit `9eb2df2`.
 
 ## How the first version was made (2026-12-16)
 
@@ -128,6 +128,10 @@ line numbers are those of commit `0cda88e`.
   `https-certificates-checked`; no property is new, and no question was added.
   The 31 official PDF files lost no text; small boxes in three of them now
   stand in their rows. All 130 tests pass on macOS. Not tried on Windows.
+- Fourth update of 2026-12-25: bound to `9eb2df2`, the merge of PR #34. Its
+  code was read and tried with small pages and with deep nesting. Issue 30 is
+  fixed; issues 32 and 33 are new but older than this PR. No property is new, and no
+  question was added. All 135 tests pass on macOS. Not tried on Windows.
 
 To regenerate the companions after editing the prose: rebuild
 `threat-model.yaml` from the prose tables, run the plugin's `export_json.py`,
@@ -161,7 +165,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
    hidden with `style="display:none"`, by a CSS class or off screen, text
    in `textarea`, and zero-width (U+200B) and direction-changing characters
    (U+202E, U+202C) all reach a passage. Only the `hidden` attribute and
-   `aria-hidden="true"` are honoured (`lib/src/extract.dart:167`). The
+   `aria-hidden="true"` are honoured (`lib/src/extract.dart:196`). The
    `pageText` doc comment said "without menus, scripts and hidden text",
    which read as more than that; it is corrected in this pull request
    (Q7, comment only), and `docs/publishing.md` "Review" now warns about
@@ -202,7 +206,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
    pinned `lychnion_guide`; low; `check-means-safe`). A guide with a
    `javascript:` or `file:` source address passes `check`; `build` refuses
    it only because `draftProblems` checks drafts
-   (`lib/src/draft.dart:480`). The app's `source-label-destination`
+   (`lib/src/draft.dart:565`). The app's `source-label-destination`
    property covers what phones do with it. Fix belongs in
    `lychnion_guide` (app repository).
 9. **`check` opens files without `trusted_schema=OFF`** (suspected; low;
@@ -225,14 +229,14 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 11. **`HTTPS://` in capitals gives an empty source address** (confirmed by
     reading; low; `draft-defaults`). `readPage` accepts the scheme in any
     case, but `makeDraft` checks with a case-sensitive `startsWith`
-    (`lib/src/draft.dart:138`), so the address is left empty as for a saved
+    (`lib/src/draft.dart:140`), so the address is left empty as for a saved
     file. `build` then refuses the draft until it is filled in.
 12. **`readPage` doc comment has the order wrong** (confirmed; doc).
     It says a saved file is tried first (`lib/src/fetch.dart:31`); the code
     tries an http(s) address first (`lib/src/fetch.dart:43`).
 13. **`draft.json.new` can be left behind** (confirmed by reading; low;
     `draft-not-replaced`). If the rename fails
-    (`bin/lychnion_studio.dart:146`), the `.new` file stays and is not in
+    (`bin/lychnion_studio.dart:150`), the `.new` file stays and is not in
     `.gitignore`.
 14. **A response without a `Content-Type` is read as HTML** (confirmed by
     running; low; `fetch-limits`). Partly solved with PR #24: a body that
@@ -244,7 +248,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     `%PDF-`, is read as text. The model says so.
 15. **A kept passage can be longer than 420 characters** (confirmed by
     reading; low; `deep-pages-no-crash` wording). A short closing piece is
-    joined to the passage before it (`lib/src/extract.dart:314`), so the
+    joined to the passage before it (`lib/src/extract.dart:380`), so the
     joined passage can pass 420 characters. The model now says so; a limit
     after joining would keep passages within the app's expectations.
 16. **No test for the 5 MB limit while reading** (confirmed; test gap;
@@ -311,7 +315,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     Possible hardening: name these pages.
 25. **Small silent losses in PDFs** (confirmed by running; low; outside
     `pdf-no-silent-loss` as worded). The fixed lines of web sites (`印刷`,
-    `関連リンク`) are dropped from PDFs too (`lib/src/draft.dart:319`); text in
+    `関連リンク`) are dropped from PDFs too (`lib/src/draft.dart:404`); text in
     fill patterns is lost; a watermark note or a list field with several
     chosen values is not named (`lib/src/pdf_page.dart:850`); a table
     without ruled lines that is drawn column by column is not named; a font
@@ -379,19 +383,34 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     `draft` leaves out stays in `draft.json` until the publisher deletes it.
     `build` does not read it, so it is not in the guide, but a draft sent to
     someone else holds it.
-30. **Text outside the main part of a page is left out without a word**
-    (confirmed by running; medium, a warning can be missing from the guide;
-    `extraction-completeness`). When the largest `<main>`, `<article>` or
-    `role="main"` holds at least a fifth of the page's text, only that part
-    is read. A page with 300 characters outside and 100 inside `<main>` gave
-    only the 100, with nothing in `dropped` and no warning. This was so
-    before PR #32, but the list of what was left out now looks complete.
-    `docs/publishing.md` says the studio "keeps everything else a page
-    holds". Fix: warn in `draft`, and say it in the guide.
+30. **Text outside the main part of a page was left out without a word**
+    (medium). Fixed by PR #34: the text around the main part, or that of the
+    headers and footers of a page without one, is listed under `dropped`,
+    and `draft` shows its longest lines. Confirmed by running, also with
+    hidden text (not listed) and with the same menu on two pages (listed
+    once). Limit: a short notice may not be among the lines on screen, so
+    the publisher has to look into `draft.json`.
 31. **A refused content type is printed as the server sent it** (confirmed by
     running; low). A server can put control characters into it, which can
     change what a terminal shows (`lib/src/fetch.dart:207`). Fix: use
     `printable`, as for the dropped texts.
+32. **A page with very deep nesting can keep the tool busy** (confirmed by
+    running; low; `deep-pages-no-crash`, not fully kept). The `html` package
+    needs about four times as long when the depth of nested blocks such as
+    `<div>` doubles: 0.7 s at 8,000 levels, 3 s at 16,000 and 12 s at
+    32,000, a page of 384,000 characters. The studio's own loops do not add
+    to this. A page may have 5 MB, and the 30 s deadline
+    covers only getting it. The publisher can stop the tool. The
+    cause: for each block it opens, the package looks through all elements
+    still open, so a limit on depth has to count every element. This was so
+    before. Fix: read a page in an isolate with a deadline, as for PDFs, or
+    refuse a page nested too deep.
+33. **A hidden mark on the whole page is ignored** (confirmed by running;
+    low; `marked-hidden-dropped`, not fully kept). With `hidden` or
+    `aria-hidden="true"` on `<body>` or `<html>` itself, the text still
+    becomes passages: only the elements inside are checked
+    (`lib/src/extract.dart:253`). Older than PR #34. Fix: check the page
+    element too, and say that the page is marked hidden.
 
 ## What the app model may want to change
 

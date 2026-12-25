@@ -1,7 +1,7 @@
 {
   "spec_version": 1,
   "repository": "https://github.com/lychnion/lychnion-studio",
-  "commit": "0cda88e0864a33b45b7bd6fab9a50c434de05872",
+  "commit": "9eb2df27ba9a483a61230a013fa308f03eb9fe3c",
   "date": "2026-12-25",
   "scope_subpath": null,
   "description": "Lychnion Studio turns a publisher's own web pages into a guide for the Lychnion app. It is a pure Dart command line with three commands: draft reads pages (addresses, or saved .html, .txt and .pdf files) into an editable draft, build writes the guide file, and check opens a guide as the app does. The publisher reviews the draft, builds the guide, and then signs and publishes it in the Lychnion desktop app, never in the studio. The repository also holds the publisher guide, docs/publishing.md, which explains how to keep the publisher key, back it up, replace or revoke it, and take down an old QR code after a theft.",
@@ -464,7 +464,7 @@
       "property": "source-url-no-credentials",
       "violation_symptom": "info-leak",
       "severity_tier": "security",
-      "conditions": "an address given with a user name or password is written as the source without them, and a saved file's local path is never written as an address; its url stays empty for the publisher to fill in (lib/src/fetch.dart:24, lib/src/draft.dart:143)",
+      "conditions": "an address given with a user name or password is written as the source without them, and a saved file's local path is never written as an address; its url stays empty for the publisher to fill in (lib/src/fetch.dart:24, lib/src/draft.dart:145)",
       "provenance": "documented",
       "source": "lib/src/fetch.dart publicUrl doc comment \"without a user name or password in it\""
     },
@@ -512,7 +512,7 @@
       "property": "marked-hidden-dropped",
       "violation_symptom": "wrong-output",
       "severity_tier": "correctness",
-      "conditions": "text inside script, style, noscript, template, svg, nav, ruby text (rt, rp), struck text (del, s), select, button, iframe and object, and inside any element with the hidden attribute or aria-hidden=\"true\", never reaches a passage; the page header and footer are left out when no main part is marked",
+      "conditions": "text inside script, style, noscript, template, svg, nav, ruby text (rt, rp), struck text (del, s), select, button, iframe and object, and inside any element with the hidden attribute or aria-hidden=\"true\", never reaches a passage or the list of left-out text; the page header and footer are left out of the passages when no main part is read on its own",
       "provenance": "documented",
       "source": "lib/src/extract.dart _skip comment \"Never text people read\""
     },
@@ -536,7 +536,7 @@
       "property": "draft-not-replaced",
       "violation_symptom": "wrong-output",
       "severity_tier": "correctness",
-      "conditions": "draft never replaces an existing draft unless --force is given, and writes the new draft next to it first, so a cut write never leaves half a draft (bin/lychnion_studio.dart:137, bin/lychnion_studio.dart:145)",
+      "conditions": "draft never replaces an existing draft unless --force is given, and writes the new draft next to it first, so a cut write never leaves half a draft (bin/lychnion_studio.dart:141, bin/lychnion_studio.dart:149)",
       "provenance": "documented",
       "source": "bin/lychnion_studio.dart usage text \"An existing draft is not replaced unless you add --force\""
     },
@@ -698,10 +698,10 @@
     },
     {
       "property": "extraction-completeness",
-      "reason": "extract: short pieces such as menus and captions, and what the publisher's rules name, are left out and listed under dropped, with the first ones shown; not listed are what is never read (marked-hidden-dropped), all text outside the largest marked main part (<main>, <article> or role=\"main\") when that part holds at least a fifth of the page's text, headings without text and six fixed lines that web sites repeat; headings are flattened; a stated limit",
+      "reason": "extract: left out of the passages and listed under dropped are short pieces such as menus and captions, what the publisher's rules name, and the text around the largest marked main part (<main>, <article> or role=\"main\") when that part holds at least a fifth of the page's text, else that of the page's headers and footers; only some of it is shown on screen; not listed are what is never read (marked-hidden-dropped), text in attributes such as the description of a picture, pages made of frames, headings without text in the part that is read, six fixed lines that web sites repeat, and around the main part a block that was the same on an earlier page after the same block; nothing is listed for a PDF; headings are flattened; a stated limit",
       "false_friend": false,
       "provenance": "documented",
-      "source": "lib/src/extract.dart header comment \"very short ones (menus, captions) are dropped\""
+      "source": "lib/src/extract.dart header comment \"very short ones (menus, captions) are dropped\"; docs/publishing.md \"Text around the main part\""
     },
     {
       "property": "record-rule-parity",
@@ -734,7 +734,7 @@
     "Get code onto publishers' computers"
   ],
   "downstream_responsibilities": [
-    "Read every passage, the name, the notice and each source before you build; delete text that is not yours, out of date, or not meant for people. Look for text you cannot see on the page. Look at what draft left out too, a short line can matter, and a rule can take away more than you meant.",
+    "Read every passage, the name, the notice and each source before you build; delete text that is not yours, out of date, or not meant for people. Look for text you cannot see on the page. Look at what draft left out too, a short line can matter, an urgent notice can stand outside the main part of a page, and a rule can take away more than you meant.",
     "Compare the draft with the PDF, above all the pages draft names, and lists whose entries end with 、 or are as long as the lines of a page, because two entries can be one line there, and draft does not name these pages; join the lines where a word was cut in two; look for text the PDF does not show, and type what is missing.",
     "Give https:// addresses of your own pages; for any other page, check its licence and that it really is the page you mean.",
     "Give addresses without tokens or session ids in them: the address is shown with every answer.",

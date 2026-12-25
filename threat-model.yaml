@@ -1,7 +1,7 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:2f30dbbf26ea1ee1d709d73f8317049374292202a485ba0352cef7d4cebd6f75
+prose_version: threat-model.md@sha256:c890091585bfd6d70f7619d23f931340ca96e14e6e0d42444387f103fc72ae4c
 model_status: accepted
 triage_policy: strict
 confidence:
@@ -463,7 +463,7 @@ contract_dimensions:
 - component: fetch
   dimension: failure-atomicity
   status: not-applicable
-  conditions: makeDraft reads every page before it returns, and the draft is written only after (bin/lychnion_studio.dart:137),
+  conditions: makeDraft reads every page before it returns, and the draft is written only after (bin/lychnion_studio.dart:141),
     so a refused page stops the run before anything is written
   provenance:
     kind: maintainer
@@ -961,7 +961,7 @@ properties_claimed:
   - draft
   tier: security-critical
   conditions: an address given with a user name or password is written as the source without them, and a saved file's local
-    path is never written as an address; its url stays empty for the publisher to fill in (lib/src/fetch.dart:24, lib/src/draft.dart:143)
+    path is never written as an address; its url stays empty for the publisher to fill in (lib/src/fetch.dart:24, lib/src/draft.dart:145)
   violation_symptoms:
   - info-leak
   provenance:
@@ -1072,8 +1072,8 @@ properties_claimed:
   - extract
   tier: correctness-only
   conditions: text inside script, style, noscript, template, svg, nav, ruby text (rt, rp), struck text (del, s), select, button,
-    iframe and object, and inside any element with the hidden attribute or aria-hidden="true", never reaches a passage; the
-    page header and footer are left out when no main part is marked
+    iframe and object, and inside any element with the hidden attribute or aria-hidden="true", never reaches a passage or
+    the list of left-out text; the page header and footer are left out of the passages when no main part is read on its own
   violation_symptoms:
   - wrong-output
   provenance:
@@ -1112,7 +1112,7 @@ properties_claimed:
   - draft
   tier: correctness-only
   conditions: draft never replaces an existing draft unless --force is given, and writes the new draft next to it first, so
-    a cut write never leaves half a draft (bin/lychnion_studio.dart:137, bin/lychnion_studio.dart:145)
+    a cut write never leaves half a draft (bin/lychnion_studio.dart:141, bin/lychnion_studio.dart:149)
   violation_symptoms:
   - wrong-output
   provenance:
@@ -1744,15 +1744,19 @@ properties_disclaimed:
   components:
   - extract
   statement: That every sentence of a page reaches the draft
-  conditions: 'extract: short pieces such as menus and captions, and what the publisher''s rules name, are left out and listed
-    under dropped, with the first ones shown; not listed are what is never read (marked-hidden-dropped), all text outside
-    the largest marked main part (<main>, <article> or role="main") when that part holds at least a fifth of the page''s text,
-    headings without text and six fixed lines that web sites repeat; headings are flattened; a stated limit'
+  conditions: 'extract: left out of the passages and listed under dropped are short pieces such as menus and captions, what
+    the publisher''s rules name, and the text around the largest marked main part (<main>, <article> or role="main") when
+    that part holds at least a fifth of the page''s text, else that of the page''s headers and footers; only some of it is
+    shown on screen; not listed are what is never read (marked-hidden-dropped), text in attributes such as the description
+    of a picture, pages made of frames, headings without text in the part that is read, six fixed lines that web sites repeat,
+    and around the main part a block that was the same on an earlier page after the same block; nothing is listed for a PDF;
+    headings are flattened; a stated limit'
   tier: correctness-only
   false_friend: false
   provenance:
     kind: documented
-    source: lib/src/extract.dart header comment "very short ones (menus, captions) are dropped"
+    source: lib/src/extract.dart header comment "very short ones (menus, captions) are dropped"; docs/publishing.md "Text
+      around the main part"
 - id: record-rule-parity
   components:
   - draft
@@ -1790,7 +1794,7 @@ downstream_responsibilities:
   component: draft
   statement: Read every passage, the name, the notice and each source before you build; delete text that is not yours, out
     of date, or not meant for people. Look for text you cannot see on the page. Look at what draft left out too, a short line
-    can matter, and a rule can take away more than you meant.
+    can matter, an urgent notice can stand outside the main part of a page, and a rule can take away more than you meant.
   enforces:
   - ob-check-dropped
   - ob-review-draft
