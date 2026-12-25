@@ -698,10 +698,10 @@
     },
     {
       "property": "extraction-completeness",
-      "reason": "extract: left out of the passages and listed under dropped are short pieces such as menus and captions, what the publisher's rules name, and the text around the largest marked main part (<main>, <article> or role=\"main\") when that part holds at least a fifth of the page's text, else that of the page's headers and footers; only some of it is shown on screen; not listed are what is never read (marked-hidden-dropped), headings without text in the part that is read, six fixed lines that web sites repeat, and around the main part a block that was the same on an earlier page after the same block; nothing is listed for a PDF; headings are flattened; a stated limit",
+      "reason": "extract: left out of the passages and listed under dropped are short pieces such as menus and captions, what the publisher's rules name, and the text around the largest marked main part (<main>, <article> or role=\"main\") when that part holds at least a fifth of the page's text, else that of the page's headers and footers; only some of it is shown on screen; not listed are what is never read (marked-hidden-dropped), text in attributes such as the description of a picture, pages made of frames, headings without text in the part that is read, six fixed lines that web sites repeat, and around the main part a block that was the same on an earlier page after the same block; nothing is listed for a PDF; headings are flattened; a stated limit",
       "false_friend": false,
       "provenance": "documented",
-      "source": "lib/src/extract.dart header comment \"very short ones (menus, captions) are dropped\""
+      "source": "lib/src/extract.dart header comment \"very short ones (menus, captions) are dropped\"; docs/publishing.md \"Text around the main part\""
     },
     {
       "property": "record-rule-parity",

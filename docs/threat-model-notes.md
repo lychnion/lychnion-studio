@@ -6,7 +6,7 @@ contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
-not filed. Issues 23 and 28 break one too and are still open. File and
+not filed. Issues 23, 28, 32 and 33 break one too and are still open. File and
 line numbers are those of commit `9eb2df2`.
 
 ## How the first version was made (2026-12-16)
@@ -130,7 +130,7 @@ line numbers are those of commit `9eb2df2`.
   stand in their rows. All 130 tests pass on macOS. Not tried on Windows.
 - Fourth update of 2026-12-25: bound to `9eb2df2`, the merge of PR #34. Its
   code was read and tried with small pages and with deep nesting. Issue 30 is
-  fixed, issue 32 is new but older than this PR. No property is new, and no
+  fixed; issues 32 and 33 are new but older than this PR. No property is new, and no
   question was added. All 135 tests pass on macOS. Not tried on Windows.
 
 To regenerate the companions after editing the prose: rebuild
@@ -400,9 +400,17 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     `<div>` doubles: 0.7 s at 8,000 levels, 3 s at 16,000 and 12 s at
     32,000, a page of 384,000 characters. The studio's own loops do not add
     to this. A page may have 5 MB, and the 30 s deadline
-    covers only getting it. The publisher can stop the tool. This was so
+    covers only getting it. The publisher can stop the tool. The
+    cause: for each block it opens, the package looks through all elements
+    still open, so a limit on depth has to count every element. This was so
     before. Fix: read a page in an isolate with a deadline, as for PDFs, or
     refuse a page nested too deep.
+33. **A hidden mark on the whole page is ignored** (confirmed by running;
+    low; `marked-hidden-dropped`, not fully kept). With `hidden` or
+    `aria-hidden="true"` on `<body>` or `<html>` itself, the text still
+    becomes passages: only the elements inside are checked
+    (`lib/src/extract.dart:253`). Older than PR #34. Fix: check the page
+    element too, and say that the page is marked hidden.
 
 ## What the app model may want to change
 
