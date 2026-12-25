@@ -1,11 +1,11 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:54d7ca039485653fd214c448fe68430f52ad58c766512286e0b258d730c0edc3
+prose_version: threat-model.md@sha256:2f30dbbf26ea1ee1d709d73f8317049374292202a485ba0352cef7d4cebd6f75
 model_status: accepted
 triage_policy: strict
 confidence:
-  documented: 125
+  documented: 127
   maintainer: 115
   inferred: 0
   assumption: 0
@@ -85,7 +85,8 @@ host_side_effects:
   stance: conditional
   components:
   - fetch
-  conditions: draft only, one GET per address given, plus the redirects the host sends; user agent lychnion-studio, no cookies
+  conditions: draft only, one GET per address given, plus at most 5 redirects, none from https to http; user agent lychnion-studio,
+    no cookies
   provenance:
     kind: maintainer
     date: 2026-12
@@ -122,7 +123,7 @@ host_side_effects:
   - fetch
   - draft
   - build
-  conditions: page files given to draft, the draft given to build, the guide given to check
+  conditions: page files and the rules file given to draft, the draft given to build, the guide given to check
   provenance:
     kind: maintainer
     date: 2026-12
@@ -176,7 +177,7 @@ host_side_effects:
   - extract
   - draft
   - build
-  conditions: 'deliberate; fetch: HttpClient keeps its default proxy choice (lib/src/fetch.dart:37), which reads http_proxy,
+  conditions: 'deliberate; fetch: HttpClient keeps its default proxy choice (lib/src/fetch.dart:47), which reads http_proxy,
     https_proxy and no_proxy (also in capitals) and sends requests through the proxy they name; docs/publishing.md step 1
     says so; studio code reads no other variable'
   provenance:
@@ -201,7 +202,8 @@ host_side_effects:
   - pdf
   - draft
   - build
-  conditions: one line per result or problem; addresses and paths as given
+  conditions: one line per result or problem; addresses without user name and password (with exceptions, §1.12 terminal-output-redaction),
+    paths as given; what draft left out, shortened
   provenance:
     kind: maintainer
     date: 2026-12
@@ -218,7 +220,7 @@ entry_points:
       kind: maintainer
       date: 2026-12
     obligation_id: ob-name-own-pages
-  - name: --id, --publisher, --language, --region
+  - name: --id, --publisher, --language, --region, --area, --suggestion
     attacker_controllable: false
     control_kinds:
     - data
@@ -226,6 +228,15 @@ entry_points:
     provenance:
       kind: documented
       source: lib/src/draft.dart _id comment "Ids end up in file names"
+  - name: the rules file given with --rules (skip_headings, drop_lines, end_marker)
+    attacker_controllable: false
+    control_kinds:
+    - data
+    caller_must_enforce: look at what the rules dropped
+    provenance:
+      kind: documented
+      source: docs/publishing.md "Look at both each time"
+    obligation_id: ob-check-dropped
 - id: draft, build commands
   component: draft
   parameters:
@@ -260,7 +271,7 @@ entry_points:
       kind: maintainer
       date: 2026-12
     obligation_id: ob-accept-redirect-hosts
-  - name: bytes on the way over http://, or after a redirect to http://
+  - name: bytes on the way over http://
     attacker_controllable: true
     control_kinds:
     - data
@@ -366,7 +377,7 @@ entry_points:
     caller_must_enforce: none — source-url-no-credentials
     provenance:
       kind: documented
-      source: lib/src/draft.dart _publicUrl doc comment
+      source: lib/src/fetch.dart publicUrl doc comment
   - name: query string and fragment of the address
     attacker_controllable: false
     control_kinds:
@@ -452,15 +463,16 @@ contract_dimensions:
 - component: fetch
   dimension: failure-atomicity
   status: not-applicable
-  conditions: makeDraft reads every page before it returns, and the draft is written only after (bin/lychnion_studio.dart:101),
+  conditions: makeDraft reads every page before it returns, and the draft is written only after (bin/lychnion_studio.dart:137),
     so a refused page stops the run before anything is written
   provenance:
     kind: maintainer
     date: 2026-12
 - component: fetch
   dimension: recursive-cyclic-topology
-  status: not-applicable
-  conditions: redirects are followed by dart:io up to its own limit; no recursion of the studio's
+  status: claimed
+  conditions: the studio follows at most 5 redirects itself, in a loop
+  property_id: fetch-limits
   provenance:
     kind: maintainer
     date: 2026-12
@@ -949,12 +961,12 @@ properties_claimed:
   - draft
   tier: security-critical
   conditions: an address given with a user name or password is written as the source without them, and a saved file's local
-    path is never written as an address; its url stays empty for the publisher to fill in (lib/src/draft.dart:77, lib/src/draft.dart:123)
+    path is never written as an address; its url stays empty for the publisher to fill in (lib/src/fetch.dart:24, lib/src/draft.dart:143)
   violation_symptoms:
   - info-leak
   provenance:
     kind: documented
-    source: lib/src/draft.dart _publicUrl doc comment "without a user name or password in it"
+    source: lib/src/fetch.dart publicUrl doc comment "without a user name or password in it"
 - id: pinned-guide-check
   kind: integrity
   components:
@@ -977,8 +989,8 @@ properties_claimed:
     read, by Content-Length and while it arrives; getting the page has one 30 s deadline (reading a PDF after that has its
     own, pdf-limits); a status other than 200, a type other than HTML, XHTML, plain text or PDF when the server sends a type
     (application/octet-stream is read only when it starts like a PDF; a response without a type is read as a PDF when it starts
-    like one, else as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, and a redirect
-    to anything but http or https are refused
+    like one, else as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, a redirect
+    to anything but http or https, one from https to http (https-certificates-checked) and more than 5 redirects are refused
   violation_symptoms:
   - hang
   - unbounded-allocation
@@ -1100,7 +1112,7 @@ properties_claimed:
   - draft
   tier: correctness-only
   conditions: draft never replaces an existing draft unless --force is given, and writes the new draft next to it first, so
-    a cut write never leaves half a draft (bin/lychnion_studio.dart:101, bin/lychnion_studio.dart:109)
+    a cut write never leaves half a draft (bin/lychnion_studio.dart:137, bin/lychnion_studio.dart:145)
   violation_symptoms:
   - wrong-output
   provenance:
@@ -1115,11 +1127,12 @@ properties_claimed:
   conditions: 'build writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits,
     ., _ and - not starting with a dot (at most 121), a dotted version of 1 to 4 numbers, language and region codes, a title,
     the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide''s language, unique source ids,
-    each source''s title, publisher, licence, attribution and an http:// or https:// address, and non-empty, non-duplicate
-    passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30). Ids end up in file
-    names, so an id is a safe file name on every platform: a Windows device name (NUL, con.x) and an id ending in a dot are
-    refused, as in the app''s newer record rule (lychnion/lychnion issue 76). Text with a lost character (U+FFFD, half a character,
-    the sign for a picture, or a private-use character) is refused too, naming the place'
+    each source''s title, publisher, licence, attribution and an http:// or https:// address, an area that is a list of region
+    codes, each once, suggestions with text, and non-empty, non-duplicate passages whose source exists. The id becomes the
+    file name <out>/<id>.sqlite (lib/src/build.dart:30). Ids end up in file names, so an id is a safe file name on every platform:
+    a Windows device name (NUL, con.x) and an id ending in a dot are refused, as in the app''s newer record rule (lychnion/lychnion
+    issue 76). Text with a lost character (U+FFFD, half a character, the sign for a picture, or a private-use character) is
+    refused too, naming the place'
   violation_symptoms:
   - bad-data-accepted
   provenance:
@@ -1200,8 +1213,10 @@ properties_claimed:
   components:
   - fetch
   tier: security-critical
-  conditions: an https page is read only over a connection whose certificate dart:io has checked with its default rules; the
-    studio sets no callback that accepts a bad certificate (lib/src/fetch.dart:37)
+  conditions: 'an https page is read only over a connection whose certificate dart:io has checked with its default rules;
+    the studio sets no callback that accepts a bad certificate (lib/src/fetch.dart:47). An https address never leads to an
+    http page: such a redirect is refused before the http address is asked (lib/src/fetch.dart:173), as step 1 of docs/publishing.md
+    says'
   violation_symptoms:
   - integrity-bypass
   provenance:
@@ -1222,7 +1237,8 @@ outputs:
     provenance: *id001
   downstream_must_not_assume:
   - id: nma-draft-json-passages-headings-titles
-    statement: That the text is true, current, visible on the page, or free of instructions to an AI
+    statement: That the text is true, current, visible on the page, or free of instructions to an AI; the same goes for the
+      text under dropped, if you move it to the passages
     provenance: *id001
 - component: draft
   channel: draft.json name, notice, sources
@@ -1276,7 +1292,7 @@ outputs:
   invariants: []
   downstream_must_not_assume:
   - id: nma-stdout-and-stderr
-    statement: That an address with a user name and password is masked in these lines
+    statement: 'That nothing private is in these lines: a query string is repeated as typed'
     provenance: *id005
 - component: fetch
   channel: Requests to web hosts
@@ -1324,7 +1340,7 @@ adversaries:
 - name: someone-on-the-network-path
   scope: in
   capabilities:
-  - Read and change http:// pages, and pages after a redirect to http://
+  - Read and change http:// pages, and send an http:// address on to another page
   excluded_capabilities:
   - Forging an https certificate
   goals:
@@ -1443,7 +1459,7 @@ dependencies:
     kind: maintainer
     date: 2026-12
 - name: dart-io-httpclient
-  relied_on_for: HTTP, TLS certificate checks, redirects, decompression, the proxy choice from the environment
+  relied_on_for: HTTP, TLS certificate checks, decompression, the proxy choice from the environment
   relied_on_properties: []
   caller_obligations_acknowledged: []
   adversary_capabilities_forwarded: []
@@ -1488,7 +1504,7 @@ build_flags:
   provenance:
     kind: documented
     source: bin/lychnion_studio.dart usage text
-- name: http:// page addresses, and redirects from https to http
+- name: http:// page addresses
   default: accepted
   security_relevant: true
   maintainer_stance: supported
@@ -1616,18 +1632,20 @@ properties_disclaimed:
     looks for this and mostly names the page, but not when the rows are very high); lines between rows that are as long as
     the words on them can be taken for underlines, and then several rows become one, or a name stands beside the number of
     the next row (the page was named in every case tried); when the lines between rows end a little before the sides and the
-    table is drawn column by column, the columns come one after the other and the page is not named; outside a table a line
-    is joined with the next one, also when they are two shelters, in two cases, and no page is named: (1) it is more than
-    12 kanji wide and ends with 、; (2) both look like parts of a sentence, and the first is about 30 kanji wide or more, like
-    at least two other lines of the page (between the same two tables) that end at the same place. A line looks like part
-    of a sentence when at least a quarter of it is hiragana and a 。 stands in it or in a line that could go on from it, both
-    without the text in brackets (so a name such as みなみ小学校 with a long address in 【】 or 「」 counts too; not with more than
-    half of the line in round brackets, and a line that ends with a round bracket is not joined in case 2). Among the things
-    that stop a join are a list mark or number at the start of the next line, a larger gap, a clear indent, another text size,
-    a longer next line, many of the same characters at the same places, a thin, level line between the two, or a frame of
-    thin, unbroken straight lines around them (not when a line under a heading nearly fills the frame, or with a smaller box
-    inside). Coloured rows, thick filled bars and a box with large round corners do not stop it. All other lines stay apart,
-    also where that cuts a word in two, and no page is named; text in pictures, notes, stamps and form fields is not read'
+    table is drawn column by column, the columns come one after the other and the page is not named; a number in a tall cell
+    beside several rows that have lines between them is repeated in each of these rows, wherever it stands in the cell, and
+    the page is not named; outside a table a line is joined with the next one, also when they are two shelters, in two cases,
+    and no page is named: (1) it is more than 12 kanji wide and ends with 、; (2) both look like parts of a sentence, and the
+    first is about 30 kanji wide or more, like at least two other lines of the page (between the same two tables) that end
+    at the same place. A line looks like part of a sentence when at least a quarter of it is hiragana and a 。 stands in it
+    or in a line that could go on from it, both without the text in brackets (so a name such as みなみ小学校 with a long address
+    in 【】 or 「」 counts too; not with more than half of the line in round brackets, and a line that ends with a round bracket
+    is not joined in case 2). Among the things that stop a join are a list mark or number at the start of the next line, a
+    larger gap, a clear indent, another text size, a longer next line, many of the same characters at the same places, a thin,
+    level line between the two, or a frame of thin, unbroken straight lines around them (not when a line under a heading nearly
+    fills the frame, or with a smaller box inside). Coloured rows, thick filled bars and a box with large round corners do
+    not stop it. All other lines stay apart, also where that cuts a word in two, and no page is named; text in pictures, notes,
+    stamps and form fields is not read'
   tier: correctness-only
   false_friend: false
   provenance:
@@ -1636,9 +1654,9 @@ properties_disclaimed:
 - id: fetched-page-integrity
   components:
   - fetch
-  statement: 'Protection of a page on the way beyond what https gives: http:// addresses are read, a redirect from https to
-    http is followed, and a proxy named in the environment (§1.5) or anyone else on the path can change an http:// page'
-  conditions: 'fetch: the usage text accepts http:// addresses; refusing the downgrade redirect is an open enhancement'
+  statement: 'Protection of a page on the way beyond what https gives: http:// addresses are read, and a proxy named in the
+    environment (§1.5) or anyone else on the path can change an http:// page, or send its address on to another page'
+  conditions: 'fetch: the usage text accepts http:// addresses; from https to http it does not go (https-certificates-checked)'
   tier: security-critical
   false_friend: false
   provenance:
@@ -1713,7 +1731,9 @@ properties_disclaimed:
   - fetch
   - draft
   - build
-  statement: 'Masking of addresses in messages: a user name and password typed into an address are printed in error lines'
+  statement: 'Messages free of private data: a user name and password are taken out of the addresses draft repeats, but a
+    query string, a file path and an address the tool cannot read as one, or reads differently because the password holds
+    a sign such as /, are printed as typed'
   conditions: 'fetch, draft, build: the publisher''s own terminal'
   tier: correctness-only
   false_friend: false
@@ -1724,7 +1744,10 @@ properties_disclaimed:
   components:
   - extract
   statement: That every sentence of a page reaches the draft
-  conditions: 'extract: short pieces such as menus and captions are dropped; headings are flattened; a stated limit'
+  conditions: 'extract: short pieces such as menus and captions, and what the publisher''s rules name, are left out and listed
+    under dropped, with the first ones shown; not listed are what is never read (marked-hidden-dropped), all text outside
+    the largest marked main part (<main>, <article> or role="main") when that part holds at least a fifth of the page''s text,
+    headings without text and six fixed lines that web sites repeat; headings are flattened; a stated limit'
   tier: correctness-only
   false_friend: false
   provenance:
@@ -1756,7 +1779,7 @@ properties_disclaimed:
   - draft
   - build
   statement: Size limits on drafts and on guide files given to check
-  conditions: 'draft, build: page files have the 5 MB limit of fetch-limits'
+  conditions: 'draft, build: page files have the 5 MB limit of fetch-limits; the rules file has none'
   tier: correctness-only
   false_friend: false
   provenance:
@@ -1766,8 +1789,10 @@ downstream_responsibilities:
 - id: r-review-every-passage
   component: draft
   statement: Read every passage, the name, the notice and each source before you build; delete text that is not yours, out
-    of date, or not meant for people. Look for text you cannot see on the page.
+    of date, or not meant for people. Look for text you cannot see on the page. Look at what draft left out too, a short line
+    can matter, and a rule can take away more than you meant.
   enforces:
+  - ob-check-dropped
   - ob-review-draft
   - ob-review-draft-before-build
   - ob-accept-redirect-hosts
@@ -1913,9 +1938,9 @@ known_non_findings:
   components:
   - fetch
   symptom: bad-data-accepted
-  tool_pattern: The studio reads http pages, or follows an https to http redirect, so a man in the middle can change the draft
-  conditions: The page or a redirect target is http://; the change is in the page bytes, not in a certificate check of an
-    https connection
+  tool_pattern: The studio reads http pages, so a man in the middle can change the draft
+  conditions: The address the publisher gave is http://; following a redirect from https to http would be a bug (https-certificates-checked);
+    the change is in the page bytes, not in a certificate check of an https connection
   discharged_by:
   - fetched-page-integrity
   provenance:

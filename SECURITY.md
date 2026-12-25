@@ -26,8 +26,8 @@ public.
   publisher key, a passphrase or a key backup, or signing anything.
 - **Reading pages:** anything from a page that runs or makes the studio
   request other files; an `https` page read without a checked
-  certificate; a user name or password from an address written into a
-  draft.
+  certificate, or a redirect from `https` to `http` that is followed; a
+  user name or password from an address written into a draft.
 - **Building:** `build` or `check` using other code than the pinned
   `lychnion_guide` commit.
 - **The key guide:** a step in `docs/publishing.md` that would expose the
