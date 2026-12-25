@@ -312,6 +312,41 @@ void main() {
       ]);
     });
 
+    test('much text in parts marked hidden is named', () async {
+      const text = '<p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p>';
+      String said(int n) =>
+          'page1: $n characters are in parts of the page marked as hidden, and '
+          'were left out. If people see them in the browser, copy them into a '
+          'UTF-8 text file and give that file instead (see docs/publishing.md)';
+      for (final page in [
+        '<body><div aria-hidden="true">$text</div></body>',
+        '<body><main hidden>$text</main></body>',
+        // Not what is never read, and not twice.
+        '<body><div hidden><nav>メニュー</nav><p hidden>${text.substring(3)}'
+            '<script>x</script></div></body>',
+      ]) {
+        final (_, warnings) = await _draft(pages: [page]);
+        expect(warnings, [said(35), 'page1: no passages from this page']);
+      }
+      // The dialog has a passage of its own.
+      final (d, warnings) = await _draft(
+        pages: [
+          '<body><main aria-hidden="true">$text$text</main>'
+              '<div role="dialog">$text</div></body>',
+        ],
+      );
+      expect(d['passages'], hasLength(1));
+      expect(warnings, [said(70)]);
+      // Little hidden text, as on most pages: nothing to say.
+      for (final page in [
+        '<body><p hidden>メニュー</p></body>',
+        '<body>$text$text<div hidden>$text</div></body>',
+      ]) {
+        final (_, warnings) = await _draft(pages: [page]);
+        expect(warnings.where((w) => w.contains('characters')), isEmpty);
+      }
+    });
+
     test('a page marked hidden as a whole is read and named', () async {
       const text = '<p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p>';
       for (final page in [
@@ -325,7 +360,7 @@ void main() {
       }
       final (d, warnings) = await _draft(
         pages: [
-          '<body><div hidden>$text</div>$text'
+          '<body><div hidden>$text</div>$text$text'
               '<math><html aria-hidden="true">隠れた文</html></math></body>',
         ],
       );

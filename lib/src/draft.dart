@@ -81,7 +81,7 @@ Map<String, List<String>> defaultNotice(
 /// [rules] of the site or for standing outside a page's main part, is in
 /// `dropped`: `build` does not read it.
 /// [onWarning] is told of rules that match nothing, pages without passages
-/// and pages marked hidden as a whole. Web pages are read within
+/// and pages marked hidden, as a whole or in large parts. Web pages are read within
 /// [pageLimits]. [area] is the places the guide is for (region codes, none:
 /// anywhere), [suggestions] first questions in [language].
 Future<Map<String, Object?>> makeDraft({
@@ -181,6 +181,16 @@ Future<Map<String, Object?>> makeDraft({
             : '$s: the whole page is marked as hidden, but its text is in the '
                   'draft. Check that people see it in the browser, and delete '
                   'it if not',
+      );
+    }
+    // Nothing else says so: text marked hidden is not in `dropped`.
+    if (text.hiddenSize >= minPassageChars &&
+        (found.isEmpty || text.hiddenSize > text.size)) {
+      warn(
+        '$s: ${text.hiddenSize} characters are in parts of the page marked as '
+        'hidden, and were left out. If people see them in the browser, copy '
+        'them into a UTF-8 text file and give that file instead (see '
+        'docs/publishing.md)',
       );
     }
     if (found.isEmpty) warn('$s: no passages from this page');
