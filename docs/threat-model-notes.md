@@ -464,9 +464,9 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     headers have the same very long heading and repeat the same short line,
     `draft` compares the whole heading again for each line
     (`lib/src/draft.dart:363`), so doubling the page takes about four times
-    as long: 5.5 s for 2.5 MB and 24 to 39 s for almost 5 MB. The draft is
-    already written by then, and the publisher can stop the tool. Fix: cut
-    these headings too.
+    as long: 5.5 s for 2.5 MB and 24 to 39 s for almost 5 MB. The draft, if
+    there is one, is already written by then, and the publisher can stop the
+    tool. Fix: cut these headings too.
 
 ## What the app model may want to change
 
