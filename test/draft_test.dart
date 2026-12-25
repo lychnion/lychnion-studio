@@ -221,11 +221,12 @@ void main() {
       expect(_dropped(d), [
         around(1, '', '海辺市'),
         around(1, '', '避難指示を発令中'),
-        around(1, 'お知らせ', '川沿いの地区の人は、今すぐ高い所へ避難してください。\n海辺市役所'),
+        around(1, 'お知らせ', '川沿いの地区の人は、今すぐ高い所へ避難してください。'),
+        around(1, '', '海辺市役所'),
         around(2, 'お知らせ', '北小学校は使えません。'),
       ]);
       expect(droppedSummary(d, max: 4), [
-        'outside the main part: 5 lines on 2 pages',
+        'outside the main part: 5 lines, repeated blocks once',
         '  outside the main part, the longest lines:',
         '  x/s1: [お知らせ] 川沿いの地区の人は、今すぐ高い所へ避難してください。',
         '  x/s2: [お知らせ] 北小学校は使えません。',
@@ -240,7 +241,43 @@ void main() {
         '<footer>海辺市役所</footer></body>',
       );
       expect(cleanLines(t.text), ['本文']);
-      expect(cleanLines(t.outside), ['避難指示を発令中', '海辺市役所']);
+      expect(t.outside.expand(cleanLines), ['避難指示を発令中', '海辺市役所']);
+      // Unclosed headers, as in broken pages: each text once.
+      final many = pageText('<header><p>あいうえお</p>' * 2000);
+      expect(many.outside.expand(cleanLines), hasLength(2000));
+      // A page saved while a dialog was open.
+      final dialog = pageText(
+        '<body aria-hidden="true"><header><p>避難指示</p></header><p>本文</p>',
+      );
+      expect(dialog.outside.expand(cleanLines), ['避難指示']);
+      // Everything is the main part.
+      expect(pageText('<html role="main"><p>本文</p>').outside, isEmpty);
+    });
+
+    test('around the main part, no heading or line is lost', () async {
+      String page(String aside) =>
+          '<body><main><p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p>'
+          '</main><aside>$aside</aside></body>';
+      final (d, _) = await _draft(
+        pages: [
+          page(
+            '<h2>北小学校</h2><p>使えません。</p><h2>南小学校</h2><p>使えません。</p>'
+            '<h2>表</h2><table><tr><td>東中学校</td><td>使用不可</td></tr>'
+            '<tr><td>西中学校</td><td>使用不可</td></tr></table>',
+          ),
+          page('<h2>避難指示を発令中</h2><p>使えません。</p><h2>関連リンク</h2>'),
+          page('<h2>北小学校</h2><p>使えません。</p>'), // as on the first page
+        ],
+      );
+      expect(
+        [for (final e in _dropped(d)) (e['source'], e['heading'], e['text'])],
+        [
+          ('x/s1', '北小学校', '使えません。'),
+          ('x/s1', '南小学校', '使えません。'),
+          ('x/s1', '表', '東中学校\n使用不可\n西中学校\n使用不可'),
+          ('x/s2', '避難指示を発令中', '使えません。'),
+        ],
+      );
     });
 
     test('rules drop, and say what', () async {

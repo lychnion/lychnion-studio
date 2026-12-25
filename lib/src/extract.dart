@@ -45,14 +45,15 @@ const _dropLines = {
 
 /// A web page: its title and its text, headings marked with `## `.
 class PageText {
-  const PageText(this.title, this.text, {this.outside = ''});
+  const PageText(this.title, this.text, {this.outside = const []});
   final String title;
   final String text;
 
   /// The text around the main part, which is not in [text], headings marked
   /// the same way: a warning can stand there. When [text] is the whole page,
-  /// that of its headers and footers.
-  final String outside;
+  /// that of its headers and footers. In parts, cut where the main part, a
+  /// header or a footer begins or ends: a heading does not reach further.
+  final List<String> outside;
 }
 
 /// The text of an HTML page: its main part when it marks one (`<main>`,
@@ -82,16 +83,23 @@ PageText pageText(String source) {
   if (size < all * 0.2) root = body;
   final out = StringBuffer();
   if (root != null) _walk(root, out, page: identical(root, body));
-  final outside = StringBuffer();
-  if (body != null && !identical(root, body)) {
-    // The page's header too: sites put urgent notices there.
-    _walk(body, outside, page: false, except: root);
-  } else {
-    for (final e in _all(body, (e) => _pageFrame.contains(e.localName))) {
-      outside.write('\n');
-      _walk(e, outside, page: false);
-      outside.write('\n');
+  final outside = <String>[];
+  if (body != null && identical(root, body)) {
+    for (final e in _frames(body)) {
+      final part = StringBuffer();
+      _walk(e, part, page: false);
+      outside.add(part.toString());
     }
+  } else if (body != null && !identical(root, doc.documentElement)) {
+    // The page's header too: sites put urgent notices there.
+    final part = StringBuffer();
+    void cut() {
+      outside.add(part.toString());
+      part.clear();
+    }
+
+    _walk(body, part, page: false, except: root, onBreak: cut);
+    cut();
   }
   final title = _shortText(
     _all(
@@ -104,7 +112,7 @@ PageText pageText(String source) {
   return PageText(
     title.isNotEmpty ? title : h1,
     out.toString(),
-    outside: outside.toString(),
+    outside: outside,
   );
 }
 
@@ -187,19 +195,41 @@ String _shortText(Element? e) {
 bool _hidden(Element e) =>
     e.attributes.containsKey('hidden') || e.attributes['aria-hidden'] == 'true';
 
+/// The page headers and footers in [body], not those inside another one.
+List<Element> _frames(Element body) {
+  final out = <Element>[];
+  final stack = [...body.children.reversed];
+  while (stack.isNotEmpty) {
+    final e = stack.removeLast();
+    if (_pruned(e)) continue;
+    if (_pageFrame.contains(e.localName)) {
+      out.add(e);
+    } else {
+      stack.addAll(e.children.reversed);
+    }
+  }
+  return out;
+}
+
 /// Writes the text of [root], without the element [except]; a loop, not
-/// recursion, so deeply nested pages cannot overflow the stack.
+/// recursion, so deeply nested pages cannot overflow the stack. [onBreak]
+/// is called where [except], a header or a footer begins or ends.
 void _walk(
   Element root,
   StringBuffer out, {
   required bool page,
   Element? except,
+  void Function()? onBreak,
 }) {
   // Work items: a node to visit, or text to write after an element.
   final stack = <Object>[...root.nodes.reversed];
   var pre = 0;
   while (stack.isNotEmpty) {
     final item = stack.removeLast();
+    if (item is void Function()) {
+      item();
+      continue;
+    }
     if (item is String) {
       if (item == '</pre>') {
         pre--;
@@ -216,12 +246,18 @@ void _walk(
     }
     if (item is! Element) continue;
     if (identical(item, except)) {
-      out.write('\n');
+      onBreak?.call();
       continue;
     }
     final tag = item.localName ?? '';
     if (_skip.contains(tag) || _hidden(item)) continue;
-    if (page && _pageFrame.contains(tag)) continue;
+    if (_pageFrame.contains(tag)) {
+      if (page) continue;
+      if (onBreak != null) {
+        onBreak();
+        stack.add(onBreak);
+      }
+    }
     if (_heading.contains(tag)) {
       out.write('\n$headingMark');
       stack.add('\n');

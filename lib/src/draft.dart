@@ -121,7 +121,7 @@ Future<Map<String, Object?>> makeDraft({
   }
   final warn = onWarning ?? (_) {};
   final dropped = <Map<String, Object?>>[];
-  final outsideSeen = <String>{};
+  final outsideSeen = <Passage>{};
   final ruled = <(String, RuledPage)>[];
   final srcs = <Map<String, Object?>>[];
   final rows = <Map<String, Object?>>[];
@@ -195,35 +195,40 @@ Future<Map<String, Object?>> makeDraft({
   };
 }
 
-/// The [text] outside a page's main part, under its headings. Menus stand on
-/// every page of a site, so a line in [seen] (from this page or one before)
-/// is not listed again. A heading without text of its own is listed as text:
-/// a notice can be only a heading.
-List<Passage> _outside(String text, Set<String> seen) {
-  final out = <Passage>[];
-  var heading = '';
-  var alone = false; // no line under [heading] yet
-  final buf = <String>[];
-  void flush() {
-    if (buf.isNotEmpty) {
-      out.add((heading: heading, text: buf.join('\n')));
-      buf.clear();
-    } else if (alone && seen.add(oneLine(heading))) {
-      out.add((heading: '', text: heading));
+/// The text outside a page's main part ([parts]), under its headings. Menus
+/// stand on every page of a site, so what was the same on a page before
+/// ([seen], heading and all lines) is not listed again; single lines are
+/// never left out, or a place could lose its status. A heading without text
+/// of its own is listed as text: a notice can be only a heading.
+List<Passage> _outside(List<String> parts, Set<Passage> seen) {
+  final all = <Passage>[];
+  for (final part in parts) {
+    var heading = '';
+    final buf = <String>[];
+    void flush() {
+      if (buf.isNotEmpty) {
+        all.add((heading: heading, text: buf.join('\n')));
+        buf.clear();
+      } else if (heading.isNotEmpty && !isFurniture(heading)) {
+        all.add((heading: '', text: heading));
+      }
     }
-  }
 
-  for (final line in cleanLines(text)) {
-    if (line.startsWith(headingMark)) {
-      flush();
-      heading = line.substring(headingMark.length).trim();
-      alone = heading.isNotEmpty;
-    } else {
-      alone = false;
-      if (seen.add(oneLine(line))) buf.add(line);
+    for (final line in cleanLines(part)) {
+      if (line.startsWith(headingMark)) {
+        flush();
+        heading = line.substring(headingMark.length).trim();
+      } else {
+        buf.add(line);
+      }
     }
+    flush();
   }
-  flush();
+  final out = [
+    for (final p in all)
+      if (!seen.contains(p)) p,
+  ];
+  seen.addAll(all);
   return out;
 }
 
@@ -274,6 +279,9 @@ List<String> droppedSummary(Map<String, Object?> draft, {int max = 20}) {
         why == tooShort
             ? '${count(list.length, 'passage')} under $minPassageChars '
                   'characters, on $pages'
+            // What repeats is listed for its first page: no page count.
+            : why == outsideMain
+            ? '$why: ${count(lines, 'line')}, repeated blocks once'
             : '$why: ${count(lines, 'line')} on $pages',
       ),
     );

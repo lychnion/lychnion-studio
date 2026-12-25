@@ -118,8 +118,12 @@ Future<int> _run(List<String> args) async {
       if (n == 0) {
         // No draft to look it up in: say more of it here.
         _sayDropped(draft, warnings, max: 200);
+        // A header or menu alone: the text itself was not in the page.
+        final onlyOutside = ((draft['dropped'] as List?) ?? const []).every(
+          (d) => (d as Map)['why'] == outsideMain,
+        );
         stderr.writeln(
-          draft['dropped'] == null
+          onlyOutside
               ? 'No passages found: the pages may need a browser to show their '
                     'text. Copy the text into a UTF-8 text file and give that '
                     'file instead (see docs/publishing.md). Nothing was '

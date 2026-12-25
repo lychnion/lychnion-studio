@@ -93,15 +93,16 @@ The commands below are the same on macOS and Windows.
    them in the part that is read, and the fixed lines `子項目を開閉`, `この記事で伝えたいトピックス`,
    `関連リンク`, `ページの先頭へ`, `印刷` and `このページの本文へ移動`.
 
-   **Text around the main part.** Many pages mark their main part (`<main>`
-   or `<article>`). If the largest one holds at least a fifth of the page's
+   **Text around the main part.** Many pages mark their main part (`<main>`,
+   `<article>` or `role="main"`). If the largest one holds at least a fifth of the page's
    text, the passages come only from there; otherwise they come from the
    whole page without its header and footer. The rest is mostly menus, but
    an urgent notice can stand there too. It is under `dropped` as
    `outside the main part`, and `draft` shows its longest lines. A notice
-   can be short, so look through the list in `draft.json`. A line that is on
-   several pages is listed once, for the first of them. Move what belongs in
-   the guide to `passages`.
+   can be short, so look through the list in `draft.json`. A block of text
+   that is the same on several pages, such as a menu, is listed once, for
+   the first of them. Move what belongs in the guide to `passages`. The
+   rules below do not apply to this list.
 
    **Rules for your site.** If every page of your site brings the same
    menu, contact block or footer into the draft, write them once into a
