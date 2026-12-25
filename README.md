@@ -16,6 +16,8 @@ dart run bin/lychnion_studio.dart check build/jp.city.example.bousai.sqlite
   `.pdf` files) and writes `draft.json`: the guide's name, notice, sources and
   passages. Review and edit it. Pages can be in UTF-8, Shift_JIS or
   EUC-JP. PDFs need real text: scans are refused, there is no OCR.
+  Short passages it leaves out, and what your own rules for your site
+  drop, are listed in the draft too.
 - `build` writes `build/<id>.sqlite` in the format the app reads, and
   checks it.
 - `check` opens a guide file as the app does.
@@ -34,7 +36,8 @@ newer commit on the app's `main` (never a PR branch: it may disappear)
 and run `dart pub upgrade lychnion_guide`. Pure Dart, no
 Flutter.
 
-Not yet: text in pictures (scanned PDFs), translation, a desktop window.
+Not yet: text in pictures (scanned PDFs), translation, a desktop window,
+heading levels (the guide format has one heading for each passage).
 
 PDFs are untrusted input. `lib/src/pdf.dart` reads them in an isolate of
 its own with limits for pages (300), unpacked size (64 MB for one part,

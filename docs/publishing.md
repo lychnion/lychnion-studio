@@ -66,6 +66,62 @@ The commands below are the same on macOS and Windows.
    `draft.json`; an existing `draft.json` is not replaced (add `--force`
    to replace it).
 
+   If an `https` address leads on to an `http` one, the tool stops: on the
+   way, anyone could change the text. Give the page's own `https` address,
+   or save the page in the browser and give the file.
+
+   Two more options, which you can also add in the draft later:
+   - `--area JP-28` (or several: `--area JP-27,JP-28`): the places the
+     guide is for, as country or prefecture codes; without it, anywhere.
+     The tool checks only the form of a code, not that the place exists.
+     The desktop app does not put the area into what it signs yet, so
+     today it only counts for guides signed with lychnion-data's tools.
+   - `--suggestion "避難所はどこですか？"`: a first question people can tap,
+     in the guide's language. Give the option once for each question; the
+     app shows the first three. Each gets the icon `book`; in the draft you
+     can change it to `waves`, `water_drop`, `thunderstorm`, `volcano`,
+     `snow`, `fire`, `forest`, `bug`, `map`, `healing`,
+     `medical_services`, `health_and_safety`, `hiking`, `sailing` or
+     `downhill_skiing`.
+
+   **What is left out.** Passages under 25 characters are mostly menus and
+   captions, so `draft` drops them, unless they end a longer passage. It
+   says how many and shows the first ones; `draft.json` has all of them at
+   its end, under `dropped`. A short one can matter (`川に近づかない。`):
+   move it to `passages`. `build` ignores what stays in `dropped`. Not
+   listed: what is never read (see "Review"), headings without text under
+   them, and the fixed lines `子項目を開閉`, `この記事で伝えたいトピックス`,
+   `関連リンク`, `ページの先頭へ`, `印刷` and `このページの本文へ移動`.
+
+   **Rules for your site.** If every page of your site brings the same
+   menu, contact block or footer into the draft, write them once into a
+   file, for example `rules.json` (saved as UTF-8), and add
+   `--rules rules.json`:
+
+   ```json
+   {
+     "skip_headings": ["", "このページへのお問合せ"],
+     "drop_lines": ["本文へスキップ"],
+     "end_marker": "関連ページ一覧"
+   }
+   ```
+
+   - `skip_headings`: drops the text under a heading with exactly this
+     text, up to the next heading of any size. `""` is the text before the
+     first heading, often the path to the page.
+   - `drop_lines`: drops lines of text with exactly this text, wherever they
+     are. It never drops a heading: use `skip_headings`.
+   - `end_marker`: drops the first line or heading that contains this text,
+     and everything after it. Choose a text that is only in the footer: if
+     it is also in a sentence higher up, the page ends there. The fixed
+     lines above count only if the marker is the whole line, for example
+     `ページの先頭へ`.
+
+   You can leave out any of the three. `draft` says what each rule
+   dropped, puts it under `dropped` too, and warns when a rule matched
+   nothing (a typing error, or your site has changed). Look at both each
+   time. The rules apply to web pages and text files, not to PDFs.
+
    Pages can be in UTF-8, Shift_JIS or EUC-JP. The tool goes by the
    character set that the web server or the page names. If none is named
    and the page is not UTF-8, or if the text does not fit the named one,
@@ -380,6 +436,8 @@ in the app repository for how signing, versions and nodes work.
 
 ## Not yet
 
-Text in pictures (scanned PDFs), translation with a larger model, a
+Heading levels (a guide has one heading for each passage, so a smaller
+heading does not show the one above it), text in pictures (scanned PDFs),
+translation with a larger model, a
 desktop window for the whole studio, and publishing to your node from the
 studio.

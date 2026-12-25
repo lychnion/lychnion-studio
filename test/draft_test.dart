@@ -1,0 +1,387 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:lychnion_studio/lychnion_studio.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:test/test.dart';
+
+/// Opens every address, https too, as a plain connection to [port] here.
+class _PlainConnections extends HttpOverrides {
+  _PlainConnections(this.port);
+  final int port;
+  @override
+  HttpClient createHttpClient(SecurityContext? context) =>
+      super.createHttpClient(context)
+        ..findProxy = ((_) => 'DIRECT')
+        ..connectionFactory = (_, _, _) =>
+            Socket.startConnect(InternetAddress.loopbackIPv4, port);
+}
+
+/// Runs [body] while every address leads to a server here that sends
+/// [redirects] (path: location, '' for none) and notes in [seen] what it
+/// was asked, with the password it got.
+Future<T> _local<T>(
+  Map<String, String> redirects,
+  List<String> seen,
+  Future<T> Function() body,
+) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  server.listen((req) async {
+    final r = req.response;
+    final path = req.uri.path;
+    seen.add('$path ${req.headers.value('authorization') ?? '-'}');
+    if (redirects[path] case final to?) {
+      r.statusCode = 302;
+      if (to.isNotEmpty) r.headers.set('location', to);
+      r.write('moved');
+    } else {
+      r.headers.contentType = ContentType.html;
+      r.write('page');
+    }
+    await r.close();
+  });
+  try {
+    return await HttpOverrides.runWithHttpOverrides(
+      body,
+      _PlainConnections(server.port),
+    );
+  } finally {
+    await server.close(force: true);
+  }
+}
+
+const _page = '''
+<title>避難</title><body>
+<p>トップページ</p><p>防災・安全のページ一覧をここから見ることができます。</p>
+<h1>避難所</h1><p>本文へスキップ</p>
+<p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p>
+<h2>川</h2><p>川に近づかない。</p>
+<h2>お問い合わせ</h2><p>危機管理課の電話番号は市のホームページの一覧で確認してください。</p>
+<h2>備蓄</h2><p>水は一人一日3リットルを目安に、最低3日分を備えてください。</p>
+<p>ページの先頭へ</p><h2>関連</h2><p>フッターの長い説明の文章がここに入っています。ご覧ください。</p>
+''';
+
+/// A draft of [pages] (`page1`, `page2`, …) and its warnings.
+Future<(Map<String, Object?>, List<String>)> _draft({
+  SiteRules rules = const SiteRules(),
+  List<String> pages = const [_page],
+  List<String> area = const [],
+  List<String> suggestions = const [],
+}) async {
+  final warnings = <String>[];
+  final d = await makeDraft(
+    id: 'x',
+    publisher: 'p',
+    sources: [for (var i = 1; i <= pages.length; i++) 'page$i'],
+    read: (s) async => (
+      text: pages[int.parse(s.substring(4)) - 1],
+      isHtml: true,
+      url: 'https://example.org/$s',
+      pdf: null,
+    ),
+    rules: rules,
+    onWarning: warnings.add,
+    area: area,
+    suggestions: suggestions,
+  );
+  return (d, warnings);
+}
+
+List<Map> _dropped(Map<String, Object?> d) =>
+    (d['dropped'] as List? ?? const []).cast<Map>();
+
+List<Object?> _headings(Map<String, Object?> d) => [
+  for (final p in (d['passages'] as List).cast<Map>()) p['heading'],
+];
+
+Matcher _format(String text) => throwsA(
+  isA<FormatException>().having((e) => e.message, 'message', contains(text)),
+);
+
+void main() {
+  group('redirects', () {
+    Matcher refused(String text) => throwsA(
+      isA<PageError>().having((e) => e.message, 'message', contains(text)),
+    );
+
+    test('from https to http are refused before http is asked', () async {
+      final seen = <String>[];
+      await _local(
+        {'/a': '/b', '/b': 'http://u:pw@plain.example/c'},
+        seen,
+        () => expectLater(
+          readPage('https://city.example/a'),
+          refused('from https to http (http://plain.example/c)'),
+        ),
+      );
+      expect(seen, ['/a -', '/b -']);
+    });
+
+    test('others are followed, a loop ends', () async {
+      final seen = <String>[];
+      final redirects = {
+        '/a': 'https://city.example/b',
+        '/b': '//www.city.example/c?x=1',
+        '/loop': '/loop',
+        '/none': '',
+        '/bad': 'http://[',
+        '/nohost': 'https:',
+      };
+      await _local(redirects, seen, () async {
+        final p = await readPage('http://city.example/a');
+        expect(p.text, 'page');
+        expect(p.url, 'http://city.example/a');
+        expect(seen, hasLength(3));
+        seen.clear();
+        await expectLater(
+          readPage('https://city.example/loop'),
+          refused('more than 5 redirects'),
+        );
+        expect(seen, hasLength(6));
+        for (final path in ['none', 'bad', 'nohost']) {
+          await expectLater(
+            readPage('https://city.example/$path'),
+            throwsA(isA<PageError>()),
+            reason: path,
+          );
+        }
+        // With a password, and not in what is said.
+        await expectLater(
+          readPage('https://u:pw@city.example/nohost'),
+          throwsA(
+            isA<PageError>().having(
+              (e) => e.message,
+              'message',
+              startsWith('https://city.example/nohost: redirected'),
+            ),
+          ),
+        );
+      });
+    });
+
+    test('a password goes only to the same server', () async {
+      final seen = <String>[];
+      await _local(
+        {'/a': '/b', '/b': 'https://other.example/c'},
+        seen,
+        () => readPage('https://u:pw@city.example/a'),
+      );
+      expect(seen[0], startsWith('/a Basic '));
+      expect(seen[1], startsWith('/b Basic '));
+      expect(seen[2], '/c -');
+    });
+  });
+
+  group('what draft leaves out', () {
+    late Directory tmp;
+    setUp(() => tmp = Directory.systemTemp.createTempSync('studio'));
+    tearDown(() => tmp.deleteSync(recursive: true));
+
+    test('short passages are listed, and build ignores them', () async {
+      final (d, warnings) = await _draft();
+      expect(_headings(d), ['', '避難所', 'お問い合わせ', '備蓄', '関連']);
+      expect(_dropped(d), [
+        {'source': 'x/s1', 'why': 'short', 'heading': '川', 'text': '川に近づかない。'},
+      ]);
+      expect(warnings, isEmpty);
+      expect(droppedSummary(d), [
+        '1 passage under 25 characters, on 1 page',
+        '  x/s1: [川] 川に近づかない。',
+      ]);
+      // Not in the guide: a lost character there does not stop build.
+      final moved = Map<String, Object?>.from(_dropped(d).single);
+      _dropped(d).single['text'] = '\ue000';
+      expect(draftProblems(d), isEmpty);
+      // One that people need can be moved as it is.
+      (d['passages'] as List).add(moved);
+      expect(checkGuide(buildGuide(d, tmp).path).passages, 6);
+    });
+
+    test('rules drop, and say what', () async {
+      final (d, warnings) = await _draft(
+        rules: SiteRules.parse(
+          '{"skip_headings": ["", "お問い合わせ"], '
+          '"drop_lines": ["本文へ\u3000スキップ", "本文へスキップ"], '
+          '"end_marker": "ページの先頭へ"}',
+        ),
+      );
+      expect(_headings(d), ['避難所', '備蓄']);
+      expect(jsonEncode(d['passages']), isNot(contains('スキップ')));
+      expect(
+        {for (final e in _dropped(d)) e['why']},
+        {
+          'end_marker "ページの先頭へ"',
+          'drop_lines',
+          'skip_headings ""',
+          'short',
+          'skip_headings "お問い合わせ"',
+        },
+      );
+      expect(_dropped(d).first['text'], startsWith('ページの先頭へ\n## 関連\nフッター'));
+      expect(warnings, ['drop_lines "本文へ スキップ": matched nothing']);
+      // Every line of the page is in the passages or in what was dropped.
+      final all = jsonEncode([d['passages'], d['dropped']]);
+      for (final l in cleanLines(pageText(_page).text, keepFurniture: true)) {
+        if (!l.startsWith(headingMark)) expect(all, contains(l));
+      }
+    });
+
+    test('a rule that matches nothing is named', () async {
+      final (_, warnings) = await _draft(
+        rules: SiteRules.parse(
+          '{"skip_headings": ["", "地図", "川"], "drop_lines": ["印刷"], '
+          '"end_marker": "関連"}',
+        ),
+        pages: [
+          _page,
+          '<h1>地震</h1><p>家具の転倒を防ぐため、背の高い家具は壁に固定してください。</p>',
+          '<h2>空</h2>',
+        ],
+      );
+      expect(warnings, [
+        'page3: no passages from this page',
+        'skip_headings "地図": matched nothing',
+        'drop_lines "印刷": matched nothing',
+        'end_marker "関連": not found in page2',
+        'end_marker "関連": not found in page3',
+      ]);
+    });
+
+    test(
+      'an end marker is not found in a fixed line, as in the data tools',
+      () {
+        final text = '関連リンク\n## 川\n${'あ' * 30}\nページの先頭へ\n## 関連ページ\n一覧';
+        RuledPage cut(String m) => ruledPassages(text, SiteRules(endMarker: m));
+        expect(cut('関連').passages.single.heading, '川');
+        expect(cut('関連').dropped.single.text, '## 関連ページ\n一覧');
+        expect(cut('ページの先頭へ').dropped.single.text, startsWith('ページの先頭へ'));
+        expect(cut('先頭へ').endFound, isFalse);
+      },
+    );
+
+    test('warnings do not show a password', () async {
+      final warnings = <String>[];
+      await makeDraft(
+        id: 'x',
+        publisher: 'p',
+        sources: ['https://u:pw@example.org/'],
+        read: (s) async => (text: '', isHtml: true, url: s, pdf: null),
+        rules: const SiteRules(endMarker: '関連'),
+        onWarning: warnings.add,
+      );
+      expect(warnings, hasLength(2));
+      expect(warnings.join(), isNot(contains('pw')));
+    });
+
+    test('a skipped section does not join its neighbours', () {
+      final skipped = <(String, String?)>[];
+      final short = <String>[];
+      final long = 'あ' * 30;
+      final ps = passages(
+        ['## 一', long, '## 二', 'メニュー', '## 三', '## 一', '短い'],
+        skipHeadings: {'二', '三'},
+        onSkip: (h, p) => skipped.add((h, p?.text)),
+        onShort: (p) => short.add(p.text),
+      );
+      expect(ps.single.text, long);
+      expect(short, ['短い']);
+      // "三" has no text under it, but it is there.
+      expect(skipped, contains(('二', 'メニュー')));
+      expect(skipped, contains(('三', null)));
+    });
+
+    test('rules with mistakes are refused', () {
+      for (final (json, message) in [
+        ('{', 'not JSON'),
+        ('[]', 'not a JSON object'),
+        ('{"skip_heading": ["a"]}', 'no rule "skip_heading"'),
+        ('{"skip_headings": "a"}', 'a list of texts'),
+        ('{"drop_lines": [1]}', 'a list of texts'),
+        ('{"drop_lines": [" "]}', 'an empty text'),
+        ('{"drop_lines": ["## a"]}', 'put it into skip_headings'),
+        ('{"skip_headings": ["## a"]}', 'without ##'),
+        ('{"end_marker": "\u3000"}', 'not empty'),
+        ('{"end_marker": ["a"]}', 'not empty'),
+      ]) {
+        expect(() => SiteRules.parse(json), _format(message), reason: json);
+      }
+      expect(SiteRules.parse('{}').endMarker, isNull);
+    });
+
+    test('the summary is short and safe for a terminal', () {
+      final said = droppedSummary({
+        'dropped': [
+          for (var i = 0; i < 25; i++)
+            {
+              'source': 's',
+              'why': 'short',
+              'heading': '\x1b[2J\u202e\u2028',
+              'text': 'あ' * 80,
+            },
+        ],
+      });
+      expect(said, hasLength(22));
+      expect(said.last, '  … and 5 more');
+      expect(said.join(), isNot(matches('[\x1b\u202e\u2028]')));
+      expect(said[1], endsWith('${'あ' * 60}…'));
+      expect(droppedSummary({}), isEmpty);
+    });
+  });
+
+  group('area and suggestions', () {
+    test('are written as the app and the data tools read them', () async {
+      final tmp = Directory.systemTemp.createTempSync('studio');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final (d, _) = await _draft(
+        area: ['JP-27', 'JP-28'],
+        suggestions: ['避難所は？ '],
+      );
+      final db = sqlite3.open(buildGuide(d, tmp).path, mode: OpenMode.readOnly);
+      final meta = {
+        for (final r in db.select('SELECT key, value FROM meta'))
+          r['key']: r['value'] as String,
+      };
+      db.close();
+      expect(jsonDecode(meta['area']!), ['JP-27', 'JP-28']);
+      expect(jsonDecode(meta['suggestions']!), {
+        'ja': [
+          {'icon': 'book', 'text': '避難所は？'},
+        ],
+      });
+      expect((await _draft()).$1.keys, isNot(contains('area')));
+    });
+
+    test('that the app cannot use are refused', () async {
+      for (final (area, questions, message) in [
+        (['jp-28'], <String>[], '"jp-28" is not a region code'),
+        ([''], <String>[], 'not a region code'),
+        (['JP', 'JP'], <String>[], 'twice'),
+        (<String>[], [' '], 'without text'),
+        (<String>[], ['あ' * 70000], 'cannot read'),
+      ]) {
+        await expectLater(
+          _draft(area: area, suggestions: questions),
+          _format(message),
+        );
+      }
+      final (d, _) = await _draft();
+      for (final (area, ok) in [
+        (['JP'], true),
+        ('', true),
+        ('JP-28', false),
+        (<String>[], false),
+        ([28], false),
+      ]) {
+        d['area'] = area;
+        expect(draftProblems(d).isEmpty, ok, reason: '$area');
+      }
+      d.remove('area');
+      d['suggestions'] = {
+        'en': [
+          {'icon': 'map', 'text': ''},
+        ],
+      };
+      expect(draftProblems(d).single, startsWith('suggestions.en[0]'));
+    });
+  });
+}
