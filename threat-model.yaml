@@ -1,12 +1,12 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:6c5d0ca2988b2ad6f658e07c28d601b8daf31302870118e34f6bbc8978a337c9
+prose_version: threat-model.md@sha256:7f6490ce111427cc9b3c1d039374b1deadba1dd5b2af919d8b1a08a0790b0424
 model_status: accepted
 triage_policy: strict
 confidence:
-  documented: 130
-  maintainer: 114
+  documented: 135
+  maintainer: 113
   inferred: 0
   assumption: 0
 generation:
@@ -604,7 +604,8 @@ contract_dimensions:
 - component: extract
   dimension: numeric-domain
   status: claimed
-  conditions: passages cut near 420 characters at sentence ends; a short closing piece may be joined
+  conditions: passages cut near 420 characters at sentence ends; short pieces after it under the same heading are joined to
+    it, without a limit
   property_id: deep-pages-no-crash
   provenance:
     kind: documented
@@ -653,13 +654,14 @@ contract_dimensions:
   status: not-applicable
   conditions: pages are read one after another; the isolate shares no memory with the rest and sends one answer
   provenance:
-    kind: maintainer
-    date: 2026-12
+    kind: documented
+    source: README.md "each is read in an isolate of its own"
 - component: extract
   dimension: resource-complexity
   status: claimed
   conditions: long lines are cut in one pass and text sizes counted once; the html package can need far more time and memory
-    than the size of a page suggests, so reading stops after 30 s or 1 GB more memory
+    than the size of a page suggests, so reading stops after 30 s or 1 GB more memory; cutting the text into passages comes
+    after that, without a limit
   property_id: deep-pages-no-crash
   provenance:
     kind: documented
@@ -1090,12 +1092,13 @@ properties_claimed:
   components:
   - extract
   tier: correctness-only
-  conditions: 'deeply nested pages and very long lines do not overflow the stack or take time that grows faster than the page:
-    the tree is walked in loops, text sizes are counted once, and a long line is cut in one pass. The html package, which
-    reads the page first, can need far more time and memory than the size of a page suggests, so each web page is read in
-    an isolate of its own, and the tool stops it and refuses the page after 30 s or when the memory of the program grows by
-    more than 1 GB. Memory is looked at every 20 ms (lib/src/limited.dart:54), so it can go over the limit for a moment (§1.12
-    page-hard-memory-limit)'
+  conditions: 'deeply nested pages and very long lines do not overflow the stack, and in the studio''s own code they do not
+    take time that grows faster than the page: the tree is walked in loops, text sizes are counted once, and a long line is
+    cut in one pass. The html package, which reads the page first, can need far more time and memory than the size of a page
+    suggests, so each web page is read in an isolate of its own, and the tool stops it and refuses the page after 30 s or
+    when the memory of the program grows by more than 1 GB. These limits cover turning the HTML into text; cutting the text
+    into passages comes after that, outside the isolate (lib/src/draft.dart:155). Memory is looked at every 20 ms (lib/src/limited.dart:54),
+    so it can go over the limit for a moment (§1.12 page-hard-memory-limit)'
   violation_symptoms:
   - crash
   - hang
@@ -1528,7 +1531,7 @@ build_flags:
     kind: maintainer
     date: 2026-12
 - name: Calling the Dart library with other parameters (readPage(timeout:, pdfLimits:), readPdf(limits:), readPageText(limits:),
-    makeDraft(read:, pageLimits:)), or pageText directly, which has no limits
+    makeDraft(read:, pageLimits:))
   default: not used by the command line
   security_relevant: true
   maintainer_stance: unsupported

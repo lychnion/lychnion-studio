@@ -6,7 +6,7 @@
   "scope_subpath": null,
   "description": "Lychnion Studio turns a publisher's own web pages into a guide for the Lychnion app. It is a pure Dart command line with three commands: draft reads pages (addresses, or saved .html, .txt and .pdf files) into an editable draft, build writes the guide file, and check opens a guide as the app does. The publisher reviews the draft, builds the guide, and then signs and publishes it in the Lychnion desktop app, never in the studio. The repository also holds the publisher guide, docs/publishing.md, which explains how to keep the publisher key, back it up, replace or revoke it, and take down an old QR code after a theft.",
   "confidence": {
-    "documented": 244,
+    "documented": 248,
     "inferred": 0
   },
   "components": [
@@ -403,7 +403,7 @@
       "source": "maintainer ruling, 2026-12"
     },
     {
-      "name": "Calling the Dart library with other parameters (readPage(timeout:, pdfLimits:), readPdf(limits:), readPageText(limits:), makeDraft(read:, pageLimits:)), or pageText directly, which has no limits",
+      "name": "Calling the Dart library with other parameters (readPage(timeout:, pdfLimits:), readPdf(limits:), readPageText(limits:), makeDraft(read:, pageLimits:))",
       "default": "not used by the command line",
       "effect": "voids fetch-limits; voids pdf-limits; voids deep-pages-no-crash",
       "discouraged": true,
@@ -520,7 +520,7 @@
       "property": "deep-pages-no-crash",
       "violation_symptom": "crash, hang, unbounded-allocation",
       "severity_tier": "correctness",
-      "conditions": "deeply nested pages and very long lines do not overflow the stack or take time that grows faster than the page: the tree is walked in loops, text sizes are counted once, and a long line is cut in one pass. The html package, which reads the page first, can need far more time and memory than the size of a page suggests, so each web page is read in an isolate of its own, and the tool stops it and refuses the page after 30 s or when the memory of the program grows by more than 1 GB. Memory is looked at every 20 ms (lib/src/limited.dart:54), so it can go over the limit for a moment (§1.12 page-hard-memory-limit)",
+      "conditions": "deeply nested pages and very long lines do not overflow the stack, and in the studio's own code they do not take time that grows faster than the page: the tree is walked in loops, text sizes are counted once, and a long line is cut in one pass. The html package, which reads the page first, can need far more time and memory than the size of a page suggests, so each web page is read in an isolate of its own, and the tool stops it and refuses the page after 30 s or when the memory of the program grows by more than 1 GB. These limits cover turning the HTML into text; cutting the text into passages comes after that, outside the isolate (lib/src/draft.dart:155). Memory is looked at every 20 ms (lib/src/limited.dart:54), so it can go over the limit for a moment (§1.12 page-hard-memory-limit)",
       "provenance": "documented",
       "source": "README.md \"Web pages are untrusted input too\"; lib/src/extract.dart _walk doc comment \"deeply nested pages cannot overflow the stack\""
     },

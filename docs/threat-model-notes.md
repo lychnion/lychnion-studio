@@ -6,7 +6,7 @@ contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
-not filed. Issues 23 and 28 break one too and are still open. File and
+not filed. Issues 23, 28 and 35 break one too and are still open. File and
 line numbers are those of commit `3b13927`.
 
 ## How the first version was made (2026-12-16)
@@ -135,9 +135,11 @@ line numbers are those of commit `3b13927`.
 - Fifth update of 2026-12-25: bound to `3b13927`, the merge of PR #36. Its
   code was read, and its limits were tried with pages of nested blocks and of
   tags left open, and with large ordinary pages. Issues 32 and 33 are fixed,
-  issue 34 is new but older than this PR. `deep-pages-no-crash` now names the
+  issues 34 and 35 are new but older than this PR; the reviewer of
+  this update found issue 35, and that issue 15 is larger than was written. `deep-pages-no-crash` now names the
   limits, `marked-hidden-dropped` the one exception, and the disclaimer
-  `page-hard-memory-limit` is new, like the one for PDFs. No question was
+  `page-hard-memory-limit` is new, like the one for PDFs. The YAML holds
+  one source for each entry, so a second one stands only in the prose. No question was
   added. All 140 tests pass on macOS. Not tried on Windows.
 
 To regenerate the companions after editing the prose: rebuild
@@ -254,10 +256,13 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     but a file of plain characters, or a PDF with something before its
     `%PDF-`, is read as text. The model says so.
 15. **A kept passage can be longer than 420 characters** (confirmed by
-    reading; low; `deep-pages-no-crash` wording). A short closing piece is
-    joined to the passage before it (`lib/src/extract.dart:427`), so the
-    joined passage can pass 420 characters. The model now says so; a limit
-    after joining would keep passages within the app's expectations.
+    running; low; `deep-pages-no-crash` wording). Short pieces are joined to
+    the passage before them when the heading is the same
+    (`lib/src/extract.dart:427`), without a limit. Mostly this adds one short
+    closing piece, but a page that repeats one heading over 200,000 short
+    pieces gave one passage of 400,030 characters. The model now says so; a
+    limit after joining would keep passages within the app's expectations.
+    Issue 35 is the time this takes.
 16. **No test for the 5 MB limit while reading** (confirmed; test gap;
     `fetch-limits`). Tests cover `Content-Length` but not the streaming cap
     (`lib/src/fetch.dart:215`) or a compressed body that grows past it.
@@ -424,6 +429,15 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     and `draft` only says "no passages from this page". Some sites may mark
     such a container while a dialog is open. The text is left out as
     `marked-hidden-dropped` says. Fix: say how much marked text was left out.
+35. **Headings that repeat can keep the tool busy** (confirmed by running;
+    low; `deep-pages-no-crash`, not fully kept). Each short piece joined to
+    the passage before it copies the whole passage again
+    (`lib/src/extract.dart:428`), so the time grows with the square of their
+    number: 0.2 s for 50,000 pieces, 3 s for 100,000 and 25 s for 200,000, a
+    page of 2.8 MB. The limits of PR #36 do not cover it, because passages
+    are cut after the isolate has answered. The publisher can stop the tool.
+    Fix: collect the pieces and join them once, and limit the length (issue
+    15); cutting the passages inside the isolate would bound the time too.
 
 ## What the app model may want to change
 
