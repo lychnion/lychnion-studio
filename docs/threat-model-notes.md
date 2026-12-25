@@ -124,7 +124,7 @@ line numbers are those of commit `0cda88e`.
   also holds PR #32. Both were read in full. The table rules were run on the
   same small PDFs as before; redirects and passwords in addresses were tried
   against a local server. Issues 3 and 6 are fixed, issue 28 is rewritten,
-  issue 29 is new. The redirect rule was added to
+  issues 29 to 31 are new. The redirect rule was added to
   `https-certificates-checked`; no property is new, and no question was added.
   The 31 official PDF files lost no text; small boxes in three of them now
   stand in their rows. All 130 tests pass on macOS. Not tried on Windows.
@@ -173,8 +173,8 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 3. **A redirect from https to http was followed** (medium). Fixed by PR #32:
    the studio follows redirects itself, at most 5, and stops before it asks
    an `http` address after an `https` one (`lib/src/fetch.dart:173`). Now part of
-   `https-certificates-checked`. The test uses a local server and no real
-   TLS connection.
+   `https-certificates-checked`. The test uses a local server without
+   TLS; the reviewer of this update also tried it with a real TLS connection.
 4. **Redirects and addresses may reach private hosts** (confirmed by
    reading; low; `outbound-request-reach`). A page can redirect `draft` to
    `localhost`, a router or a cloud metadata address, and the text of the
@@ -190,8 +190,9 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
    `terminal-output-redaction`). Fixed by PR #32 for addresses: messages use
    `publicUrl` (`lib/src/fetch.dart:24`). A query string is still printed
    as typed, and so is a password in an address the tool cannot read as one,
-   such as one with letters for the port (confirmed by running): it is taken
-   for a file name.
+   such as one with letters for the port (it is taken for a file name), or
+   reads differently because the password holds a `/` (both confirmed by
+   running).
 7. **The source address is the one typed, not the one read** (confirmed by
    reading; low; `fetched-page-integrity`). `readPage`
    returns `url: source` (`lib/src/fetch.dart:80`), so after a redirect the guide
@@ -370,11 +371,27 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     before the sides and the table is drawn column by column, the columns come
     one after the other and no page is named. A number in a tall cell is
     repeated in every row beside it without a note, also when it stands at the
-    height of one of them.
+    height of one of them. Since PR #30 a small frame without text no longer
+    gets a page named; texts at different heights with no line between them
+    can then share a row without a note (found by the reviewer of this update
+    in random tables).
 29. **`dropped` keeps page text in the draft** (confirmed by reading; low). What
     `draft` leaves out stays in `draft.json` until the publisher deletes it.
     `build` does not read it, so it is not in the guide, but a draft sent to
     someone else holds it.
+30. **Text outside the main part of a page is left out without a word**
+    (confirmed by running; medium, a warning can be missing from the guide;
+    `extraction-completeness`). When the largest `<main>`, `<article>` or
+    `role="main"` holds at least a fifth of the page's text, only that part
+    is read. A page with 300 characters outside and 100 inside `<main>` gave
+    only the 100, with nothing in `dropped` and no warning. This was so
+    before PR #32, but the list of what was left out now looks complete.
+    `docs/publishing.md` says the studio "keeps everything else a page
+    holds". Fix: warn in `draft`, and say it in the guide.
+31. **A refused content type is printed as the server sent it** (confirmed by
+    running; low). A server can put control characters into it, which can
+    change what a terminal shows (`lib/src/fetch.dart:207`). Fix: use
+    `printable`, as for the dropped texts.
 
 ## What the app model may want to change
 

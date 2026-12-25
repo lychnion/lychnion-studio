@@ -1,7 +1,7 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:79afc48a71f9bd927f963e06f8a5274a37248f668841ca11f3f8431abeb39af8
+prose_version: threat-model.md@sha256:2f30dbbf26ea1ee1d709d73f8317049374292202a485ba0352cef7d4cebd6f75
 model_status: accepted
 triage_policy: strict
 confidence:
@@ -85,7 +85,8 @@ host_side_effects:
   stance: conditional
   components:
   - fetch
-  conditions: draft only, one GET per address given, plus the redirects the host sends; user agent lychnion-studio, no cookies
+  conditions: draft only, one GET per address given, plus at most 5 redirects, none from https to http; user agent lychnion-studio,
+    no cookies
   provenance:
     kind: maintainer
     date: 2026-12
@@ -122,7 +123,7 @@ host_side_effects:
   - fetch
   - draft
   - build
-  conditions: page files given to draft, the draft given to build, the guide given to check
+  conditions: page files and the rules file given to draft, the draft given to build, the guide given to check
   provenance:
     kind: maintainer
     date: 2026-12
@@ -201,8 +202,8 @@ host_side_effects:
   - pdf
   - draft
   - build
-  conditions: one line per result or problem; addresses without user name and password, paths as given; what draft left out,
-    shortened
+  conditions: one line per result or problem; addresses without user name and password (with exceptions, §1.12 terminal-output-redaction),
+    paths as given; what draft left out, shortened
   provenance:
     kind: maintainer
     date: 2026-12
@@ -376,7 +377,7 @@ entry_points:
     caller_must_enforce: none — source-url-no-credentials
     provenance:
       kind: documented
-      source: lib/src/draft.dart _publicUrl doc comment
+      source: lib/src/fetch.dart publicUrl doc comment
   - name: query string and fragment of the address
     attacker_controllable: false
     control_kinds:
@@ -469,8 +470,9 @@ contract_dimensions:
     date: 2026-12
 - component: fetch
   dimension: recursive-cyclic-topology
-  status: not-applicable
+  status: claimed
   conditions: the studio follows at most 5 redirects itself, in a loop
+  property_id: fetch-limits
   provenance:
     kind: maintainer
     date: 2026-12
@@ -988,7 +990,7 @@ properties_claimed:
     own, pdf-limits); a status other than 200, a type other than HTML, XHTML, plain text or PDF when the server sends a type
     (application/octet-stream is read only when it starts like a PDF; a response without a type is read as a PDF when it starts
     like one, else as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, a redirect
-    to anything but http or https and more than 5 redirects are refused
+    to anything but http or https, one from https to http (https-certificates-checked) and more than 5 redirects are refused
   violation_symptoms:
   - hang
   - unbounded-allocation
@@ -1457,7 +1459,7 @@ dependencies:
     kind: maintainer
     date: 2026-12
 - name: dart-io-httpclient
-  relied_on_for: HTTP, TLS certificate checks, redirects, decompression, the proxy choice from the environment
+  relied_on_for: HTTP, TLS certificate checks, decompression, the proxy choice from the environment
   relied_on_properties: []
   caller_obligations_acknowledged: []
   adversary_capabilities_forwarded: []
@@ -1630,17 +1632,17 @@ properties_disclaimed:
     looks for this and mostly names the page, but not when the rows are very high); lines between rows that are as long as
     the words on them can be taken for underlines, and then several rows become one, or a name stands beside the number of
     the next row (the page was named in every case tried); when the lines between rows end a little before the sides and the
-    table is drawn column by column, the columns come one after the other and the page is not named; a number in a tall cell,
-    with no lines between the rows beside it, is repeated in each of these rows, wherever it stands in the cell, and the page
-    is not named; outside a table a line is joined with the next one, also when they are two shelters, in two cases, and no
-    page is named: (1) it is more than 12 kanji wide and ends with 、; (2) both look like parts of a sentence, and the first
-    is about 30 kanji wide or more, like at least two other lines of the page (between the same two tables) that end at the
-    same place. A line looks like part of a sentence when at least a quarter of it is hiragana and a 。 stands in it or in
-    a line that could go on from it, both without the text in brackets (so a name such as みなみ小学校 with a long address in 【】
-    or 「」 counts too; not with more than half of the line in round brackets, and a line that ends with a round bracket is
-    not joined in case 2). Among the things that stop a join are a list mark or number at the start of the next line, a larger
-    gap, a clear indent, another text size, a longer next line, many of the same characters at the same places, a thin, level
-    line between the two, or a frame of thin, unbroken straight lines around them (not when a line under a heading nearly
+    table is drawn column by column, the columns come one after the other and the page is not named; a number in a tall cell
+    beside several rows that have lines between them is repeated in each of these rows, wherever it stands in the cell, and
+    the page is not named; outside a table a line is joined with the next one, also when they are two shelters, in two cases,
+    and no page is named: (1) it is more than 12 kanji wide and ends with 、; (2) both look like parts of a sentence, and the
+    first is about 30 kanji wide or more, like at least two other lines of the page (between the same two tables) that end
+    at the same place. A line looks like part of a sentence when at least a quarter of it is hiragana and a 。 stands in it
+    or in a line that could go on from it, both without the text in brackets (so a name such as みなみ小学校 with a long address
+    in 【】 or 「」 counts too; not with more than half of the line in round brackets, and a line that ends with a round bracket
+    is not joined in case 2). Among the things that stop a join are a list mark or number at the start of the next line, a
+    larger gap, a clear indent, another text size, a longer next line, many of the same characters at the same places, a thin,
+    level line between the two, or a frame of thin, unbroken straight lines around them (not when a line under a heading nearly
     fills the frame, or with a smaller box inside). Coloured rows, thick filled bars and a box with large round corners do
     not stop it. All other lines stay apart, also where that cuts a word in two, and no page is named; text in pictures, notes,
     stamps and form fields is not read'
@@ -1730,7 +1732,8 @@ properties_disclaimed:
   - draft
   - build
   statement: 'Messages free of private data: a user name and password are taken out of the addresses draft repeats, but a
-    query string, a file path and an address the tool cannot read as one are printed as typed'
+    query string, a file path and an address the tool cannot read as one, or reads differently because the password holds
+    a sign such as /, are printed as typed'
   conditions: 'fetch, draft, build: the publisher''s own terminal'
   tier: correctness-only
   false_friend: false
@@ -1742,8 +1745,9 @@ properties_disclaimed:
   - extract
   statement: That every sentence of a page reaches the draft
   conditions: 'extract: short pieces such as menus and captions, and what the publisher''s rules name, are left out and listed
-    under dropped, with the first ones shown; not listed are what is never read (marked-hidden-dropped), headings without
-    text and six fixed lines that web sites repeat; headings are flattened; a stated limit'
+    under dropped, with the first ones shown; not listed are what is never read (marked-hidden-dropped), all text outside
+    the largest marked main part (<main>, <article> or role="main") when that part holds at least a fifth of the page''s text,
+    headings without text and six fixed lines that web sites repeat; headings are flattened; a stated limit'
   tier: correctness-only
   false_friend: false
   provenance:
@@ -1775,7 +1779,7 @@ properties_disclaimed:
   - draft
   - build
   statement: Size limits on drafts and on guide files given to check
-  conditions: 'draft, build: page files have the 5 MB limit of fetch-limits'
+  conditions: 'draft, build: page files have the 5 MB limit of fetch-limits; the rules file has none'
   tier: correctness-only
   false_friend: false
   provenance:
