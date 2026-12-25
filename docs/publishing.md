@@ -118,8 +118,9 @@ The commands below are the same on macOS and Windows.
    ],
    ```
 
-   If `text` starts with a line such as `## 避難所`, move that heading to
-   `heading`, without `## `.
+   `text` can hold several lines, with `\n` between them. A line that starts
+   with `## ` is a heading: do not leave it in the text. Move it to
+   `heading`, without `## `, or make a new entry for the text below it.
 
    **Text around the main part.** Many pages mark their main part (`<main>`,
    `<article>` or `role="main"`). If the largest one holds at least a fifth of the page's
@@ -147,10 +148,11 @@ The commands below are the same on macOS and Windows.
 
    Then make the draft again with `--rules rules.json`. `--force` replaces
    the draft you have, with every change you made in it, so write the rules
-   before you edit the draft:
+   before you edit the draft. Give the same pages and options as the first
+   time:
 
    ```bash
-   dart run bin/lychnion_studio.dart draft --id jp.city.example.bousai --publisher "Example City" --rules rules.json --force https://www.city.example.lg.jp/bousai/jishin.html
+   dart run bin/lychnion_studio.dart draft --id jp.city.example.bousai --publisher "Example City" --rules rules.json --force https://www.city.example.lg.jp/bousai/jishin.html https://www.city.example.lg.jp/bousai/hinanjo.html
    ```
 
    - `skip_headings`: drops the text under a heading with exactly this
@@ -392,9 +394,12 @@ your key or a backup of it. Then:
    a restore, publish it again with a higher version.) Make your USB
    sticks again too.
 2. Save a new key backup and a new copy of `publisher/keys.json`, next to
-   the older copies. Once the catalog is published, or the steps under
-   "Without a catalog on the internet" are done, destroy every backup of
-   the revoked key.
+   the older copies. Once the catalog is published, destroy every backup
+   of the revoked key. Without a catalog on the internet, keep one, as
+   safely as the new one: if this computer breaks, only that backup can
+   still tell others that the key was revoked. On the new computer, first
+   choose "Revoke a lost key from a backup" with it, then restore your
+   newest backup.
 3. Take down your old QR code and link everywhere (posters, website,
    emails): a phone that adds the old one trusts the stolen key until
    the statement reaches it.
@@ -411,22 +416,27 @@ only from a base that has the statement, or from a phone that already knows
 and shares its guides ("Share with people nearby"). Until then it trusts
 the stolen key, also for new guides the thief signs. So do all of this:
 
-- If a guide has no new record in `publisher/records/`, publish it again
-  with a higher version.
-- On the computer where you revoked the key, make a new USB stick
-  (Settings → "Offline data" → "Download settings" → "Copy to a USB
-  stick"). It carries the statement and your newly signed guides. If this
-  computer is a base, it passes on the statement already.
-- Go to every other base that has your guides, and keep this order. Load
-  the stick ("Load from a USB stick", at the same place): the base learns
-  that the key was revoked. Remove your publisher, which also deletes its
-  guides there, and add your new code. Then load the stick again: now your
-  guides are back. If you remove your publisher before the first loading,
-  the base never passes on the statement.
-- Ask everyone else to remove your publisher and add your new code: on your
-  official website, and with notices at your office and in the shelters.
-  Do not count on the statement reaching phones that never connect to one
-  of your bases.
+1. If a guide or map has no new record in `publisher/records/`, publish it
+   again with a higher version.
+2. On the computer where you revoked the key, make a new USB stick
+   (Settings → "Offline data" → "Download settings" → "Copy to a USB
+   stick"). It carries the statement and your newly signed guides and
+   maps. If this computer is a base, it passes the statement on to phones
+   that connect to it.
+3. Do this step and the next two on every other base that has your guides
+   or maps, in this order. Load the stick ("Load from a USB stick", at the
+   same place). The base learns that the key was revoked. The app counts
+   your guides as "not trusted"; that is expected here.
+4. Remove your publisher (Settings → "Offline data" → "Publishers" →
+   "Remove"), which also deletes its guides and maps on this base. Then
+   choose "Add from a link" and paste your new link. Bring it as text: "Copy
+   link" in "Publish your own" gives it to you. If you remove your publisher
+   before step 3, the base never passes on the statement.
+5. Load the stick again. Your guides and maps are back.
+6. Ask everyone else to remove your publisher and add your new code: on
+   your official website, and with notices at your office and in the
+   shelters. Do not count on the statement reaching phones that never
+   connect to one of your bases.
 
 **If you lost the computer** and someone else may have it, revoke its key
 on the new computer, before you create a key there. (If it only broke,
@@ -450,8 +460,10 @@ restore your backup instead: see "New computer".)
 If you already created a key on the new computer, the button for a lost
 key is not shown there: do step 1 on another computer or in another user
 account, and add the statement to your catalog. Sticks and the base of
-your new computer then do not carry it: without a catalog on the
-internet, ask people to remove your publisher and add your new code.
+your new computer then do not carry it. Without a catalog on the internet,
+make a second USB stick on that other computer. It holds only the
+statement: use it for the first loading on your other bases, and never
+copy to it from the new computer, which would remove the statement.
 
 An older backup revokes only its older key. People who added your newer
 key keep trusting the lost one. If you have no backup of the newest key,
