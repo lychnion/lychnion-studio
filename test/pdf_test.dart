@@ -1581,15 +1581,79 @@ void main() {
           [
             for (final y in [700, 670, 640]) rule(50, y, 380, y),
             for (final x in [50, 160, 270, 380]) rule(x, 640, x, 700),
-            at(60, 680, '避難所') + at(170, 680, '可否') + at(280, 680, '電話'),
-            at(60, 652, '東小学校') + at(170, 652, '可') + at(280, 652, '119'),
-            '56 650 48 13 re S\n166 649.4 20 13 re S\n',
-            '276 648.8 30 13 re S\n',
+            for (final (i, name) in ['東小学校', '西小学校'].indexed) ...[
+              at(60, 682 - 30 * i, name) + at(170, 682 - 30 * i, '可'),
+              at(280, 682 - 30 * i, '11$i'),
+              '56 ${680 - 30 * i} 48 13 re S\n',
+              '166 ${679.2 - 30 * i} 20 13 re S\n',
+              '276 ${678.4 - 30 * i} 30 13 re S\n',
+            ],
           ].join(),
         ]),
       );
-      expect(result.pages.single.lines, ['避難所 | 可否 | 電話', '東小学校 | 可 | 119']);
+      expect(result.pages.single.lines, ['東小学校 | 可 | 110', '西小学校 | 可 | 111']);
       expect(result.notes, isEmpty);
+    });
+
+    test(
+      'a row with a line around each cell is not joined with others',
+      () async {
+        const names = ['東小学校', '西小学校', '南小学校'];
+        for (final inset in [0, 0.5]) {
+          for (final numbers in [
+            {0, 1, 2},
+            {1},
+          ]) {
+            final result = await readPdf(
+              pdfPages([
+                [
+                  rule(50, 700, 270, 700) + rule(50, 640, 270, 640),
+                  for (final y in [680, 660])
+                    rule(52, y, 158, y) + rule(162, y, 268, y),
+                  for (final x in [50, 160, 270]) rule(x, 640, x, 700),
+                  for (final (i, name) in names.indexed)
+                    at(60, 686 - 20 * i, name),
+                  for (final i in numbers) at(184, 686 - 20 * i, '1${i}5'),
+                  for (final x in [52, 162])
+                    '${x + inset} ${660 + inset} ${106 - 2 * inset} '
+                        '${20 - 2 * inset} re S\n',
+                ].join(),
+              ]),
+            );
+            // The sides of the frames can look like one more, empty column.
+            final lines = [
+              for (final l in result.pages.single.lines)
+                l.replaceAll(' |  | ', ' | '),
+            ];
+            expect(lines, [
+              if (numbers.length == 3) ...[
+                '東小学校 | 105',
+                '西小学校 | 115',
+                '南小学校 | 125',
+              ] else ...[
+                ...names,
+                '115',
+              ],
+            ], reason: '$inset $numbers');
+          }
+        }
+      },
+    );
+
+    test('lines at slightly different heights lose no row', () async {
+      final result = await readPdf(
+        pdfPages([
+          [
+            for (final (i, x) in [50, 160, 270].indexed)
+              rule(x + 2, 700 - i, x + 108, 700 - i),
+            for (final y in [670, 640]) rule(50, y, 380, y),
+            for (final x in [50, 160, 270, 380]) rule(x, 640, x, 700),
+            at(60, 680, '東小学校') + at(170, 680, '105') + at(280, 680, '可'),
+            at(60, 650, '西小学校') + at(170, 650, '115') + at(280, 650, '否'),
+          ].join(),
+        ]),
+      );
+      expect(result.pages.single.lines, ['東小学校 | 105 | 可', '西小学校 | 115 | 否']);
     });
 
     test('a frame on the lines between rows does not join them', () async {

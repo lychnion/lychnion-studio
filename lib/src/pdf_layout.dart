@@ -687,25 +687,45 @@ _Grid _withoutFrames(_Grid grid, List<Glyph> glyphs, List<_Cell?> cellOf) {
     {for (final c in cells) ...frames[c]!.upright},
   );
   final rest = leaveOut(frames.keys);
+  final aroundOf = <_Cell, _Cell>{};
+  for (final c in frames.keys) {
+    final around = rest.cellAt((c.start + c.end) / 2, (c.lower + c.upper) / 2);
+    if (around == null || around.left < 0 || around.right < 0) continue;
+    final (low, high) = (around.lower + 1, around.upper - 1);
+    if (_between(grid.verticals, around.start + 1, around.end - 1).any(
+      (r) => r.to > low && r.from < high && !frames[c]!.upright.contains(r),
+    )) {
+      continue;
+    }
+    // One as wide as the cell, with other text above or below, can be a row
+    // with a line around it.
+    if (c.end - c.start > 0.8 * (around.end - around.start) &&
+        glyphs.any(
+          (g) =>
+              g.centerX > around.start &&
+              g.centerX < around.end &&
+              g.centerY > low &&
+              g.centerY < high &&
+              (g.centerY < c.lower || g.centerY > c.upper),
+        )) {
+      continue;
+    }
+    aroundOf[c] = around;
+  }
+  // The lines of a frame that stays can be those between rows, so that others
+  // beside it stay too.
   final notRows = {
-    for (final f in frames.values) ...f.flat,
+    for (final c in aroundOf.keys) ...frames[c]!.flat,
     ..._underlines(grid, glyphs),
   };
-
-  bool alone(_Cell c) {
-    final around = rest.cellAt((c.start + c.end) / 2, (c.lower + c.upper) / 2);
-    if (around == null || around.left < 0 || around.right < 0) return false;
-    final (low, high) = (around.lower + 1, around.upper - 1);
-    return _between(grid.horizontal, low, high).every(notRows.contains) &&
-        _between(grid.verticals, around.start + 1, around.end - 1).every(
-          (r) =>
-              r.to <= low || r.from >= high || frames[c]!.upright.contains(r),
-        );
-  }
-
   final left = [
-    for (final c in frames.keys)
-      if (alone(c)) c,
+    for (final MapEntry(key: c, value: around) in aroundOf.entries)
+      if (_between(
+        grid.horizontal,
+        around.lower + 1,
+        around.upper - 1,
+      ).every(notRows.contains))
+        c,
   ];
   return left.isEmpty ? grid : leaveOut(left);
 }
@@ -808,13 +828,12 @@ Iterable<String> _rows(List<_Cell> table) sync* {
     ..sort((a, b) => b.$1.compareTo(a.$1));
   bool holds((double, double) a, (double, double) b) =>
       b.$1 <= a.$1 + 1 && b.$2 >= a.$2 - 1;
-  for (final (i, band) in bands.indexed) {
-    // Of two with nearly the same height the first stays.
-    if (bands.indexed.any(
-      (o) => o.$1 != i && holds(band, o.$2) && (o.$1 < i || !holds(o.$2, band)),
-    )) {
-      continue;
-    }
+  final kept = <(double, double)>[];
+  for (final band in bands) {
+    if (bands.any((b) => holds(band, b) && !holds(b, band))) continue;
+    // Of several with nearly the same height one stays.
+    if (kept.any((b) => holds(band, b))) continue;
+    kept.add(band);
     final (upper, lower) = band;
     final middle = (upper + lower) / 2;
     final row = [
