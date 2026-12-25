@@ -74,8 +74,8 @@ The commands below are the same on macOS and Windows.
    - `--area JP-28` (or several: `--area JP-27,JP-28`): the places the
      guide is for, as country or prefecture codes; without it, anywhere.
      The tool checks only the form of a code, not that the place exists.
-     The desktop app does not put the area into what it signs yet, so
-     today it only counts for guides signed with lychnion-data's tools.
+     The Lychnion app ranks its downloads by it. The desktop app signs the
+     area from its version of 2026-12-25 on; an older one leaves it out.
    - `--suggestion "避難所はどこですか？"`: a first question people can tap,
      in the guide's language. Give the option once for each question; the
      app shows the first three. Each gets the icon `book`; in the draft you
