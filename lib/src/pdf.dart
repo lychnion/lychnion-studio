@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -8,6 +7,7 @@ import 'package:pdf_cos/pdf_cos.dart';
 
 import 'jis.dart';
 import 'jis_index.dart';
+import 'limited.dart';
 import 'pdf_font.dart';
 import 'pdf_layout.dart';
 import 'pdf_page.dart';
@@ -73,75 +73,46 @@ Future<PdfText> readPdf(
   Uint8List bytes, {
   PdfLimits limits = const PdfLimits(),
 }) async {
-  final port = ReceivePort();
-  final result = Completer<PdfText>();
-  // It can fail before the isolate has started and anybody waits for it.
-  result.future.ignore();
-  void fail(String message) {
-    if (!result.isCompleted) result.completeError(PdfProblem(message));
-  }
-
-  final memory = ProcessInfo.currentRss;
-  port.listen((message) {
-    switch (message) {
-      case PdfText():
-        if (!result.isCompleted) result.complete(message);
-      case PdfProblem(:final message):
-        fail(message);
-      default:
-        // An error the isolate did not catch, or its end without an answer.
-        fail('the PDF is damaged or not made as the format says');
-    }
-  });
-  Isolate? worker;
-  // Dart cannot limit the memory of an isolate, so this looks at it.
-  final watch = Timer.periodic(const Duration(milliseconds: 20), (_) {
-    if (ProcessInfo.currentRss - memory > limits.memoryBytes) {
-      worker?.kill(priority: Isolate.immediate);
-      fail('the PDF needs too much memory (it may be made to do harm)');
-    }
-  });
-  final deadline = Timer(limits.time, () {
-    worker?.kill(priority: Isolate.immediate);
-    fail('the PDF was not read within ${limits.time.inSeconds} s');
-  });
+  final Object answer;
   try {
-    worker = await Isolate.spawn(
+    answer = await runLimited(
       _work,
-      (port.sendPort, TransferableTypedData.fromList([bytes]), limits),
-      onError: port.sendPort,
-      onExit: port.sendPort,
+      (TransferableTypedData.fromList([bytes]), limits),
+      time: limits.time,
+      memoryBytes: limits.memoryBytes,
     );
-    return await result.future;
-  } finally {
-    watch.cancel();
-    deadline.cancel();
-    worker?.kill(priority: Isolate.immediate);
-    port.close();
+  } on WorkStopped catch (e) {
+    throw PdfProblem(switch (e.why) {
+      Stopped.time => 'the PDF was not read within ${limits.time.inSeconds} s',
+      Stopped.memory =>
+        'the PDF needs too much memory (it may be made to do harm)',
+      Stopped.failed => 'the PDF is damaged or not made as the format says',
+    });
   }
+  if (answer is PdfProblem) throw answer;
+  return answer as PdfText;
 }
 
-void _work((SendPort, TransferableTypedData, PdfLimits) job) {
-  final (port, data, limits) = job;
-  Object answer;
+/// A [PdfText] or the [PdfProblem] that stopped it.
+Object _work((TransferableTypedData, PdfLimits) job) {
+  final (data, limits) = job;
   try {
-    answer = _read(data.materialize().asUint8List(), limits);
+    return _read(data.materialize().asUint8List(), limits);
   } on PdfProblem catch (e) {
-    answer = e;
+    return e;
   } on CosPasswordException {
-    answer = const PdfProblem(
+    return const PdfProblem(
       'the PDF is locked with a password; save a copy without one',
     );
   } on UnsupportedEncryptionException {
-    answer = const PdfProblem(
+    return const PdfProblem(
       'the PDF is protected in a way this tool cannot read',
     );
   } on Object {
-    answer = const PdfProblem(
+    return const PdfProblem(
       'the PDF is damaged or not made as the format says',
     );
   }
-  Isolate.exit(port, answer);
 }
 
 PdfText _read(Uint8List bytes, PdfLimits limits) {

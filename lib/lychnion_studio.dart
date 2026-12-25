@@ -18,5 +18,6 @@ export 'src/build.dart';
 export 'src/draft.dart';
 export 'src/extract.dart';
 export 'src/fetch.dart';
+export 'src/limited.dart' show Stopped, WorkStopped;
 export 'src/pdf.dart' show PdfLimits, PdfPageText, PdfProblem, PdfText, readPdf;
 export 'src/rules.dart' show outsideMain, RuledPage, SiteRules, ruledPassages;

@@ -1,6 +1,8 @@
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
 
+import 'limited.dart';
+
 // Turns a web page into lines of text and the lines into passages, the
 // same way lychnion-data/tool/build_package.py does for Lychnion's own
 // guides: headings start a new passage, a passage holds up to 420
@@ -45,7 +47,12 @@ const _dropLines = {
 
 /// A web page: its title and its text, headings marked with `## `.
 class PageText {
-  const PageText(this.title, this.text, {this.outside = const []});
+  const PageText(
+    this.title,
+    this.text, {
+    this.outside = const [],
+    this.markedHidden = false,
+  });
   final String title;
   final String text;
 
@@ -54,13 +61,42 @@ class PageText {
   /// that of its headers and footers. In parts, cut where the main part, a
   /// header or a footer begins or ends: a heading does not reach further.
   final List<String> outside;
+
+  /// Whether the page as a whole is marked hidden, on `<html>` or `<body>`.
+  /// It is read all the same: a page saved while a dialog was open looks so.
+  final bool markedHidden;
 }
+
+/// How long reading one web page may take after it is here, and how much the
+/// program's memory may grow meanwhile. More is refused.
+class PageLimits {
+  const PageLimits({
+    this.time = const Duration(seconds: 30),
+    this.memoryBytes = 1 << 30,
+  });
+  final Duration time;
+  final int memoryBytes;
+}
+
+/// [pageText] in an isolate of its own, within [limits]: the time and memory
+/// the html package needs can grow much faster than the page. Throws
+/// [WorkStopped].
+Future<PageText> readPageText(
+  String source, {
+  PageLimits limits = const PageLimits(),
+}) => runLimited(
+  pageText,
+  source,
+  time: limits.time,
+  memoryBytes: limits.memoryBytes,
+);
 
 /// The text of an HTML page: its main part when it marks one (`<main>`,
 /// `role="main"` or `<article>`, the largest one) and that holds most of
 /// the page's text, else the whole page; without menus, scripts and
 /// text marked hidden (the `hidden` attribute or `aria-hidden="true"`).
-/// Text hidden only by CSS, form fields and invisible characters stay.
+/// Text hidden only by CSS, form fields and invisible characters stay, and
+/// so does a page marked hidden as a whole ([PageText.markedHidden]).
 /// The text around the main part comes separately ([PageText.outside]).
 PageText pageText(String source) {
   final doc = html.parse(source);
@@ -113,6 +149,10 @@ PageText pageText(String source) {
     title.isNotEmpty ? title : h1,
     out.toString(),
     outside: outside,
+    markedHidden: [
+      doc.documentElement,
+      body,
+    ].any((e) => e != null && _hidden(e)),
   );
 }
 
@@ -152,8 +192,15 @@ Map<Element, int> _textSizes(Element? root) {
   return sizes;
 }
 
-/// Never read, with everything inside it.
-bool _pruned(Element e) => _skip.contains(e.localName) || _hidden(e);
+/// Never read, with everything inside it. The page itself is, also when it is
+/// marked hidden ([PageText.markedHidden]).
+bool _pruned(Element e) =>
+    _skip.contains(e.localName) || _hidden(e) && !_isPage(e);
+
+/// Whether [e] is the page's own `<html>` or `<body>`.
+bool _isPage(Element e) =>
+    e.parentNode is Document ||
+    e.localName == 'body' && e.parentNode?.parentNode is Document;
 
 /// The elements under [root] (and [root]) that [test] picks, in page
 /// order, not inside skipped or hidden parts unless [all]. A loop, not
@@ -250,7 +297,7 @@ void _walk(
       continue;
     }
     final tag = item.localName ?? '';
-    if (_skip.contains(tag) || _hidden(item)) continue;
+    if (_pruned(item)) continue;
     if (_pageFrame.contains(tag)) {
       if (page) continue;
       if (onBreak != null) {

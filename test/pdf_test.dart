@@ -445,6 +445,31 @@ void main() {
       );
     });
 
+    // Here, not with the other pages: test files run at the same time in one
+    // program, and the limit counts all of its memory.
+    test('a page made to fill the memory is stopped', () async {
+      // Each paragraph opens all the unclosed <b> again: gigabytes.
+      final page =
+          '<p>${[for (var i = 0; i < 1000; i++) '<b a$i>'].join()}'
+          '${'<p>x' * 100000}';
+      await expectLater(
+        makeDraft(
+          id: 'x',
+          publisher: 'p',
+          sources: ['page1'],
+          read: (s) async => (text: page, isHtml: true, url: s, pdf: null),
+          pageLimits: const PageLimits(memoryBytes: 200 << 20),
+        ),
+        throwsA(
+          isA<PageError>().having(
+            (e) => e.message,
+            'message',
+            contains('needs too much memory'),
+          ),
+        ),
+      );
+    });
+
     test('a font that names billions of characters', () async {
       final pdf = pdfPages(
         ['BT /F1 10 Tf <0001> Tj ET'],

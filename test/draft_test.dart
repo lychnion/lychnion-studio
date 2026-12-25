@@ -255,6 +255,85 @@ void main() {
       expect(pageText('<html role="main"><p>本文</p>').outside, isEmpty);
     });
 
+    test('a page made to take hours is stopped, naming the page', () async {
+      // 200,000 levels: more than a minute in the html package.
+      final deep = '<div>' * 200000;
+      final watch = Stopwatch()..start();
+      await expectLater(
+        makeDraft(
+          id: 'x',
+          publisher: 'p',
+          sources: ['page1'],
+          read: (s) async => (text: deep, isHtml: true, url: s, pdf: null),
+          pageLimits: const PageLimits(time: Duration(seconds: 1)),
+        ),
+        throwsA(
+          isA<PageError>().having(
+            (e) => e.message,
+            'message',
+            allOf(startsWith('page1: '), contains('not read within 1 s')),
+          ),
+        ),
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 20)));
+    });
+
+    test('an ordinary page is read the same in an isolate', () async {
+      final here = pageText(_page);
+      final there = await readPageText(_page);
+      expect(there.title, here.title);
+      expect(there.text, here.text);
+      expect(there.outside, here.outside);
+      expect(there.markedHidden, isFalse);
+    });
+
+    test('a page marked hidden as a whole keeps its main part', () async {
+      const inside =
+          '><aside><p>お知らせ</p></aside><main><h1>避難所</h1>'
+          '<p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p>'
+          '</main></body>';
+      final (plain, _) = await _draft(pages: ['<body$inside']);
+      expect(_dropped(plain), hasLength(1));
+      for (final page in [
+        '<body aria-hidden="true"$inside',
+        '<html hidden><body$inside',
+      ]) {
+        final (d, _) = await _draft(pages: [page]);
+        for (final k in ['passages', 'dropped', 'sources']) {
+          expect(d[k], plain[k], reason: '$k of $page');
+        }
+      }
+      final (_, warnings) = await _draft(
+        pages: ['<body hidden><script>x</script></body>'],
+      );
+      expect(warnings, [
+        'page1: the whole page is marked as hidden',
+        'page1: no passages from this page',
+      ]);
+    });
+
+    test('a page marked hidden as a whole is read and named', () async {
+      const text = '<p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p>';
+      for (final page in [
+        '<body aria-hidden="true">$text</body>',
+        '<body hidden>$text</body>',
+        '<html hidden><body>$text</body></html>',
+      ]) {
+        final (d, warnings) = await _draft(pages: [page]);
+        expect(d['passages'], hasLength(1), reason: page);
+        expect(warnings.single, contains('page1: the whole page is marked'));
+      }
+      final (d, warnings) = await _draft(
+        pages: [
+          '<body><div hidden>$text</div>$text'
+              '<math><html aria-hidden="true">隠れた文</html></math></body>',
+        ],
+      );
+      expect(d['passages'], hasLength(1));
+      expect('$d', isNot(contains('隠れた文')));
+      expect(warnings, isEmpty);
+    });
+
     test('around the main part, no heading or line is lost', () async {
       String page(String aside) =>
           '<body><main><p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p>'

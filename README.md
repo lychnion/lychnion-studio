@@ -48,6 +48,11 @@ example); then the limits for memory and time stop it. The file format is read b
 pinned to an exact version; fonts, page layout and tables are read here.
 A character the PDF does not name becomes `�`, never a guess.
 
+Web pages are untrusted input too: each is read in an isolate of its own
+that is stopped after 30 s, or when the program's memory grows by more than
+1 GB, because the `html` package can need far more of both than the size of
+a page suggests (`lib/src/limited.dart`).
+
 The Shift_JIS and EUC-JP tables (`lib/src/jis_index.dart`) are made from
 the [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/)
 (BSD 3-Clause, notice in the file) by `python3 tool/make_jis_tables.py`,
