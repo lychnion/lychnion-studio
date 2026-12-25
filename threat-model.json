@@ -1,12 +1,12 @@
 {
   "spec_version": 1,
   "repository": "https://github.com/lychnion/lychnion-studio",
-  "commit": "9eb2df27ba9a483a61230a013fa308f03eb9fe3c",
+  "commit": "3b13927ec7aaa4bac8b46f20fec2519e92ff8e38",
   "date": "2026-12-25",
   "scope_subpath": null,
   "description": "Lychnion Studio turns a publisher's own web pages into a guide for the Lychnion app. It is a pure Dart command line with three commands: draft reads pages (addresses, or saved .html, .txt and .pdf files) into an editable draft, build writes the guide file, and check opens a guide as the app does. The publisher reviews the draft, builds the guide, and then signs and publishes it in the Lychnion desktop app, never in the studio. The repository also holds the publisher guide, docs/publishing.md, which explains how to keep the publisher key, back it up, replace or revoke it, and take down an old QR code after a theft.",
   "confidence": {
-    "documented": 242,
+    "documented": 244,
     "inferred": 0
   },
   "components": [
@@ -100,28 +100,28 @@
   "trust_boundaries": [
     {
       "component": "fetch",
-      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text, and drops what is marked hidden; it does not judge the text. A PDF is read in an isolate of its own that is stopped at limits for time and memory.",
+      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text, and drops what is marked hidden, except a mark on the page as a whole; it does not judge the text. A web page and a PDF are each read in an isolate of its own that is stopped at limits for time and memory.",
       "provenance": "documented",
       "reachability_precondition": "in model if reachable from a response of a host the studio contacted (status, headers, body, redirects, timing) or from a saved page file",
       "source": "threat-model.md §1.4, Trust transitions"
     },
     {
       "component": "pdf",
-      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text, and drops what is marked hidden; it does not judge the text. A PDF is read in an isolate of its own that is stopped at limits for time and memory.",
+      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text, and drops what is marked hidden, except a mark on the page as a whole; it does not judge the text. A web page and a PDF are each read in an isolate of its own that is stopped at limits for time and memory.",
       "provenance": "documented",
       "reachability_precondition": "in model if reachable from the bytes of a PDF, fetched or saved",
       "source": "threat-model.md §1.4, Trust transitions"
     },
     {
       "component": "extract",
-      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text, and drops what is marked hidden; it does not judge the text. A PDF is read in an isolate of its own that is stopped at limits for time and memory.",
+      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text, and drops what is marked hidden, except a mark on the page as a whole; it does not judge the text. A web page and a PDF are each read in an isolate of its own that is stopped at limits for time and memory.",
       "provenance": "documented",
       "reachability_precondition": "in model if reachable from page text or markup",
       "source": "threat-model.md §1.4, Trust transitions"
     },
     {
       "component": "draft",
-      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text, and drops what is marked hidden; it does not judge the text. A PDF is read in an isolate of its own that is stopped at limits for time and memory. **Draft to guide.** The publisher reviews and edits the draft. build checks its shape and writes a guide that the app at the pin can open.",
+      "boundary": "**Page to draft.** Bytes from a web host or a saved file become passages in draft.json. The studio limits size, time and type, keeps only text, and drops what is marked hidden, except a mark on the page as a whole; it does not judge the text. A web page and a PDF are each read in an isolate of its own that is stopped at limits for time and memory. **Draft to guide.** The publisher reviews and edits the draft. build checks its shape and writes a guide that the app at the pin can open.",
       "provenance": "documented",
       "reachability_precondition": "in model if reachable from page content, or if the draft the studio writes differs from what the pages and options say",
       "source": "threat-model.md §1.4, Trust transitions"
@@ -277,7 +277,7 @@
     },
     {
       "entry_point": "pageText",
-      "parameter": "elements marked hidden or aria-hidden, scripts, styles, menus, ruby text, struck text",
+      "parameter": "elements marked hidden or aria-hidden (but not the page as a whole), scripts, styles, menus, ruby text, struck text",
       "attacker_controllable": "yes",
       "component": "extract",
       "caller_must_enforce": "none — marked-hidden-dropped",
@@ -286,12 +286,12 @@
     },
     {
       "entry_point": "pageText",
-      "parameter": "nesting depth, number of elements, line length",
+      "parameter": "nesting depth, number of elements, tags left open, line length",
       "attacker_controllable": "yes",
       "component": "extract",
       "caller_must_enforce": "none — deep-pages-no-crash",
       "provenance": "documented",
-      "source": "lib/src/extract.dart _walk doc comment \"deeply nested pages cannot overflow the stack\""
+      "source": "README.md \"Web pages are untrusted input too\""
     },
     {
       "entry_point": "makeDraft",
@@ -403,9 +403,9 @@
       "source": "maintainer ruling, 2026-12"
     },
     {
-      "name": "Calling the Dart library with other parameters (readPage(timeout:, pdfLimits:), readPdf(limits:), makeDraft(read:))",
+      "name": "Calling the Dart library with other parameters (readPage(timeout:, pdfLimits:), readPdf(limits:), readPageText(limits:), makeDraft(read:, pageLimits:)), or pageText directly, which has no limits",
       "default": "not used by the command line",
-      "effect": "voids fetch-limits; voids pdf-limits",
+      "effect": "voids fetch-limits; voids pdf-limits; voids deep-pages-no-crash",
       "discouraged": true,
       "provenance": "documented",
       "source": "maintainer ruling, 2026-12"
@@ -464,7 +464,7 @@
       "property": "source-url-no-credentials",
       "violation_symptom": "info-leak",
       "severity_tier": "security",
-      "conditions": "an address given with a user name or password is written as the source without them, and a saved file's local path is never written as an address; its url stays empty for the publisher to fill in (lib/src/fetch.dart:24, lib/src/draft.dart:145)",
+      "conditions": "an address given with a user name or password is written as the source without them, and a saved file's local path is never written as an address; its url stays empty for the publisher to fill in (lib/src/fetch.dart:24, lib/src/draft.dart:148)",
       "provenance": "documented",
       "source": "lib/src/fetch.dart publicUrl doc comment \"without a user name or password in it\""
     },
@@ -480,7 +480,7 @@
       "property": "fetch-limits",
       "violation_symptom": "hang, unbounded-allocation",
       "severity_tier": "correctness",
-      "conditions": "a page is read only from an http or https address or a saved .html, .htm, .txt or .pdf file; at most 5 MB is read, by Content-Length and while it arrives; getting the page has one 30 s deadline (reading a PDF after that has its own, pdf-limits); a status other than 200, a type other than HTML, XHTML, plain text or PDF when the server sends a type (application/octet-stream is read only when it starts like a PDF; a response without a type is read as a PDF when it starts like one, else as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, a redirect to anything but http or https, one from https to http (https-certificates-checked) and more than 5 redirects are refused",
+      "conditions": "a page is read only from an http or https address or a saved .html, .htm, .txt or .pdf file; at most 5 MB is read, by Content-Length and while it arrives; getting the page has one 30 s deadline (reading the page or PDF after that has its own, deep-pages-no-crash and pdf-limits); a status other than 200, a type other than HTML, XHTML, plain text or PDF when the server sends a type (application/octet-stream is read only when it starts like a PDF; a response without a type is read as a PDF when it starts like one, else as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, a redirect to anything but http or https, one from https to http (https-certificates-checked) and more than 5 redirects are refused",
       "provenance": "documented",
       "source": "lib/src/fetch.dart readPage doc comment"
     },
@@ -488,7 +488,7 @@
       "property": "pdf-limits",
       "violation_symptom": "hang, crash, unbounded-allocation",
       "severity_tier": "correctness",
-      "conditions": "each PDF is read in an isolate of its own, and the tool stops it and refuses the PDF when it has more than 300 pages, when a part other than a picture unpacks to more than 64 MB or all such parts together to more than 256 MB (pictures are never unpacked), when the memory of the program grows by more than 1 GB, or after 60 s; a page with more than 3,000,000 commands, 200,000 characters or 20,000 ruled lines, or with drawings nested more than 12 deep, is refused too. The limits for unpacked size are a first look that a tricky file can get around (packed twice, LZW, encrypted); then the limits for memory and time stop it. Memory is looked at every 20 ms (lib/src/pdf.dart:98), so it can go over the limit for a moment (§1.12 pdf-hard-memory-limit)",
+      "conditions": "each PDF is read in an isolate of its own, and the tool stops it and refuses the PDF when it has more than 300 pages, when a part other than a picture unpacks to more than 64 MB or all such parts together to more than 256 MB (pictures are never unpacked), when the memory of the program grows by more than 1 GB, or after 60 s; a page with more than 3,000,000 commands, 200,000 characters or 20,000 ruled lines, or with drawings nested more than 12 deep, is refused too. The limits for unpacked size are a first look that a tricky file can get around (packed twice, LZW, encrypted); then the limits for memory and time stop it. Memory is looked at every 20 ms (lib/src/limited.dart:54), so it can go over the limit for a moment (§1.12 pdf-hard-memory-limit)",
       "provenance": "documented",
       "source": "README.md \"PDFs are untrusted input\""
     },
@@ -512,17 +512,17 @@
       "property": "marked-hidden-dropped",
       "violation_symptom": "wrong-output",
       "severity_tier": "correctness",
-      "conditions": "text inside script, style, noscript, template, svg, nav, ruby text (rt, rp), struck text (del, s), select, button, iframe and object, and inside any element with the hidden attribute or aria-hidden=\"true\", never reaches a passage or the list of left-out text; the page header and footer are left out of the passages when no main part is read on its own",
+      "conditions": "text inside script, style, noscript, template, svg, nav, ruby text (rt, rp), struck text (del, s), select, button, iframe and object, and inside any element with the hidden attribute or aria-hidden=\"true\" other than the page's own <html> or <body>, never reaches a passage or the list of left-out text; a page marked hidden as a whole is read like any other, because some sites mark it so while a dialog is open, and draft names it; the page header and footer are left out of the passages when no main part is read on its own",
       "provenance": "documented",
       "source": "lib/src/extract.dart _skip comment \"Never text people read\""
     },
     {
       "property": "deep-pages-no-crash",
-      "violation_symptom": "crash, hang",
+      "violation_symptom": "crash, hang, unbounded-allocation",
       "severity_tier": "correctness",
-      "conditions": "deeply nested pages and very long lines do not overflow the stack or take time that grows faster than the page: the tree is walked in loops, text sizes are counted once, and a long line is cut in one pass",
+      "conditions": "deeply nested pages and very long lines do not overflow the stack or take time that grows faster than the page: the tree is walked in loops, text sizes are counted once, and a long line is cut in one pass. The html package, which reads the page first, can need far more time and memory than the size of a page suggests, so each web page is read in an isolate of its own, and the tool stops it and refuses the page after 30 s or when the memory of the program grows by more than 1 GB. Memory is looked at every 20 ms (lib/src/limited.dart:54), so it can go over the limit for a moment (§1.12 page-hard-memory-limit)",
       "provenance": "documented",
-      "source": "lib/src/extract.dart _walk doc comment \"deeply nested pages cannot overflow the stack\""
+      "source": "README.md \"Web pages are untrusted input too\"; lib/src/extract.dart _walk doc comment \"deeply nested pages cannot overflow the stack\""
     },
     {
       "property": "draft-defaults",
@@ -631,7 +631,7 @@
       "reason": "pdf: Dart cannot limit the memory of an isolate; a computer with little free memory can feel it",
       "false_friend": false,
       "provenance": "documented",
-      "source": "lib/src/pdf.dart comment \"Dart cannot limit the memory of an isolate, so this looks at it\""
+      "source": "lib/src/limited.dart comment \"Dart cannot limit the memory of an isolate, so this looks at it\""
     },
     {
       "property": "pdf-tables-and-order",
@@ -639,6 +639,13 @@
       "false_friend": false,
       "provenance": "documented",
       "source": "docs/publishing.md \"cannot be read for certain\""
+    },
+    {
+      "property": "page-hard-memory-limit",
+      "reason": "extract: Dart cannot limit the memory of an isolate; a computer with little free memory can feel it",
+      "false_friend": false,
+      "provenance": "documented",
+      "source": "lib/src/limited.dart comment \"Dart cannot limit the memory of an isolate, so this looks at it\""
     },
     {
       "property": "fetched-page-integrity",
@@ -727,7 +734,6 @@
   ],
   "attack_classes": [
     "Put false or steering text into a signed guide",
-    "hang or crash the tool",
     "hang or crash the tool, or use up the computer's memory",
     "Change what the guide says",
     "Crash or hang the tool",
@@ -782,7 +788,7 @@
     {
       "reported_as": "The studio reads http pages, so a man in the middle can change the draft",
       "why_safe": "Covers fetch; symptom 'bad-data-accepted'. Exact-match conditions (§1.15): The address the publisher gave is `http://`; following a redirect from `https` to `http` would be a bug (`https-certificates-checked`); the change is in the page bytes, not in a certificate check of an `https` connection.",
-      "cites": "properties_not_provided[6]",
+      "cites": "properties_not_provided[7]",
       "suppression": "The address the publisher gave is http://; following a redirect from https to http would be a bug (https-certificates-checked); the change is in the page bytes, not in a certificate check of an https connection"
     },
     {
