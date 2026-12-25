@@ -37,12 +37,14 @@ You need, once:
 
 - **Dart** 3.12 or newer: <https://dart.dev/get-dart> (macOS, Windows,
   Linux).
-- **This repository**: on its GitHub page choose Code → Download ZIP and
-  unpack it, or `git clone https://github.com/lychnion/lychnion-studio`.
+- **Lychnion Studio**, the tool: on
+  [its GitHub page](https://github.com/lychnion/lychnion-studio) choose
+  Code → Download ZIP and unpack it, or
+  `git clone https://github.com/lychnion/lychnion-studio`.
 - **Internet** for the first run: it downloads the libraries the tool
   uses, including SQLite.
 
-Open a terminal (on Windows: PowerShell) in the repository folder and
+Open a terminal (on Windows: PowerShell) in the folder of Lychnion Studio and
 run once:
 
 ```bash
@@ -225,6 +227,10 @@ The commands below are the same on macOS and Windows.
      If a page is marked hidden as a whole, its text is in the draft and
      `draft` names the page: some sites mark it so while a dialog is open.
      Check that people see the text in the browser, and delete it if not.
+     If the mark is on parts of the page, their text is left out. `draft`
+     says how much when it is more than the text that was read, or when no
+     passage was found. If people see that text in the browser, copy the
+     whole text of the page into a text file as in step 1.
    - `version`: today's date. Each new version must be higher than the
      last one you published (versions only go up); a second one on the
      same day is `2026.11.18.1`.
@@ -240,7 +246,7 @@ The commands below are the same on macOS and Windows.
    built earlier stays as it was.
 
 4. **Sign and publish.** In the Lychnion desktop app (macOS or Windows):
-   Settings → Publishers → "Publish your own".
+   Settings → "Offline data" → "Publishers" → "Publish your own".
    - The first time, create your publisher key: a name (lower-case
      letters, digits, `.`, `_` and `-`; it cannot change) and the name
      people see. Then save a key backup at once (see "Your key").
@@ -443,7 +449,8 @@ they keep trusting a revoked key. Ask people to update.
   serves your signed records and files on any web server. People follow
   your catalog with a link (`lychnion://catalog?…`).
 - **Without any network:** copy to a USB stick in the desktop app
-  (Downloads settings) and load it on another base.
+  (Settings → "Offline data" → "Download settings" →
+  "Copy to a USB stick") and load it on another base.
 
 See [`docs/distribution.md`](https://github.com/lychnion/lychnion/blob/main/docs/distribution.md)
 in the app repository for how signing, versions and nodes work.

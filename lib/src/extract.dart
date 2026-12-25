@@ -14,6 +14,9 @@ const maxPassageChars = 420;
 /// Shorter passages carry no usable guidance.
 const minPassageChars = 25;
 
+/// The most characters of one heading; no real one is so long.
+const maxHeadingChars = 200;
+
 /// A heading line in the extracted text starts with this.
 const headingMark = '## ';
 
@@ -52,6 +55,8 @@ class PageText {
     this.text, {
     this.outside = const [],
     this.markedHidden = false,
+    this.hiddenSize = 0,
+    this.hiddenProse = 0,
   });
   final String title;
   final String text;
@@ -65,6 +70,11 @@ class PageText {
   /// Whether the page as a whole is marked hidden, on `<html>` or `<body>`.
   /// It is read all the same: a page saved while a dialog was open looks so.
   final bool markedHidden;
+
+  /// How many characters, without spaces, stand in parts of the page marked
+  /// hidden, which are left out; and how many of them not in links (many
+  /// sites have a hidden menu of links, such as one for languages).
+  final int hiddenSize, hiddenProse;
 }
 
 /// How long reading one web page may take after it is here, and how much the
@@ -144,6 +154,7 @@ PageText pageText(String source) {
       all: true,
     ).firstOrNull,
   );
+  final (hiddenSize, hiddenProse) = _hiddenSizes(body);
   final h1 = _shortText(_all(root, (e) => e.localName == 'h1').firstOrNull);
   return PageText(
     title.isNotEmpty ? title : h1,
@@ -153,14 +164,39 @@ PageText pageText(String source) {
       doc.documentElement,
       body,
     ].any((e) => e != null && _hidden(e)),
+    hiddenSize: hiddenSize,
+    hiddenProse: hiddenProse,
   );
 }
 
-/// How much text [e] holds, without spaces. A loop, not recursion (the
-/// html package's `text` recurses and overflows on deeply nested pages).
+/// How much text the parts of [body] marked hidden hold, without spaces,
+/// scripts and menus: all of it, and that not in links. A loop, not
+/// recursion, like [_textSizes].
+(int, int) _hiddenSizes(Element? body) {
+  var (all, prose) = (0, 0);
+  final stack = <(Node, bool, bool)>[if (body != null) (body, false, false)];
+  while (stack.isNotEmpty) {
+    final (node, inside, link) = stack.removeLast();
+    if (node is Text) {
+      if (!inside) continue;
+      final n = node.data.replaceAll(RegExp(r'\s+'), '').runes.length;
+      all += n;
+      if (!link) prose += n;
+    } else if (node is Element && !_skip.contains(node.localName)) {
+      final hidden = inside || _pruned(node);
+      final a = link || node.localName == 'a';
+      for (final c in node.nodes) {
+        stack.add((c, hidden, a));
+      }
+    }
+  }
+  return (all, prose);
+}
+
 /// How much text each element holds, without spaces, in one pass from
 /// the leaves up. Only text people read counts: scripts, menus and hidden
-/// parts do not.
+/// parts do not. A loop, not recursion (the html package's `text` recurses
+/// and overflows on deeply nested pages).
 Map<Element, int> _textSizes(Element? root) {
   final sizes = <Element, int>{};
   if (root == null) return sizes;
@@ -373,8 +409,11 @@ List<String> _pieces(String line, int max) {
 }
 
 /// Groups [lines] into passages of up to [maxChars], each with the last
-/// heading before it. Those shorter than [minChars] are dropped, and so are
-/// those whose heading is in [skipHeadings] (`''`: before any heading).
+/// heading before it. Those shorter than [minChars] join the one before under
+/// the same heading, which can make it about twice as long as [maxChars], or
+/// are dropped. Dropped are also those whose heading is in [skipHeadings]
+/// (`''`: before any heading). Every passage carries its heading, so of a
+/// heading longer than [maxHeadingChars] the rest is text under it.
 ///
 /// [onShort] gets each passage dropped for being short. [onSkip] gets each
 /// heading in [skipHeadings] that is there, with each passage dropped for
@@ -389,43 +428,61 @@ List<Passage> passages(
 }) {
   var heading = '';
   final buf = <String>[];
+  var size = 0; // characters in [buf]
   final out = <Passage>[];
-  bool skipped(String h) =>
-      skipHeadings.isNotEmpty && skipHeadings.contains(oneLine(h));
+  // The rule that [heading] matches, and that of each passage in [out].
+  var rule = skipHeadings.contains('') ? '' : null;
+  final rules = <String?>[];
   void flush() {
     if (buf.isEmpty) return;
     out.add((heading: heading, text: buf.join('\n')));
+    rules.add(rule);
     buf.clear();
+    size = 0;
   }
 
-  for (final line in lines) {
+  for (final raw in lines) {
+    var line = raw;
     if (line.startsWith(headingMark)) {
       flush();
       heading = line.substring(headingMark.length).trim();
-      if (skipped(heading)) onSkip?.call(oneLine(heading), null);
-      continue;
+      final h = skipHeadings.isEmpty ? '' : oneLine(heading);
+      rule = skipHeadings.contains(h) ? h : null;
+      if (rule != null) onSkip?.call(h, null);
+      final chars = heading.runes;
+      if (chars.length <= maxHeadingChars) continue;
+      heading = String.fromCharCodes(chars.take(maxHeadingChars)).trim();
+      line = String.fromCharCodes(chars.skip(maxHeadingChars)).trim();
     }
     for (final piece in _pieces(line, maxChars)) {
-      final size = buf.fold(0, (n, b) => n + b.runes.length);
-      if (buf.isNotEmpty && size + piece.runes.length > maxChars) flush();
+      final n = piece.runes.length;
+      if (buf.isNotEmpty && size + n > maxChars) flush();
       buf.add(piece);
+      size += n;
     }
   }
   flush();
   // A short passage right after another under the same heading (the end
   // of a long paragraph, the last line of a section) joins it, so its
-  // instruction is not lost; other short passages (menus, captions) go.
+  // instruction is not lost; other short passages (menus, captions) go. Where
+  // a heading repeats, many can follow: once the joined text is longer than
+  // any passage above can be (each line of one character, and the line
+  // breaks), the next one starts a new passage.
   final kept = <Passage>[];
   int? previous; // index in [out] of the passage kept last
   for (final (i, p) in out.indexed) {
-    if (skipped(p.heading)) {
-      onSkip?.call(oneLine(p.heading), p);
+    if (rules[i] case final rule?) {
+      onSkip?.call(rule, p);
     } else if (p.text.runes.length >= minChars) {
       kept.add(p);
       previous = i;
     } else if (previous == i - 1 && kept.last.heading == p.heading) {
-      final last = kept.removeLast();
-      kept.add((heading: last.heading, text: '${last.text}\n${p.text}'));
+      if (kept.last.text.runes.length >= 2 * maxChars) {
+        kept.add(p);
+      } else {
+        final last = kept.removeLast();
+        kept.add((heading: last.heading, text: '${last.text}\n${p.text}'));
+      }
       previous = i;
     } else {
       onShort?.call(p);
