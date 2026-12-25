@@ -34,15 +34,21 @@ typedef PageLines = ({
 /// Lays out [page] as lines of text.
 PageLines layOut(PageContent page) {
   final glyphs = _readable(page.glyphs);
-  final ruled = _Grid(page.horizontal, page.verticals);
+  final drawn = _Grid(page.horizontal, page.verticals);
+  final drawnCells = [
+    for (final g in glyphs) drawn.cellAt(g.centerX, g.centerY),
+  ];
+  final ruled = _withoutFrames(drawn, glyphs, drawnCells);
   final underlines = _underlines(ruled, glyphs);
-  final grid = ruled.without(underlines);
+  final grid = underlines.isEmpty ? ruled : ruled.without(underlines);
   // Which characters stand in the cells of a table.
   final cells = <_Cell>{};
   final cellOf = <_Cell?>[];
   final byKey = <_Cell, _Cell>{};
-  for (final g in glyphs) {
-    var cell = grid.cellAt(g.centerX, g.centerY);
+  for (final (i, g) in glyphs.indexed) {
+    var cell = grid == drawn
+        ? drawnCells[i]
+        : grid.cellAt(g.centerX, g.centerY);
     if (cell != null) {
       final found = cell;
       cell = byKey.putIfAbsent(found, () => found);
@@ -51,6 +57,8 @@ PageLines layOut(PageContent page) {
           underlines.isNotEmpty &&
               !found.isAt(ruled.cellAt(g.centerX, g.centerY))) {
         cell.guessed++;
+      } else if (ruled != drawn && !found.isAt(drawnCells[i])) {
+        cell.framed++;
       }
       cell.glyphs.add(g);
       cells.add(cell);
@@ -85,10 +93,11 @@ PageLines layOut(PageContent page) {
     cut = cuts();
   }
   // Lines that go through words are not those of a table, or the tool reads
-  // them wrong. Characters found beyond a shorter line do not speak for one.
+  // them wrong. Characters found beyond a shorter line or in a small frame do
+  // not speak for one.
   bool whole(List<_Cell> t) =>
       t.fold(0, (n, c) => n + (cut[c] ?? 0)) <=
-      0.02 * t.fold(0, (n, c) => n + c.glyphs.length - c.guessed);
+      0.02 * t.fold(0, (n, c) => n + c.glyphs.length - c.guessed - c.framed);
   final all = _tables(cells);
   final tables = [...all.where(whole)];
   final tableOf = {
@@ -163,8 +172,21 @@ bool _beside(
   ];
   if (free.isEmpty) return false;
   for (final t in tables) {
-    final left = t.map((c) => c.start).reduce(math.min);
-    final right = t.map((c) => c.end).reduce(math.max);
+    // Also as far as the first and the last line of the table both go: a
+    // column whose texts stand in no cell can be there. One longer line says
+    // nothing.
+    final first = t.reduce((a, b) => a.upper >= b.upper ? a : b);
+    final last = t.reduce((a, b) => a.lower <= b.lower ? a : b);
+    final top = first.grid.horizontal[first.top];
+    final bottom = last.grid.horizontal[last.bottom];
+    final left = math.min(
+      t.map((c) => c.start).reduce(math.min),
+      math.max(top.from, bottom.from),
+    );
+    final right = math.max(
+      t.map((c) => c.end).reduce(math.max),
+      math.min(top.to, bottom.to),
+    );
     // The heights with cells, without overlaps.
     final rows = <(double, double)>[];
     for (final c in [...t]..sort((a, b) => a.lower.compareTo(b.lower))) {
@@ -415,6 +437,9 @@ class _Cell {
 
   /// How many of its characters were found beyond such a line or an underline.
   int guessed = 0;
+
+  /// How many others are in it only because a small frame was left out.
+  int framed = 0;
   final glyphs = <Glyph>[];
 
   double get upper => grid.horizontal[top].at;
@@ -468,11 +493,17 @@ class _Grid {
 
   _Grid._(this.horizontal, this.verticals);
 
-  /// This without some of its [horizontal] lines.
-  _Grid without(Set<Rule> lines) => _Grid._([
-    for (final r in horizontal)
-      if (!lines.contains(r)) r,
-  ], verticals);
+  /// This without some of its [horizontal] lines and [uprights].
+  _Grid without(Set<Rule> lines, [Set<Rule> uprights = const {}]) => _Grid._(
+    [
+      for (final r in horizontal)
+        if (!lines.contains(r)) r,
+    ],
+    [
+      for (final r in verticals)
+        if (!uprights.contains(r)) r,
+    ],
+  );
 
   final List<Rule> horizontal;
   final List<Rule> verticals;
@@ -625,6 +656,96 @@ class _Grid {
   }
 }
 
+/// [grid] without the small frames around the text of one cell, such as a
+/// number in a box of its own; [cellOf] has the cells of [glyphs]. The cell
+/// around it has two sides and no other line between them, so that the frame
+/// meets none, and there is no line between rows beside it: else the text could
+/// belong to one of them only.
+_Grid _withoutFrames(_Grid grid, List<Glyph> glyphs, List<_Cell?> cellOf) {
+  // Lines of nearly the same height have become one.
+  bool near(double a, double b) => (a - b).abs() < 2;
+  final frames = <_Cell, ({List<Rule> flat, List<Rule> upright})>{};
+  for (final c in {...cellOf}) {
+    if (c == null || c.left < 0 || c.right < 0) continue;
+    final flat = [grid.horizontal[c.top], grid.horizontal[c.bottom]];
+    if (!flat.every((r) => near(r.from, c.start) && near(r.to, c.end))) {
+      continue;
+    }
+    // Not by index: pieces of one upright line have the same one in a cell.
+    final upright = [
+      for (final r in _between(grid.verticals, c.start - 1, c.end + 1))
+        if ((r.at == c.start || r.at == c.end) &&
+            near(r.from, c.lower) &&
+            near(r.to, c.upper))
+          r,
+    ];
+    if (upright.length == 2) frames[c] = (flat: flat, upright: upright);
+  }
+  if (frames.isEmpty) return grid;
+  _Grid leaveOut(Iterable<_Cell> cells) => grid.without(
+    {for (final c in cells) ...frames[c]!.flat},
+    {for (final c in cells) ...frames[c]!.upright},
+  );
+  final rest = leaveOut(frames.keys);
+  final aroundOf = <_Cell, _Cell>{};
+  for (final c in frames.keys) {
+    final around = rest.cellAt((c.start + c.end) / 2, (c.lower + c.upper) / 2);
+    if (around == null || around.left < 0 || around.right < 0) continue;
+    final (low, high) = (around.lower + 1, around.upper - 1);
+    if (_between(grid.verticals, around.start + 1, around.end - 1).any(
+      (r) => r.to > low && r.from < high && !frames[c]!.upright.contains(r),
+    )) {
+      continue;
+    }
+    // One as wide as the cell, with other text above or below, can be a row
+    // with a line around it.
+    if (c.end - c.start > 0.8 * (around.end - around.start) &&
+        glyphs.any(
+          (g) =>
+              g.centerX > around.start &&
+              g.centerX < around.end &&
+              g.centerY > low &&
+              g.centerY < high &&
+              (g.centerY < c.lower || g.centerY > c.upper),
+        )) {
+      continue;
+    }
+    aroundOf[c] = around;
+  }
+  // The lines of a frame that stays can be those between rows, so that others
+  // beside it stay too.
+  final notRows = {
+    for (final c in aroundOf.keys) ...frames[c]!.flat,
+    ..._underlines(grid, glyphs),
+  };
+  final left = [
+    for (final MapEntry(key: c, value: around) in aroundOf.entries)
+      if (_between(
+        grid.horizontal,
+        around.lower + 1,
+        around.upper - 1,
+      ).every(notRows.contains))
+        c,
+  ];
+  return left.isEmpty ? grid : leaveOut(left);
+}
+
+/// Those of [rules], which are sorted, that lie between [low] and [high].
+Iterable<Rule> _between(List<Rule> rules, double low, double high) sync* {
+  var (a, b) = (0, rules.length);
+  while (a < b) {
+    final middle = (a + b) ~/ 2;
+    if (rules[middle].at > low) {
+      b = middle;
+    } else {
+      a = middle + 1;
+    }
+  }
+  for (; a < rules.length && rules[a].at < high; a++) {
+    yield rules[a];
+  }
+}
+
 /// The tables among [cells]: groups that share ruled lines and have at
 /// least one row with two cells. A frame around text is not a table.
 List<List<_Cell>> _tables(Set<_Cell> cells) {
@@ -705,12 +826,15 @@ Iterable<String> _rows(List<_Cell> table) sync* {
   // A row is as high as its lowest cells; higher cells span several.
   final bands = {for (final c in filled) (c.upper, c.lower)}.toList()
     ..sort((a, b) => b.$1.compareTo(a.$1));
-  for (final (upper, lower) in bands) {
-    if (bands.any(
-      (b) => b != (upper, lower) && b.$1 <= upper + 1 && b.$2 >= lower - 1,
-    )) {
-      continue;
-    }
+  bool holds((double, double) a, (double, double) b) =>
+      b.$1 <= a.$1 + 1 && b.$2 >= a.$2 - 1;
+  final kept = <(double, double)>[];
+  for (final band in bands) {
+    if (bands.any((b) => holds(band, b) && !holds(b, band))) continue;
+    // Of several with nearly the same height one stays.
+    if (kept.any((b) => holds(band, b))) continue;
+    kept.add(band);
+    final (upper, lower) = band;
     final middle = (upper + lower) / 2;
     final row = [
       for (final c in filled)
