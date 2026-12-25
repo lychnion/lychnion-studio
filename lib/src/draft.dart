@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'extract.dart';
@@ -79,8 +80,9 @@ Map<String, List<String>> defaultNotice(
 /// What is left out of the other pages, for being short, by one of the
 /// [rules] of the site or for standing outside a page's main part, is in
 /// `dropped`: `build` does not read it.
-/// [onWarning] is told of rules that match nothing and pages without
-/// passages. [area] is the places the guide is for (region codes, none:
+/// [onWarning] is told of rules that match nothing, pages without passages
+/// and pages marked hidden as a whole. Reading one web page may take
+/// [htmlTime]. [area] is the places the guide is for (region codes, none:
 /// anywhere), [suggestions] first questions in [language].
 Future<Map<String, Object?>> makeDraft({
   required String id,
@@ -90,6 +92,7 @@ Future<Map<String, Object?>> makeDraft({
   String region = 'JP',
   String? version,
   Future<Page> Function(String source) read = readPage,
+  Duration htmlTime = pageTime,
   void Function(String note)? onNote,
   SiteRules rules = const SiteRules(),
   void Function(String warning)? onWarning,
@@ -134,7 +137,7 @@ Future<Map<String, Object?>> makeDraft({
     final PageText text = pdf != null
         ? PageText(pdf.title, '')
         : page.isHtml
-        ? pageText(page.text)
+        ? await _webText(page.text, s, htmlTime)
         : PageText('', page.text);
     final web =
         page.url.startsWith('http://') || page.url.startsWith('https://');
@@ -171,6 +174,12 @@ Future<Map<String, Object?>> makeDraft({
     } else {
       found = _pdfPassages(pdf, s, language, onNote ?? (_) {});
     }
+    if (text.markedHidden) {
+      warn(
+        '$s: the whole page is marked as hidden; its text is in the draft. '
+        'Check that people see it in the browser',
+      );
+    }
     if (found.isEmpty) warn('$s: no passages from this page');
     for (final p in found) {
       rows.add({'source': sid, 'heading': p.heading, 'text': p.text});
@@ -193,6 +202,22 @@ Future<Map<String, Object?>> makeDraft({
     'passages': rows,
     if (dropped.isNotEmpty) 'dropped': dropped,
   };
+}
+
+/// The text of a web page; a [PageError] names [source] when it cannot be
+/// read.
+Future<PageText> _webText(String page, String source, Duration time) async {
+  try {
+    return await readPageText(page, time: time);
+  } on TimeoutException {
+    throw PageError(
+      '$source: the page was not read within ${time.inSeconds} s (it may be '
+      'nested very deep). Copy the text into a UTF-8 text file and give that '
+      'file instead',
+    );
+  } on FormatException catch (e) {
+    throw PageError('$source: ${e.message}');
+  }
 }
 
 /// The text outside a page's main part ([parts]), under its headings. Menus

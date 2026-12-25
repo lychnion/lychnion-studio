@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:isolate';
+
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
 
@@ -45,7 +48,12 @@ const _dropLines = {
 
 /// A web page: its title and its text, headings marked with `## `.
 class PageText {
-  const PageText(this.title, this.text, {this.outside = const []});
+  const PageText(
+    this.title,
+    this.text, {
+    this.outside = const [],
+    this.markedHidden = false,
+  });
   final String title;
   final String text;
 
@@ -54,13 +62,46 @@ class PageText {
   /// that of its headers and footers. In parts, cut where the main part, a
   /// header or a footer begins or ends: a heading does not reach further.
   final List<String> outside;
+
+  /// Whether the page as a whole is marked hidden, on `<html>` or `<body>`.
+  /// It is read all the same: a page saved while a dialog was open looks so.
+  final bool markedHidden;
 }
+
+/// How long reading one web page may take, after it is here.
+const pageTime = Duration(seconds: 30);
+
+/// [pageText] in an isolate of its own, stopped after [time] with a
+/// [TimeoutException]: the time the html package needs grows with the square
+/// of how deep a page is nested, hours for a page made to do harm.
+Future<PageText> readPageText(String source, {Duration time = pageTime}) async {
+  final port = ReceivePort();
+  Isolate? worker;
+  try {
+    worker = await Isolate.spawn(
+      _work,
+      (port.sendPort, source),
+      onError: port.sendPort,
+      onExit: port.sendPort,
+    );
+    final answer = await port.first.timeout(time);
+    if (answer is PageText) return answer;
+    // An error the isolate did not catch, or its end without an answer.
+    throw const FormatException('the page is damaged');
+  } finally {
+    worker?.kill(priority: Isolate.immediate);
+    port.close();
+  }
+}
+
+void _work((SendPort, String) job) => Isolate.exit(job.$1, pageText(job.$2));
 
 /// The text of an HTML page: its main part when it marks one (`<main>`,
 /// `role="main"` or `<article>`, the largest one) and that holds most of
 /// the page's text, else the whole page; without menus, scripts and
 /// text marked hidden (the `hidden` attribute or `aria-hidden="true"`).
-/// Text hidden only by CSS, form fields and invisible characters stay.
+/// Text hidden only by CSS, form fields and invisible characters stay, and
+/// so does a page marked hidden as a whole ([PageText.markedHidden]).
 /// The text around the main part comes separately ([PageText.outside]).
 PageText pageText(String source) {
   final doc = html.parse(source);
@@ -113,6 +154,10 @@ PageText pageText(String source) {
     title.isNotEmpty ? title : h1,
     out.toString(),
     outside: outside,
+    markedHidden: [
+      doc.documentElement,
+      body,
+    ].any((e) => e != null && _hidden(e)),
   );
 }
 
