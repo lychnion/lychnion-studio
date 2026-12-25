@@ -1,7 +1,7 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:6ffa1ef85b035360dcd57da3126f5b1dca5df9e7bb84a2f7e6207623d7880b88
+prose_version: threat-model.md@sha256:e35f380b040630620a1b0b7d5d8d405faf3c71a17e34070a53db5e29f182ad4e
 model_status: accepted
 triage_policy: strict
 confidence:
@@ -1082,7 +1082,8 @@ properties_claimed:
     or <body>, never reaches a passage or the list of left-out text; a page marked hidden as a whole is read like any other,
     because some sites mark it so while a dialog is open, and draft names it; for marks on parts of a page, draft says how
     many characters were left out when no passage was found, or when more hidden text, without links, was left out than text
-    was read; the page header and footer are left out of the passages when no main part is read on its own
+    was read (from 25 characters on); the page header and footer are left out of the passages when no main part is read on
+    its own
   violation_symptoms:
   - wrong-output
   provenance:
@@ -1095,12 +1096,14 @@ properties_claimed:
   tier: correctness-only
   conditions: 'deeply nested pages and very long lines do not overflow the stack, and in the studio''s own code they do not
     take time that grows faster than the page: the tree is walked in loops, text sizes are counted once, a long line is cut
-    in one pass, short pieces are joined only up to a limit, and a heading, which every passage carries, is cut at 200 characters.
-    The html package, which reads the page first, can need far more time and memory than the size of a page suggests, so each
-    web page is read in an isolate of its own, and the tool stops it and refuses the page after 30 s or when the memory of
-    the program grows by more than 1 GB. These limits cover turning the HTML into text; cutting the text into passages comes
-    after that, outside the isolate (lib/src/draft.dart:155). Memory is looked at every 20 ms (lib/src/limited.dart:54), so
-    it can go over the limit for a moment (§1.12 page-hard-memory-limit)'
+    in one pass, short pieces are joined only up to a limit, and the heading that every passage carries is cut at 200 characters
+    (headings of text outside the main part are not). The html package, which reads the page first, can need far more time
+    and memory than the size of a page suggests, so each web page is read in an isolate of its own, and the tool stops it
+    and refuses the page after 30 s or when the memory of the program grows by more than 1 GB. A page that cannot be read
+    in the isolate is refused too. These limits cover turning the HTML into text; decoding the bytes comes before that, and
+    cutting the text into passages (lib/src/draft.dart:155) and listing on the screen what was left out come after it, all
+    outside the isolate. Memory is looked at every 20 ms (lib/src/limited.dart:54), so it can go over the limit for a moment
+    (§1.12 page-hard-memory-limit)'
   violation_symptoms:
   - crash
   - hang

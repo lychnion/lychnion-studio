@@ -6,7 +6,7 @@ contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
-not filed. Issues 23 and 28 break one too and are still open. File and
+not filed. Issues 23, 28 and 37 break one too and are still open. File and
 line numbers are those of commit `297aec6`.
 
 ## How the first version was made (2026-12-16)
@@ -147,8 +147,9 @@ line numbers are those of commit `297aec6`.
   also holds PR #38 (wording of the publishing guide). The code was read and
   tried with crafted pages, 22 real web pages and 31 official PDF files.
   Issues 34 and 35 are fixed, issue 15 now has a limit, issue 36 is new and
-  comes from PR #39. No property is new, and no question was added. All 144
-  tests pass on macOS. Not tried on Windows.
+  comes from PR #39, and issue 37 is new but older than it (found by the
+  reviewer of this update). No property is new, and no question was added.
+  All 144 tests pass on macOS. Not tried on Windows.
 
 To regenerate the companions after editing the prose: rebuild
 `threat-model.yaml` from the prose tables, run the plugin's `export_json.py`,
@@ -436,11 +437,11 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     `<div>` or `<main>` inside it, that text is still left out, as
     `marked-hidden-dropped` says. `draft` now says how many characters it
     was, when no passage was found or when more hidden text, without links,
-    was left out than text was read. Confirmed by running, also with a
-    dialog that has text of its own; 22 real web pages gave no such message.
-    Limit: on a page made mostly of links `draft` can stay silent when only
-    the main part is marked, because links count in the text that was read
-    but not in the hidden text.
+    was left out than text was read (from 25 characters on). Confirmed by
+    running, also with a dialog that has text of its own; 22 real web pages
+    gave no such message. Limit: on a page made mostly of links `draft` can
+    stay silent when only the main part is marked, because links count in
+    the text that was read but not in the hidden text.
 35. **Headings that repeat could keep the tool busy** (low). Fixed by PR
     #39. Joining many short pieces under one heading took time that grew
     with the square of their number, 25 s for a page of 2.8 MB, after the
@@ -451,11 +452,21 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     five crafted pages of 4 to 5 MB took 1 to 11 s on a busy computer, and
     22 real web pages and 31 official PDF files gave the same drafts as
     before. Limit: a short rest of a cut heading can end up under `dropped`.
+    One related case is left, issue 37.
 36. **A short text that repeats can give identical passages** (confirmed by
     running; low). When a page repeats the same short text hundreds of times
     under one heading, the joined passages can be equal, and `build` refuses
     the draft and names the ones to delete. Nothing wrong gets into a guide.
     Fix: leave out a joined passage that equals the one before.
+37. **A long heading that repeats makes the list on the screen slow**
+    (confirmed by running; low; `deep-pages-no-crash`, not fully kept).
+    Headings of text outside the main part are not cut. When two page
+    headers have the same very long heading and repeat the same short line,
+    `draft` compares the whole heading again for each line
+    (`lib/src/draft.dart:363`), so doubling the page takes about four times
+    as long: 5.5 s for 2.5 MB and 24 to 39 s for almost 5 MB. The draft is
+    already written by then, and the publisher can stop the tool. Fix: cut
+    these headings too.
 
 ## What the app model may want to change
 
