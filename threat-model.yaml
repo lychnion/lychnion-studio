@@ -1,7 +1,7 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:3ade547076b7244d2f66ff153650601bf05842eec4d05d98b362d64e45f6e1cb
+prose_version: threat-model.md@sha256:6ffa1ef85b035360dcd57da3126f5b1dca5df9e7bb84a2f7e6207623d7880b88
 model_status: accepted
 triage_policy: strict
 confidence:
@@ -605,11 +605,11 @@ contract_dimensions:
   dimension: numeric-domain
   status: claimed
   conditions: passages cut near 420 characters at sentence ends; short pieces after it under the same heading are joined to
-    it, without a limit
+    it, up to about twice that length; a heading is cut at 200 characters and the rest is text under it
   property_id: deep-pages-no-crash
   provenance:
     kind: documented
-    source: lib/src/extract.dart comment "A short passage right after another under the same heading"
+    source: lib/src/extract.dart passages doc comment "which can make it about twice as long as"
 - component: extract
   dimension: failure-atomicity
   status: not-applicable
@@ -661,7 +661,7 @@ contract_dimensions:
   status: claimed
   conditions: long lines are cut in one pass and text sizes counted once; the html package can need far more time and memory
     than the size of a page suggests, so reading stops after 30 s or 1 GB more memory; cutting the text into passages comes
-    after that, without a limit
+    after that, outside these limits, in time that grows with the size of the page
   property_id: deep-pages-no-crash
   provenance:
     kind: documented
@@ -670,7 +670,7 @@ contract_dimensions:
   dimension: x-untrusted-html
   status: claimed
   conditions: elements marked hidden, scripts, menus, ruby and struck text are dropped; other hidden text is kept, and so
-    is a page marked hidden as a whole, which draft names
+    is a page marked hidden as a whole, which draft names; draft says how much text was left out as hidden when that is much
   property_id: marked-hidden-dropped
   provenance:
     kind: documented
@@ -1080,8 +1080,9 @@ properties_claimed:
   conditions: text inside script, style, noscript, template, svg, nav, ruby text (rt, rp), struck text (del, s), select, button,
     iframe and object, and inside any element with the hidden attribute or aria-hidden="true" other than the page's own <html>
     or <body>, never reaches a passage or the list of left-out text; a page marked hidden as a whole is read like any other,
-    because some sites mark it so while a dialog is open, and draft names it; the page header and footer are left out of the
-    passages when no main part is read on its own
+    because some sites mark it so while a dialog is open, and draft names it; for marks on parts of a page, draft says how
+    many characters were left out when no passage was found, or when more hidden text, without links, was left out than text
+    was read; the page header and footer are left out of the passages when no main part is read on its own
   violation_symptoms:
   - wrong-output
   provenance:
@@ -1093,12 +1094,13 @@ properties_claimed:
   - extract
   tier: correctness-only
   conditions: 'deeply nested pages and very long lines do not overflow the stack, and in the studio''s own code they do not
-    take time that grows faster than the page: the tree is walked in loops, text sizes are counted once, and a long line is
-    cut in one pass. The html package, which reads the page first, can need far more time and memory than the size of a page
-    suggests, so each web page is read in an isolate of its own, and the tool stops it and refuses the page after 30 s or
-    when the memory of the program grows by more than 1 GB. These limits cover turning the HTML into text; cutting the text
-    into passages comes after that, outside the isolate (lib/src/draft.dart:155). Memory is looked at every 20 ms (lib/src/limited.dart:54),
-    so it can go over the limit for a moment (§1.12 page-hard-memory-limit)'
+    take time that grows faster than the page: the tree is walked in loops, text sizes are counted once, a long line is cut
+    in one pass, short pieces are joined only up to a limit, and a heading, which every passage carries, is cut at 200 characters.
+    The html package, which reads the page first, can need far more time and memory than the size of a page suggests, so each
+    web page is read in an isolate of its own, and the tool stops it and refuses the page after 30 s or when the memory of
+    the program grows by more than 1 GB. These limits cover turning the HTML into text; cutting the text into passages comes
+    after that, outside the isolate (lib/src/draft.dart:155). Memory is looked at every 20 ms (lib/src/limited.dart:54), so
+    it can go over the limit for a moment (§1.12 page-hard-memory-limit)'
   violation_symptoms:
   - crash
   - hang
@@ -1777,10 +1779,11 @@ properties_disclaimed:
   conditions: 'extract: left out of the passages and listed under dropped are short pieces such as menus and captions, what
     the publisher''s rules name, and the text around the largest marked main part (<main>, <article> or role="main") when
     that part holds at least a fifth of the page''s text, else that of the page''s headers and footers; only some of it is
-    shown on screen; not listed are what is never read (marked-hidden-dropped), text in attributes such as the description
-    of a picture, pages made of frames, headings without text in the part that is read, six fixed lines that web sites repeat,
-    and around the main part a block that was the same on an earlier page after the same block; nothing is listed for a PDF;
-    headings are flattened; a stated limit'
+    shown on screen; not listed are what is never read (marked-hidden-dropped; of text marked hidden draft gives only the
+    number of characters, and only when it is much), text in attributes such as the description of a picture, pages made of
+    frames, headings without text in the part that is read, six fixed lines that web sites repeat, and around the main part
+    a block that was the same on an earlier page after the same block; nothing is listed for a PDF; headings are flattened;
+    a stated limit'
   tier: correctness-only
   false_friend: false
   provenance:
