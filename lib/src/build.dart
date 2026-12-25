@@ -37,7 +37,8 @@ File buildGuide(Map<String, Object?> draft, Directory outDir) {
       'name': json(draft['name'] ?? const {}),
       'icon': text('icon'),
       'suggestions': json(draft['suggestions'] ?? const {}),
-      'area': text('area'),
+      // JSON, as in Lychnion's own guides; '' for anywhere.
+      'area': draft['area'] is List ? json(draft['area']) : '',
       'gaps': json(draft['gaps'] ?? const []),
       'synonyms': json(draft['synonyms'] ?? const {}),
     },

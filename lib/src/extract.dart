@@ -160,7 +160,7 @@ String _shortText(Element? e) {
       stack.addAll(node.nodes.reversed);
     }
   }
-  return _oneLine(out.toString());
+  return oneLine(out.toString());
 }
 
 bool _hidden(Element e) =>
@@ -207,17 +207,24 @@ void _walk(Element root, StringBuffer out, {required bool page}) {
   }
 }
 
-String _oneLine(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
+/// [s] with every run of spaces and line breaks made one space.
+String oneLine(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 
 final _spaces = RegExp(r'[ \t\u3000\u00a0]+');
 
-/// The non-empty lines of [text], with runs of spaces made one.
-List<String> cleanLines(String text) => [
+/// The non-empty lines of [text], with runs of spaces made one, without
+/// page furniture unless [keepFurniture].
+List<String> cleanLines(String text, {bool keepFurniture = false}) => [
   for (final raw in text.split('\n'))
     if (raw.replaceAll(_spaces, ' ').trim() case final line
-        when line.isNotEmpty && line != '##' && !_dropLines.contains(line))
+        when line.isNotEmpty &&
+            line != '##' &&
+            (keepFurniture || !isFurniture(line)))
       line,
 ];
+
+/// Whether [line] is one of the few lines many sites repeat ("印刷").
+bool isFurniture(String line) => _dropLines.contains(line);
 
 /// A passage: its heading and its text.
 typedef Passage = ({String heading, String text});
@@ -253,15 +260,25 @@ List<String> _pieces(String line, int max) {
 }
 
 /// Groups [lines] into passages of up to [maxChars], each with the last
-/// heading before it. Those shorter than [minChars] are dropped.
+/// heading before it. Those shorter than [minChars] are dropped, and so are
+/// those whose heading is in [skipHeadings] (`''`: before any heading).
+///
+/// [onShort] gets each passage dropped for being short. [onSkip] gets each
+/// heading in [skipHeadings] that is there, with each passage dropped for
+/// it, or null when there is no text under it.
 List<Passage> passages(
   List<String> lines, {
   int maxChars = maxPassageChars,
   int minChars = minPassageChars,
+  Set<String> skipHeadings = const {},
+  void Function(Passage)? onShort,
+  void Function(String heading, Passage? p)? onSkip,
 }) {
   var heading = '';
   final buf = <String>[];
   final out = <Passage>[];
+  bool skipped(String h) =>
+      skipHeadings.isNotEmpty && skipHeadings.contains(oneLine(h));
   void flush() {
     if (buf.isEmpty) return;
     out.add((heading: heading, text: buf.join('\n')));
@@ -272,6 +289,7 @@ List<Passage> passages(
     if (line.startsWith(headingMark)) {
       flush();
       heading = line.substring(headingMark.length).trim();
+      if (skipped(heading)) onSkip?.call(oneLine(heading), null);
       continue;
     }
     for (final piece in _pieces(line, maxChars)) {
@@ -287,13 +305,17 @@ List<Passage> passages(
   final kept = <Passage>[];
   int? previous; // index in [out] of the passage kept last
   for (final (i, p) in out.indexed) {
-    if (p.text.runes.length >= minChars) {
+    if (skipped(p.heading)) {
+      onSkip?.call(oneLine(p.heading), p);
+    } else if (p.text.runes.length >= minChars) {
       kept.add(p);
       previous = i;
     } else if (previous == i - 1 && kept.last.heading == p.heading) {
       final last = kept.removeLast();
       kept.add((heading: last.heading, text: '${last.text}\n${p.text}'));
       previous = i;
+    } else {
+      onShort?.call(p);
     }
   }
   return kept;
