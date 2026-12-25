@@ -227,6 +227,10 @@ The commands below are the same on macOS and Windows.
      If a page is marked hidden as a whole, its text is in the draft and
      `draft` names the page: some sites mark it so while a dialog is open.
      Check that people see the text in the browser, and delete it if not.
+     If the mark is on parts of the page, their text is left out. `draft`
+     says how much when it is more than the text that was read, or when no
+     passage was found. If people see that text in the browser, copy the
+     whole text of the page into a text file as in step 1.
    - `version`: today's date. Each new version must be higher than the
      last one you published (versions only go up); a second one on the
      same day is `2026.11.18.1`.

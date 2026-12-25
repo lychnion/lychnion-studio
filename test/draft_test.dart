@@ -312,6 +312,58 @@ void main() {
       ]);
     });
 
+    test('much text in parts marked hidden is named', () async {
+      const text = '<p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p>';
+      String said(int n) =>
+          'page1: $n characters are in parts of the page marked as hidden, and '
+          'were left out. If people see them in the browser, copy the whole '
+          'text of the page into a UTF-8 text file and give that file instead '
+          '(see docs/publishing.md)';
+      for (final page in [
+        '<body><div aria-hidden="true">$text</div></body>',
+        '<body><main hidden>$text</main></body>',
+        // Not what is never read, and not twice.
+        '<body><div hidden><nav>メニュー</nav><p hidden>${text.substring(3)}'
+            '<script>x</script></div></body>',
+      ]) {
+        final (_, warnings) = await _draft(pages: [page]);
+        expect(warnings, [said(35), 'page1: no passages from this page']);
+      }
+      // The dialog has a passage of its own; a long footer is not read.
+      final (d, warnings) = await _draft(
+        pages: [
+          '<body><main aria-hidden="true">$text$text</main>'
+              '<div role="dialog">$text</div>'
+              '<footer>${text * 5}</footer></body>',
+        ],
+      );
+      expect(d['passages'], hasLength(1));
+      expect(warnings, [said(70)]);
+      // Little hidden text, as on most pages: nothing to say.
+      for (final page in [
+        '<body><p hidden>メニュー</p></body>',
+        '<body>$text$text<div hidden>$text</div></body>',
+        // A hidden menu of links, such as one for languages.
+        '<body>$text<ul hidden>${'<li><a href="/en">English</a></li>' * 99}'
+            '</ul></body>',
+      ]) {
+        final (_, warnings) = await _draft(pages: [page]);
+        expect(warnings.where((w) => w.contains('characters')), isEmpty);
+      }
+    });
+
+    test('many long lines around the main part are listed quickly', () async {
+      final (d, _) = await _draft(
+        pages: [
+          '<main><p>${'あ' * 500000}</p></main>'
+              '${[for (var i = 0; i < 1500; i++) '<p>$i${'x' * 1000}</p>'].join()}',
+        ],
+      );
+      final watch = Stopwatch()..start();
+      expect(droppedSummary(d), isNotEmpty);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
     test('a page marked hidden as a whole is read and named', () async {
       const text = '<p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p>';
       for (final page in [
@@ -325,7 +377,7 @@ void main() {
       }
       final (d, warnings) = await _draft(
         pages: [
-          '<body><div hidden>$text</div>$text'
+          '<body><div hidden>$text</div>$text$text'
               '<math><html aria-hidden="true">隠れた文</html></math></body>',
         ],
       );
