@@ -409,7 +409,8 @@ names, and `build` does not read that list *(documented, docs/publishing.md
 so a kept passage can be a little longer than 420 (`lib/src/extract.dart:427`)
 *(maintainer, 2026-12)*. When the same heading comes again and again over
 short pieces, all of them are joined, and the passage can become very long
-*(documented, docs/threat-model-notes.md issue 15)*. Of a PDF nothing is dropped for being short
+*(documented, lib/src/extract.dart comment
+"A short passage right after another under the same heading")*. Of a PDF nothing is dropped for being short
 *(documented, lib/src/draft.dart `_pdfPassages` doc comment "it can be the
 last row of a table")*. The few fixed lines that web sites repeat, such as
 `印刷` *(documented, lib/src/extract.dart `_dropLines` doc comment "Page
@@ -440,7 +441,7 @@ dimension, plus the project dimensions where they apply.
 | pdf | concurrency/reentrancy | N/A | the isolate shares no memory with the rest and sends one answer | §1.7 | *(documented, lib/src/pdf.dart header comment "an isolate of its own")* |
 | pdf | resource complexity | claimed | the size limits are a first look that can be tricked; then the limits for memory and time stop the reader | §1.11 `pdf-limits` | *(documented, lib/src/pdf.dart `_checkUnpacked` doc comment "It is a first look only and can be tricked")* |
 | pdf | x-untrusted-pdf | claimed | text drawn invisibly, on a layer that is off, outside the page or its clip box, or under one upright opaque box or picture is dropped, and so are letters that only cut out a shape in which nothing is painted; other text people do not see stays (`pdf-visible-text-only`, `pdf-text-as-drawn`) | §1.11 `pdf-hidden-dropped` | *(documented, docs/publishing.md "text nobody can see")* |
-| extract | numeric domain | claimed | passages cut near 420 characters at sentence ends; short pieces after it under the same heading are joined to it, without a limit | §1.11 `deep-pages-no-crash` | *(documented, lib/src/extract.dart header comment)* |
+| extract | numeric domain | claimed | passages cut near 420 characters at sentence ends; short pieces after it under the same heading are joined to it, without a limit | §1.11 `deep-pages-no-crash` | *(documented, lib/src/extract.dart comment "A short passage right after another under the same heading")* |
 | extract | failure atomicity | N/A | pure functions over a string | §1.7 | *(maintainer, 2026-12)* |
 | extract | recursive/cyclic topology | claimed | loops, not recursion, at any depth | §1.11 `deep-pages-no-crash` | *(documented, lib/src/extract.dart `_walk` doc comment)* |
 | extract | callback execution | claimed | scripts, styles and templates are dropped as text; nothing runs | §1.11 `pages-are-data` | *(maintainer, 2026-12)* |
@@ -671,7 +672,8 @@ threat-model.md §1.13 "Users")*.
   charsets other than UTF-8, Shift_JIS and EUC-JP, or fetching what a page
   or a PDF links to.
 - Another version of `pdf_cos`, `archive` or `html`, another PDF or HTML
-  package, other `PdfLimits` or `PageLimits` in the command line, or opening the font files or pictures in a PDF.
+  package, other `PdfLimits` or `PageLimits` in the command line, or opening
+  the font files or pictures in a PDF.
 - Heading levels in guides, or a shared format package (issue #8).
 - Ignoring proxy variables, or a change to the ruleset on `main` (29688763) or its bypass list.
 - The pin moved, or `lychnion_guide` writing `alerts`, `vectors` or

@@ -133,14 +133,16 @@ line numbers are those of commit `3b13927`.
   fixed; issues 32 and 33 are new but older than this PR. No property is new, and no
   question was added. All 135 tests pass on macOS. Not tried on Windows.
 - Fifth update of 2026-12-25: bound to `3b13927`, the merge of PR #36. Its
-  code was read, and its limits were tried with pages of nested blocks and of
-  tags left open, and with large ordinary pages. Issues 32 and 33 are fixed,
-  issues 34 and 35 are new but older than this PR; the reviewer of
-  this update found issue 35, and that issue 15 is larger than was written. `deep-pages-no-crash` now names the
-  limits, `marked-hidden-dropped` the one exception, and the disclaimer
-  `page-hard-memory-limit` is new, like the one for PDFs. The YAML holds
-  one source for each entry, so a second one stands only in the prose. No question was
-  added. All 140 tests pass on macOS. Not tried on Windows.
+  code was read, and its limits were tried with pages of nested blocks and
+  of tags left open, and with large ordinary pages. Issues 32 and 33 are
+  fixed, issues 34 and 35 are new but older than this PR; the reviewer of
+  this update found issue 35, and that issue 15 is larger than was written.
+  `deep-pages-no-crash` now names the limits, `marked-hidden-dropped` the
+  one exception, and the disclaimer `page-hard-memory-limit` is new, like
+  the one for PDFs. The YAML holds one kind of provenance for each entry, so
+  a documented part of a maintainer entry stands only in the prose; so do
+  open defects and the rule for pages that get past the limits in `html`. No
+  question was added. All 140 tests pass on macOS. Not tried on Windows.
 
 To regenerate the companions after editing the prose: rebuild
 `threat-model.yaml` from the prose tables, run the plugin's `export_json.py`,

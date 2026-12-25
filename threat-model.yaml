@@ -1,7 +1,7 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:7f6490ce111427cc9b3c1d039374b1deadba1dd5b2af919d8b1a08a0790b0424
+prose_version: threat-model.md@sha256:3ade547076b7244d2f66ff153650601bf05842eec4d05d98b362d64e45f6e1cb
 model_status: accepted
 triage_policy: strict
 confidence:
@@ -609,7 +609,7 @@ contract_dimensions:
   property_id: deep-pages-no-crash
   provenance:
     kind: documented
-    source: lib/src/extract.dart header comment
+    source: lib/src/extract.dart comment "A short passage right after another under the same heading"
 - component: extract
   dimension: failure-atomicity
   status: not-applicable
