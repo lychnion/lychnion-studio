@@ -7,7 +7,7 @@ maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
 not filed. Issues 23 and 28 break one too and are still open. File and
-line numbers are those of commit `3405c27`.
+line numbers are those of commit `0cda88e`.
 
 ## How the first version was made (2026-12-16)
 
@@ -120,6 +120,14 @@ line numbers are those of commit `3405c27`.
   code and run on small PDFs made for it, before and after. 31 official PDF
   files (28 different ones) gave no lost text. Issues 26 to 28 are rewritten.
   No property is new, and no question was added. All 101 tests pass on macOS.
+- Third update of 2026-12-25: bound to `0cda88e`, the merge of PR #30, which
+  also holds PR #32. Both were read in full. The table rules were run on the
+  same small PDFs as before; redirects and passwords in addresses were tried
+  against a local server. Issues 3 and 6 are fixed, issue 28 is rewritten,
+  issue 29 is new. The redirect rule was added to
+  `https-certificates-checked`; no property is new, and no question was added.
+  The 31 official PDF files lost no text; small boxes in three of them now
+  stand in their rows. All 130 tests pass on macOS. Not tried on Windows.
 
 To regenerate the companions after editing the prose: rebuild
 `threat-model.yaml` from the prose tables, run the plugin's `export_json.py`,
@@ -138,7 +146,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 1. **Ids `NUL`, `CON` and ids ending in a dot were accepted** (confirmed by
    running `draft --id NUL` and `--id x.`; low; `draft-shape-before-build`;
    filed as #17).
-   The studio's id rule (now `lib/src/draft.dart:18`) was the app's older
+   The studio's id rule (now `lib/src/draft.dart:19`) was the app's older
    record rule. On Windows, `build` writes `NUL.sqlite`, a device name, and
    an id ending in a dot loses the dot in the file name. The app's record
    rule now refuses both, so the desktop app would refuse to sign; the harm
@@ -162,10 +170,11 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
    editor. Possible hardening: drop `style` with `display:none` or
    `visibility:hidden`, and `textarea`; strip or flag invisible and bidi
    control characters.
-3. **A redirect from https to http is followed** (confirmed by reading;
-   medium; `fetched-page-integrity`). `HttpClient` follows redirects with
-   its defaults (`lib/src/fetch.dart:37`); only non-web schemes are
-   refused (`lib/src/fetch.dart:54`). Already on #8.
+3. **A redirect from https to http was followed** (medium). Fixed by PR #32:
+   the studio follows redirects itself, at most 5, and stops before it asks
+   an `http` address after an `https` one (`lib/src/fetch.dart:173`). Now part of
+   `https-certificates-checked`. The test uses a local server and no real
+   TLS connection.
 4. **Redirects and addresses may reach private hosts** (confirmed by
    reading; low; `outbound-request-reach`). A page can redirect `draft` to
    `localhost`, a router or a cloud metadata address, and the text of the
@@ -173,26 +182,26 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
    publisher runs the tool on their own computer, so the reach is theirs.
    Fix, if wanted: refuse redirects to private and loopback addresses.
 5. **Query strings and fragments are published** (confirmed by reading;
-   medium; `url-query-published`). `_publicUrl` removes only a user name
-   and password (`lib/src/draft.dart:73`). A session token in the query
+   medium; `url-query-published`). `publicUrl` removes only a user name
+   and password (`lib/src/fetch.dart:24`). A session token in the query
    goes into the guide and is shown to every reader. Fix: warn in `draft`
    when an address has a query string, and say it in `docs/publishing.md`.
-6. **Credentials are printed in error lines** (confirmed by reading; low;
-   `terminal-output-redaction`). Errors repeat the address as typed,
-   user name and password included (`lib/src/fetch.dart:51`,
-   `lib/src/fetch.dart:140`, printed at `bin/lychnion_studio.dart:85`), and
-   a `SocketException` message may repeat the host and address again.
-   Fix: print the address through `_publicUrl`.
+6. **Credentials were printed in error lines** (low;
+   `terminal-output-redaction`). Fixed by PR #32 for addresses: messages use
+   `publicUrl` (`lib/src/fetch.dart:24`). A query string is still printed
+   as typed, and so is a password in an address the tool cannot read as one,
+   such as one with letters for the port (confirmed by running): it is taken
+   for a file name.
 7. **The source address is the one typed, not the one read** (confirmed by
    reading; low; `fetched-page-integrity`). `readPage`
-   returns `url: source` (`lib/src/fetch.dart:70`), so after a redirect the guide
+   returns `url: source` (`lib/src/fetch.dart:80`), so after a redirect the guide
    links to the first address while its text came from another. Fix: say
    so in the draft, or keep the final address for review.
 8. **`check` does not check source addresses** (confirmed by reading the
    pinned `lychnion_guide`; low; `check-means-safe`). A guide with a
    `javascript:` or `file:` source address passes `check`; `build` refuses
    it only because `draftProblems` checks drafts
-   (`lib/src/draft.dart:323`). The app's `source-label-destination`
+   (`lib/src/draft.dart:480`). The app's `source-label-destination`
    property covers what phones do with it. Fix belongs in
    `lychnion_guide` (app repository).
 9. **`check` opens files without `trusted_schema=OFF`** (suspected; low;
@@ -203,7 +212,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 10. **Requests go through a proxy named in the environment** (confirmed
     by reading and reproduced; was medium, now ruled deliberate;
     §1.5; a proxy changing `http://` pages is `fetched-page-integrity`).
-    `HttpClient` is created without `findProxy` (`lib/src/fetch.dart:37`),
+    `HttpClient` is created without `findProxy` (`lib/src/fetch.dart:47`),
     so the default reads `http_proxy`, `https_proxy` and `no_proxy` (also
     in capitals). A proxy left set on the publisher's computer, or set by
     other software, sees every address read, and for `http://` pages can
@@ -215,31 +224,31 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 11. **`HTTPS://` in capitals gives an empty source address** (confirmed by
     reading; low; `draft-defaults`). `readPage` accepts the scheme in any
     case, but `makeDraft` checks with a case-sensitive `startsWith`
-    (`lib/src/draft.dart:118`), so the address is left empty as for a saved
+    (`lib/src/draft.dart:138`), so the address is left empty as for a saved
     file. `build` then refuses the draft until it is filled in.
 12. **`readPage` doc comment has the order wrong** (confirmed; doc).
-    It says a saved file is tried first (`lib/src/fetch.dart:23`); the code
-    tries an http(s) address first (`lib/src/fetch.dart:35`).
+    It says a saved file is tried first (`lib/src/fetch.dart:31`); the code
+    tries an http(s) address first (`lib/src/fetch.dart:43`).
 13. **`draft.json.new` can be left behind** (confirmed by reading; low;
     `draft-not-replaced`). If the rename fails
-    (`bin/lychnion_studio.dart:110`), the `.new` file stays and is not in
+    (`bin/lychnion_studio.dart:146`), the `.new` file stays and is not in
     `.gitignore`.
 14. **A response without a `Content-Type` is read as HTML** (confirmed by
     running; low; `fetch-limits`). Partly solved with PR #24: a body that
     starts with `%PDF-` is now read as a PDF, whatever accepted type or no
-    type comes with it (`lib/src/fetch.dart:60`). Anything else without a
-    type is still taken for HTML (`lib/src/fetch.dart:79`). Most pictures
+    type comes with it (`lib/src/fetch.dart:70`). Anything else without a
+    type is still taken for HTML (`lib/src/fetch.dart:89`). Most pictures
     and other files are refused, because they hold bytes that are not text,
     but a file of plain characters, or a PDF with something before its
     `%PDF-`, is read as text. The model says so.
 15. **A kept passage can be longer than 420 characters** (confirmed by
     reading; low; `deep-pages-no-crash` wording). A short closing piece is
-    joined to the passage before it (`lib/src/extract.dart:294`), so the
+    joined to the passage before it (`lib/src/extract.dart:314`), so the
     joined passage can pass 420 characters. The model now says so; a limit
     after joining would keep passages within the app's expectations.
 16. **No test for the 5 MB limit while reading** (confirmed; test gap;
     `fetch-limits`). Tests cover `Content-Length` but not the streaming cap
-    (`lib/src/fetch.dart:154`) or a compressed body that grows past it.
+    (`lib/src/fetch.dart:215`) or a compressed body that grows past it.
 17. **`main` had no branch protection or required checks** (confirmed with
     `gh api`; medium; `main-review-enforcement`). Resolved on 2026-12-16:
     ruleset 29688763 "main: pull request and CI" requires a pull request
@@ -283,7 +292,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 22. **Lines of a table cell were joined silently in cells with sentences**
     (fixed by PR #25). At `5513e21` one `、` or `。` in a cell was enough to
     join a full line to the next, with no note. Now the lines stay
-    apart with ` / ` (`lib/src/pdf_layout.dart:460`), and the page is named.
+    apart with ` / ` (`lib/src/pdf_layout.dart:485`), and the page is named.
     The same PR stopped joining the rows of a ruled list with one column.
 23. **A cut part packed in two ways is not noticed** (confirmed by running;
     low; `pdf-no-silent-loss`, not fully kept). The check for a part that
@@ -301,7 +310,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     Possible hardening: name these pages.
 25. **Small silent losses in PDFs** (confirmed by running; low; outside
     `pdf-no-silent-loss` as worded). The fixed lines of web sites (`印刷`,
-    `関連リンク`) are dropped from PDFs too (`lib/src/draft.dart:171`); text in
+    `関連リンク`) are dropped from PDFs too (`lib/src/draft.dart:319`); text in
     fill patterns is lost; a watermark note or a list field with several
     chosen values is not named (`lib/src/pdf_page.dart:850`); a table
     without ruled lines that is drawn column by column is not named; a font
@@ -312,14 +321,14 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     `3405c27`; medium but rare since PR #28, a shelter name can be wrong;
     disclaimed in `pdf-tables-and-order`). At `d8bd5ab` every line more than
     12 kanji wide could be joined with the next one. Now only two cases are
-    left (`lib/src/pdf_layout.dart:973`). One is an entry more than 12 kanji
+    left (`lib/src/pdf_layout.dart:1097`). One is an entry more than 12 kanji
     wide, counting its spaces, that ends with `、`. The other is an entry
     about 30 kanji wide or more that looks like part of a sentence, when the
     next line does too and a `。` stands in that line or in the lines joined
     after it; the next line can be a short entry. Text in brackets is not
     counted, so three names with hiragana and long addresses in 【】 become
     one line. With round brackets they stay apart since PR #29
-    (`lib/src/pdf_layout.dart:996`). Coloured rows do not stop it, and no page
+    (`lib/src/pdf_layout.dart:1120`). Coloured rows do not stop it, and no page
     is named. The guide tells the publisher to check lists with long entries
     and with entries that end with `、`. The price of the rule: many real
     sentences keep a line break, also inside a word, so a search can miss
@@ -330,34 +339,42 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     number is centred beside it, or is drawn after the whole name. Since
     PR #29 the page is named when the table has three lines or more that go
     across all columns and the rows are not very high
-    (`lib/src/pdf_layout.dart:208`). One row between two lines, or lines
+    (`lib/src/pdf_layout.dart:230`). One row between two lines, or lines
     drawn separately in each column, are still not named.
-28. **The first or last column of a table can leave its rows without a note**
-    (confirmed by running at `3405c27`; medium; `pdf-no-silent-loss`, not
-    fully kept). The texts of that column, names or numbers, then stand alone
-    before or after the table. No text gets a wrong partner. The check for
-    texts beside a table looks only between the cells that are left in it
-    (`lib/src/pdf_layout.dart:154`). Two drawings do this:
-    (a) three columns or more, no heading over the column, and a small frame
-    round every text in it. When only some cells have such a frame, the page
-    is named. When the names are underlined too, this is worse than before
-    PR #29, which read these rows right.
-    (b) the lines between rows are drawn separately in each column with a
-    small gap, and the cells of the column are empty in the top and bottom
-    row. This was so before PR #29.
-    The guide does not mention either. Possible fix for (a), tried in a copy
-    by a reviewer: also look as far as the lines above and below the cells
-    go.
-    This issue was first about underlines: at `fa25f05` a short line in a
-    cell moved its text out of the row without a note. PR #29 fixed that.
-    Two related limits are disclaimed in `pdf-tables-and-order`. Lines
+28. **A name or number can leave its table row without a note** (medium;
+    `pdf-no-silent-loss`, not fully kept). The text then stands alone before,
+    after or between the rows. The guide tells publishers to look for this.
+    Open at `0cda88e`:
+    (a) confirmed by running: two columns, the lines between rows drawn
+    separately in each column with a small gap, the numbers of the first and
+    last row empty, and the PDF draws one column after the other. All names
+    and numbers stand alone.
+    (b) from the review of PR #30, not run again here: lines between rows
+    drawn in each column at heights 2 points apart, with framed names; a
+    number in a column whose lines close no cell; and a cell without lines of
+    its own beside a table drawn cell by cell.
+    (c) also from that review: with rows less than about 10 points high and
+    many lines each 1 point from the next, a whole row can be lost. 5,500
+    random tables made for this update lost none.
+    Fixed: underlines in cells (PR #29); a small frame round a text, alone in
+    a cell with lines on all sides, now stays in its row
+    (`lib/src/pdf_layout.dart:664`); a column whose first and last cells are empty
+    is named (`lib/src/pdf_layout.dart:163`); and rows whose lines are about 1 point
+    apart in height no longer hide each other, which could lose whole rows
+    without a note before PR #30.
+    Related limits are disclaimed in `pdf-tables-and-order`. Lines
     between rows that are as long as the words look like underlines
-    (`lib/src/pdf_layout.dart:242`): several rows can become one, or a name in
-    one row can stand beside the number in the next. `main` before PR #29
-    kept them apart; now the page is named, in every case tried. And when
-    the lines between rows end more than 5 points before the sides and the table
-    is drawn column by column, the columns come one after the other and no
-    page is named, as before.
+    (`lib/src/pdf_layout.dart:264`): several rows can become one, or a name in
+    one row can stand beside the number in the next; the page is named, in
+    every case tried. When the lines between rows end more than 5 points
+    before the sides and the table is drawn column by column, the columns come
+    one after the other and no page is named. A number in a tall cell is
+    repeated in every row beside it without a note, also when it stands at the
+    height of one of them.
+29. **`dropped` keeps page text in the draft** (confirmed by reading; low). What
+    `draft` leaves out stays in `draft.json` until the publisher deletes it.
+    `build` does not read it, so it is not in the guide, but a draft sent to
+    someone else holds it.
 
 ## What the app model may want to change
 

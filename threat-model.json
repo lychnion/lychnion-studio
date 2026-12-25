@@ -1,12 +1,12 @@
 {
   "spec_version": 1,
   "repository": "https://github.com/lychnion/lychnion-studio",
-  "commit": "3405c27166db989f61f912bfe1d5b2278e56b813",
+  "commit": "0cda88e0864a33b45b7bd6fab9a50c434de05872",
   "date": "2026-12-25",
   "scope_subpath": null,
   "description": "Lychnion Studio turns a publisher's own web pages into a guide for the Lychnion app. It is a pure Dart command line with three commands: draft reads pages (addresses, or saved .html, .txt and .pdf files) into an editable draft, build writes the guide file, and check opens a guide as the app does. The publisher reviews the draft, builds the guide, and then signs and publishes it in the Lychnion desktop app, never in the studio. The repository also holds the publisher guide, docs/publishing.md, which explains how to keep the publisher key, back it up, replace or revoke it, and take down an old QR code after a theft.",
   "confidence": {
-    "documented": 240,
+    "documented": 242,
     "inferred": 0
   },
   "components": [
@@ -160,12 +160,21 @@
     },
     {
       "entry_point": "draft command",
-      "parameter": "--id, --publisher, --language, --region",
+      "parameter": "--id, --publisher, --language, --region, --area, --suggestion",
       "attacker_controllable": "no",
       "component": "draft",
       "caller_must_enforce": "none — draft-shape-before-build",
       "provenance": "documented",
       "source": "lib/src/draft.dart _id comment \"Ids end up in file names\""
+    },
+    {
+      "entry_point": "draft command",
+      "parameter": "the rules file given with --rules (skip_headings, drop_lines, end_marker)",
+      "attacker_controllable": "no",
+      "component": "draft",
+      "caller_must_enforce": "look at what the rules dropped",
+      "provenance": "documented",
+      "source": "docs/publishing.md \"Look at both each time\""
     },
     {
       "entry_point": "draft, build commands",
@@ -196,7 +205,7 @@
     },
     {
       "entry_point": "readPage",
-      "parameter": "bytes on the way over http://, or after a redirect to http://",
+      "parameter": "bytes on the way over http://",
       "attacker_controllable": "yes",
       "component": "fetch",
       "caller_must_enforce": "review every passage",
@@ -386,7 +395,7 @@
       "source": "bin/lychnion_studio.dart usage text"
     },
     {
-      "name": "http:// page addresses, and redirects from https to http",
+      "name": "http:// page addresses",
       "default": "accepted",
       "effect": "preserves fetch-limits",
       "discouraged": false,
@@ -455,9 +464,9 @@
       "property": "source-url-no-credentials",
       "violation_symptom": "info-leak",
       "severity_tier": "security",
-      "conditions": "an address given with a user name or password is written as the source without them, and a saved file's local path is never written as an address; its url stays empty for the publisher to fill in (lib/src/draft.dart:77, lib/src/draft.dart:123)",
+      "conditions": "an address given with a user name or password is written as the source without them, and a saved file's local path is never written as an address; its url stays empty for the publisher to fill in (lib/src/fetch.dart:24, lib/src/draft.dart:143)",
       "provenance": "documented",
-      "source": "lib/src/draft.dart _publicUrl doc comment \"without a user name or password in it\""
+      "source": "lib/src/fetch.dart publicUrl doc comment \"without a user name or password in it\""
     },
     {
       "property": "pinned-guide-check",
@@ -471,7 +480,7 @@
       "property": "fetch-limits",
       "violation_symptom": "hang, unbounded-allocation",
       "severity_tier": "correctness",
-      "conditions": "a page is read only from an http or https address or a saved .html, .htm, .txt or .pdf file; at most 5 MB is read, by Content-Length and while it arrives; getting the page has one 30 s deadline (reading a PDF after that has its own, pdf-limits); a status other than 200, a type other than HTML, XHTML, plain text or PDF when the server sends a type (application/octet-stream is read only when it starts like a PDF; a response without a type is read as a PDF when it starts like one, else as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, and a redirect to anything but http or https are refused",
+      "conditions": "a page is read only from an http or https address or a saved .html, .htm, .txt or .pdf file; at most 5 MB is read, by Content-Length and while it arrives; getting the page has one 30 s deadline (reading a PDF after that has its own, pdf-limits); a status other than 200, a type other than HTML, XHTML, plain text or PDF when the server sends a type (application/octet-stream is read only when it starts like a PDF; a response without a type is read as a PDF when it starts like one, else as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, a redirect to anything but http or https and more than 5 redirects are refused",
       "provenance": "documented",
       "source": "lib/src/fetch.dart readPage doc comment"
     },
@@ -527,7 +536,7 @@
       "property": "draft-not-replaced",
       "violation_symptom": "wrong-output",
       "severity_tier": "correctness",
-      "conditions": "draft never replaces an existing draft unless --force is given, and writes the new draft next to it first, so a cut write never leaves half a draft (bin/lychnion_studio.dart:101, bin/lychnion_studio.dart:109)",
+      "conditions": "draft never replaces an existing draft unless --force is given, and writes the new draft next to it first, so a cut write never leaves half a draft (bin/lychnion_studio.dart:137, bin/lychnion_studio.dart:145)",
       "provenance": "documented",
       "source": "bin/lychnion_studio.dart usage text \"An existing draft is not replaced unless you add --force\""
     },
@@ -535,7 +544,7 @@
       "property": "draft-shape-before-build",
       "violation_symptom": "bad-data-accepted",
       "severity_tier": "correctness",
-      "conditions": "build writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits, ., _ and - not starting with a dot (at most 121), a dotted version of 1 to 4 numbers, language and region codes, a title, the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide's language, unique source ids, each source's title, publisher, licence, attribution and an http:// or https:// address, and non-empty, non-duplicate passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30). Ids end up in file names, so an id is a safe file name on every platform: a Windows device name (NUL, con.x) and an id ending in a dot are refused, as in the app's newer record rule (lychnion/lychnion issue 76). Text with a lost character (U+FFFD, half a character, the sign for a picture, or a private-use character) is refused too, naming the place",
+      "conditions": "build writes nothing while the draft has a problem and lists every problem: format, an id of letters, digits, ., _ and - not starting with a dot (at most 121), a dotted version of 1 to 4 numbers, language and region codes, a title, the JSON shapes of name, notice, suggestions and synonyms, a notice line in the guide's language, unique source ids, each source's title, publisher, licence, attribution and an http:// or https:// address, an area that is a list of region codes, each once, suggestions with text, and non-empty, non-duplicate passages whose source exists. The id becomes the file name <out>/<id>.sqlite (lib/src/build.dart:30). Ids end up in file names, so an id is a safe file name on every platform: a Windows device name (NUL, con.x) and an id ending in a dot are refused, as in the app's newer record rule (lychnion/lychnion issue 76). Text with a lost character (U+FFFD, half a character, the sign for a picture, or a private-use character) is refused too, naming the place",
       "provenance": "documented",
       "source": "lib/src/draft.dart draftProblems doc comment \"Checks everything the app needs to open the guide\""
     },
@@ -583,7 +592,7 @@
       "property": "https-certificates-checked",
       "violation_symptom": "integrity-bypass",
       "severity_tier": "security",
-      "conditions": "an https page is read only over a connection whose certificate dart:io has checked with its default rules; the studio sets no callback that accepts a bad certificate (lib/src/fetch.dart:37)",
+      "conditions": "an https page is read only over a connection whose certificate dart:io has checked with its default rules; the studio sets no callback that accepts a bad certificate (lib/src/fetch.dart:47). An https address never leads to an http page: such a redirect is refused before the http address is asked (lib/src/fetch.dart:173), as step 1 of docs/publishing.md says",
       "provenance": "documented",
       "source": "maintainer ruling, 2026-12"
     }
@@ -626,14 +635,14 @@
     },
     {
       "property": "pdf-tables-and-order",
-      "reason": "pdf: pages where the tool sees wide gaps in two or more lines are named; a table drawn column by column, with narrow gaps or with one row is not, and neither is a flow chart in another order; in a table with only horizontal lines a phone number can stand on a line of its own (with three such lines or more, each drawn across all columns, the tool looks for this and mostly names the page, but not when the rows are very high); lines between rows that are as long as the words on them can be taken for underlines, and then several rows become one, or a name stands beside the number of the next row (the page was named in every case tried); when the lines between rows end a little before the sides and the table is drawn column by column, the columns come one after the other and the page is not named; outside a table a line is joined with the next one, also when they are two shelters, in two cases, and no page is named: (1) it is more than 12 kanji wide and ends with 、; (2) both look like parts of a sentence, and the first is about 30 kanji wide or more, like at least two other lines of the page (between the same two tables) that end at the same place. A line looks like part of a sentence when at least a quarter of it is hiragana and a 。 stands in it or in a line that could go on from it, both without the text in brackets (so a name such as みなみ小学校 with a long address in 【】 or 「」 counts too; not with more than half of the line in round brackets, and a line that ends with a round bracket is not joined in case 2). Among the things that stop a join are a list mark or number at the start of the next line, a larger gap, a clear indent, another text size, a longer next line, many of the same characters at the same places, a thin, level line between the two, or a frame of thin, unbroken straight lines around them (not when a line under a heading nearly fills the frame, or with a smaller box inside). Coloured rows, thick filled bars and a box with large round corners do not stop it. All other lines stay apart, also where that cuts a word in two, and no page is named; text in pictures, notes, stamps and form fields is not read",
+      "reason": "pdf: pages where the tool sees wide gaps in two or more lines are named; a table drawn column by column, with narrow gaps or with one row is not, and neither is a flow chart in another order; in a table with only horizontal lines a phone number can stand on a line of its own (with three such lines or more, each drawn across all columns, the tool looks for this and mostly names the page, but not when the rows are very high); lines between rows that are as long as the words on them can be taken for underlines, and then several rows become one, or a name stands beside the number of the next row (the page was named in every case tried); when the lines between rows end a little before the sides and the table is drawn column by column, the columns come one after the other and the page is not named; a number in a tall cell, with no lines between the rows beside it, is repeated in each of these rows, wherever it stands in the cell, and the page is not named; outside a table a line is joined with the next one, also when they are two shelters, in two cases, and no page is named: (1) it is more than 12 kanji wide and ends with 、; (2) both look like parts of a sentence, and the first is about 30 kanji wide or more, like at least two other lines of the page (between the same two tables) that end at the same place. A line looks like part of a sentence when at least a quarter of it is hiragana and a 。 stands in it or in a line that could go on from it, both without the text in brackets (so a name such as みなみ小学校 with a long address in 【】 or 「」 counts too; not with more than half of the line in round brackets, and a line that ends with a round bracket is not joined in case 2). Among the things that stop a join are a list mark or number at the start of the next line, a larger gap, a clear indent, another text size, a longer next line, many of the same characters at the same places, a thin, level line between the two, or a frame of thin, unbroken straight lines around them (not when a line under a heading nearly fills the frame, or with a smaller box inside). Coloured rows, thick filled bars and a box with large round corners do not stop it. All other lines stay apart, also where that cuts a word in two, and no page is named; text in pictures, notes, stamps and form fields is not read",
       "false_friend": false,
       "provenance": "documented",
       "source": "docs/publishing.md \"cannot be read for certain\""
     },
     {
       "property": "fetched-page-integrity",
-      "reason": "fetch: the usage text accepts http:// addresses; refusing the downgrade redirect is an open enhancement",
+      "reason": "fetch: the usage text accepts http:// addresses; from https to http it does not go (https-certificates-checked)",
       "false_friend": false,
       "provenance": "documented",
       "source": "maintainer ruling, 2026-12"
@@ -689,7 +698,7 @@
     },
     {
       "property": "extraction-completeness",
-      "reason": "extract: short pieces such as menus and captions are dropped; headings are flattened; a stated limit",
+      "reason": "extract: short pieces such as menus and captions, and what the publisher's rules name, are left out and listed under dropped, with the first ones shown; not listed are what is never read (marked-hidden-dropped), headings without text and six fixed lines that web sites repeat; headings are flattened; a stated limit",
       "false_friend": false,
       "provenance": "documented",
       "source": "lib/src/extract.dart header comment \"very short ones (menus, captions) are dropped\""
@@ -725,7 +734,7 @@
     "Get code onto publishers' computers"
   ],
   "downstream_responsibilities": [
-    "Read every passage, the name, the notice and each source before you build; delete text that is not yours, out of date, or not meant for people. Look for text you cannot see on the page.",
+    "Read every passage, the name, the notice and each source before you build; delete text that is not yours, out of date, or not meant for people. Look for text you cannot see on the page. Look at what draft left out too, a short line can matter, and a rule can take away more than you meant.",
     "Compare the draft with the PDF, above all the pages draft names, and lists whose entries end with 、 or are as long as the lines of a page, because two entries can be one line there, and draft does not name these pages; join the lines where a word was cut in two; look for text the PDF does not show, and type what is missing.",
     "Give https:// addresses of your own pages; for any other page, check its licence and that it really is the page you mean.",
     "Give addresses without tokens or session ids in them: the address is shown with every answer.",
@@ -771,10 +780,10 @@
       "suppression": "The text is visible on the page the publisher named, and the draft is the one draft wrote; nothing in the studio acts on it"
     },
     {
-      "reported_as": "The studio reads http pages, or follows an https to http redirect, so a man in the middle can change the draft",
-      "why_safe": "Covers fetch; symptom 'bad-data-accepted'. Exact-match conditions (§1.15): The page or a redirect target is `http://`; the change is in the page bytes, not in a certificate check of an `https` connection.",
+      "reported_as": "The studio reads http pages, so a man in the middle can change the draft",
+      "why_safe": "Covers fetch; symptom 'bad-data-accepted'. Exact-match conditions (§1.15): The address the publisher gave is `http://`; following a redirect from `https` to `http` would be a bug (`https-certificates-checked`); the change is in the page bytes, not in a certificate check of an `https` connection.",
       "cites": "properties_not_provided[6]",
-      "suppression": "The page or a redirect target is http://; the change is in the page bytes, not in a certificate check of an https connection"
+      "suppression": "The address the publisher gave is http://; following a redirect from https to http would be a bug (https-certificates-checked); the change is in the page bytes, not in a certificate check of an https connection"
     },
     {
       "reported_as": "A PDF with a part packed twice, or packed with LZW, gets past the check for 64 MB or 256 MB",
