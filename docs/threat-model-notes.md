@@ -6,8 +6,8 @@ contract; this file lists defects and follow-ups. The questions and the
 maintainer's rulings are in
 [threat-model-questions.md](threat-model-questions.md). The two that break
 a claimed property were filed as #17 and #11, both fixed; the rest are
-not filed. Issues 23, 28, 32 and 33 break one too and are still open. File and
-line numbers are those of commit `9eb2df2`.
+not filed. Issues 23, 28 and 37 break one too and are still open. File and
+line numbers are those of commit `297aec6`.
 
 ## How the first version was made (2026-12-16)
 
@@ -132,6 +132,24 @@ line numbers are those of commit `9eb2df2`.
   code was read and tried with small pages and with deep nesting. Issue 30 is
   fixed; issues 32 and 33 are new but older than this PR. No property is new, and no
   question was added. All 135 tests pass on macOS. Not tried on Windows.
+- Fifth update of 2026-12-25: bound to `3b13927`, the merge of PR #36. Its
+  code was read, and its limits were tried with pages of nested blocks and
+  of tags left open, and with large ordinary pages. Issues 32 and 33 are
+  fixed, issues 34 and 35 are new but older than this PR; the reviewer of
+  this update found issue 35, and that issue 15 is larger than was written.
+  `deep-pages-no-crash` now names the limits, `marked-hidden-dropped` the
+  one exception, and the disclaimer `page-hard-memory-limit` is new, like
+  the one for PDFs. The YAML holds one kind of provenance for each entry, so
+  a documented part of a maintainer entry stands only in the prose; so do
+  open defects and the rule for pages that get past the limits in `html`. No
+  question was added. All 140 tests pass on macOS. Not tried on Windows.
+- Sixth update of 2026-12-25: bound to `297aec6`, the merge of PR #39, which
+  also holds PR #38 (wording of the publishing guide). The code was read and
+  tried with crafted pages, 22 real web pages and 31 official PDF files.
+  Issues 34 and 35 are fixed, issue 15 now has a limit, issue 36 is new and
+  comes from PR #39, and issue 37 is new but older than it (found by the
+  reviewer of this update). No property is new, and no question was added.
+  All 144 tests pass on macOS. Not tried on Windows.
 
 To regenerate the companions after editing the prose: rebuild
 `threat-model.yaml` from the prose tables, run the plugin's `export_json.py`,
@@ -150,7 +168,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 1. **Ids `NUL`, `CON` and ids ending in a dot were accepted** (confirmed by
    running `draft --id NUL` and `--id x.`; low; `draft-shape-before-build`;
    filed as #17).
-   The studio's id rule (now `lib/src/draft.dart:19`) was the app's older
+   The studio's id rule (now `lib/src/draft.dart:20`) was the app's older
    record rule. On Windows, `build` writes `NUL.sqlite`, a device name, and
    an id ending in a dot loses the dot in the file name. The app's record
    rule now refuses both, so the desktop app would refuse to sign; the harm
@@ -165,7 +183,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
    hidden with `style="display:none"`, by a CSS class or off screen, text
    in `textarea`, and zero-width (U+200B) and direction-changing characters
    (U+202E, U+202C) all reach a passage. Only the `hidden` attribute and
-   `aria-hidden="true"` are honoured (`lib/src/extract.dart:196`). The
+   `aria-hidden="true"` are honoured (`lib/src/extract.dart:279`). The
    `pageText` doc comment said "without menus, scripts and hidden text",
    which read as more than that; it is corrected in this pull request
    (Q7, comment only), and `docs/publishing.md` "Review" now warns about
@@ -206,7 +224,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
    pinned `lychnion_guide`; low; `check-means-safe`). A guide with a
    `javascript:` or `file:` source address passes `check`; `build` refuses
    it only because `draftProblems` checks drafts
-   (`lib/src/draft.dart:565`). The app's `source-label-destination`
+   (`lib/src/draft.dart:609`). The app's `source-label-destination`
    property covers what phones do with it. Fix belongs in
    `lychnion_guide` (app repository).
 9. **`check` opens files without `trusted_schema=OFF`** (suspected; low;
@@ -229,7 +247,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
 11. **`HTTPS://` in capitals gives an empty source address** (confirmed by
     reading; low; `draft-defaults`). `readPage` accepts the scheme in any
     case, but `makeDraft` checks with a case-sensitive `startsWith`
-    (`lib/src/draft.dart:140`), so the address is left empty as for a saved
+    (`lib/src/draft.dart:143`), so the address is left empty as for a saved
     file. `build` then refuses the draft until it is filled in.
 12. **`readPage` doc comment has the order wrong** (confirmed; doc).
     It says a saved file is tried first (`lib/src/fetch.dart:31`); the code
@@ -247,10 +265,13 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     but a file of plain characters, or a PDF with something before its
     `%PDF-`, is read as text. The model says so.
 15. **A kept passage can be longer than 420 characters** (confirmed by
-    reading; low; `deep-pages-no-crash` wording). A short closing piece is
-    joined to the passage before it (`lib/src/extract.dart:380`), so the
-    joined passage can pass 420 characters. The model now says so; a limit
-    after joining would keep passages within the app's expectations.
+    running; low). Short pieces are joined to the passage before them when
+    the heading is the same (`lib/src/extract.dart:484`). Mostly this adds
+    one short closing piece. Without a limit, a page that repeated one
+    heading over 200,000 short pieces gave one passage of 400,030
+    characters. Since PR #39 a new passage starts once the joined text has
+    840 characters, so a joined passage has at most 864. The model now says
+    so.
 16. **No test for the 5 MB limit while reading** (confirmed; test gap;
     `fetch-limits`). Tests cover `Content-Length` but not the streaming cap
     (`lib/src/fetch.dart:215`) or a compressed body that grows past it.
@@ -290,7 +311,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     running; medium; `pdf-text-as-drawn`, Q21). The characters come from
     the font's own table in the PDF, and the shapes are never looked at.
     The title of a source can come from the PDF's properties, which no page
-    shows (`lib/src/pdf.dart:463`). Zero-width and direction-changing
+    shows (`lib/src/pdf.dart:434`). Zero-width and direction-changing
     characters stay, as for web pages (issue 2). Only comparing the draft
     with the PDF finds this; `docs/publishing.md` could say so.
 
@@ -315,7 +336,7 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     Possible hardening: name these pages.
 25. **Small silent losses in PDFs** (confirmed by running; low; outside
     `pdf-no-silent-loss` as worded). The fixed lines of web sites (`印刷`,
-    `関連リンク`) are dropped from PDFs too (`lib/src/draft.dart:404`); text in
+    `関連リンク`) are dropped from PDFs too (`lib/src/draft.dart:448`); text in
     fill patterns is lost; a watermark note or a list field with several
     chosen values is not named (`lib/src/pdf_page.dart:850`); a table
     without ruled lines that is drawn column by column is not named; a font
@@ -394,23 +415,58 @@ or the §1.12 disclaimer it sits under. Severity is a first guess.
     running; low). A server can put control characters into it, which can
     change what a terminal shows (`lib/src/fetch.dart:207`). Fix: use
     `printable`, as for the dropped texts.
-32. **A page with very deep nesting can keep the tool busy** (confirmed by
-    running; low; `deep-pages-no-crash`, not fully kept). The `html` package
-    needs about four times as long when the depth of nested blocks such as
-    `<div>` doubles: 0.7 s at 8,000 levels, 3 s at 16,000 and 12 s at
-    32,000, a page of 384,000 characters. The studio's own loops do not add
-    to this. A page may have 5 MB, and the 30 s deadline
-    covers only getting it. The publisher can stop the tool. The
-    cause: for each block it opens, the package looks through all elements
-    still open, so a limit on depth has to count every element. This was so
-    before. Fix: read a page in an isolate with a deadline, as for PDFs, or
-    refuse a page nested too deep.
-33. **A hidden mark on the whole page is ignored** (confirmed by running;
-    low; `marked-hidden-dropped`, not fully kept). With `hidden` or
-    `aria-hidden="true"` on `<body>` or `<html>` itself, the text still
-    becomes passages: only the elements inside are checked
-    (`lib/src/extract.dart:253`). Older than PR #34. Fix: check the page
-    element too, and say that the page is marked hidden.
+32. **A page with very deep nesting could keep the tool busy** (low). Fixed
+    by PR #36: a web page is read in an isolate that is stopped after 30 s,
+    or when the program's memory grows by more than 1 GB. The cause is in
+    the `html` package: for each block it opens, it looks through all
+    elements still open, so it needed four times as long when the depth
+    doubled (12 s at 32,000 levels, a page of 384,000 characters). The review
+    of the fix also found a page of about 0.4 MB, made of tags left open,
+    that took more than 4 GB. Confirmed by running: a page of 5 MB with
+    nested blocks is refused after 30 s; ordinary pages of about 5 MB took
+    about 1 s and less than 450 MB, one made only of short list items 2.2 s
+    and 709 MB.
+33. **A hidden mark on the whole page was ignored** (low). Settled by PR
+    #36: the text of a page with `hidden` or `aria-hidden="true"` on
+    `<body>` or `<html>` still becomes passages, now on purpose, and `draft`
+    names the page. Leaving the text out could lose a real notice, because
+    some sites mark the page so while a dialog is open. The main part of
+    such a page is found too, which it was not before.
+34. **A hidden mark on a container dropped the page without saying why**
+    (low). Fixed by PR #39. When the mark is not on the page itself but on a
+    `<div>` or `<main>` inside it, that text is still left out, as
+    `marked-hidden-dropped` says. `draft` now says how many characters it
+    was, when no passage was found or when more hidden text, without links,
+    was left out than text was read (from 25 characters on). Confirmed by
+    running, also with a dialog that has text of its own; 22 real web pages
+    gave no such message. Limit: on a page made mostly of links `draft` can
+    stay silent when only the main part is marked, because links count in
+    the text that was read but not in the hidden text.
+35. **Headings that repeat could keep the tool busy** (low). Fixed by PR
+    #39. Joining many short pieces under one heading took time that grew
+    with the square of their number, 25 s for a page of 2.8 MB, after the
+    limits of PR #36. The review of the fix found two more ways to the same
+    problem, also fixed: one very long heading, which every passage carries,
+    and the sorting of many long lines for the screen. A heading is now cut
+    at 200 characters, and the rest is text under it. Confirmed by running:
+    five crafted pages of 4 to 5 MB took 1 to 11 s on a busy computer, and
+    22 real web pages and 31 official PDF files gave the same drafts as
+    before. Limit: a short rest of a cut heading can end up under `dropped`.
+    One related case is left, issue 37.
+36. **A short text that repeats can give identical passages** (confirmed by
+    running; low). When a page repeats the same short text hundreds of times
+    under one heading, the joined passages can be equal, and `build` refuses
+    the draft and names the ones to delete. Nothing wrong gets into a guide.
+    Fix: leave out a joined passage that equals the one before.
+37. **A long heading that repeats makes the list on the screen slow**
+    (confirmed by running; low; `deep-pages-no-crash`, not fully kept).
+    Headings of text outside the main part are not cut. When two page
+    headers have the same very long heading and repeat the same short line,
+    `draft` compares the whole heading again for each line
+    (`lib/src/draft.dart:363`), so doubling the page takes about four times
+    as long: 5.5 s for 2.5 MB and 24 to 39 s for almost 5 MB. The draft, if
+    there is one, is already written by then, and the publisher can stop the
+    tool. Fix: cut these headings too.
 
 ## What the app model may want to change
 

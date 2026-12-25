@@ -1,12 +1,12 @@
 # threat-model.yaml — derived index; the prose threat model (threat-model.md) is canonical.
 schema: threat-model-sidecar/v2
 project: lychnion-studio
-prose_version: threat-model.md@sha256:c890091585bfd6d70f7619d23f931340ca96e14e6e0d42444387f103fc72ae4c
+prose_version: threat-model.md@sha256:e35f380b040630620a1b0b7d5d8d405faf3c71a17e34070a53db5e29f182ad4e
 model_status: accepted
 triage_policy: strict
 confidence:
-  documented: 127
-  maintainer: 115
+  documented: 135
+  maintainer: 113
   inferred: 0
   assumption: 0
 generation:
@@ -350,7 +350,7 @@ entry_points:
       kind: maintainer
       date: 2026-12
     obligation_id: ob-review-draft
-  - name: elements marked hidden or aria-hidden, scripts, styles, menus, ruby text, struck text
+  - name: elements marked hidden or aria-hidden (but not the page as a whole), scripts, styles, menus, ruby text, struck text
     attacker_controllable: true
     control_kinds:
     - data
@@ -358,7 +358,7 @@ entry_points:
     provenance:
       kind: documented
       source: lib/src/extract.dart _skip comment "Never text people read"
-  - name: nesting depth, number of elements, line length
+  - name: nesting depth, number of elements, tags left open, line length
     attacker_controllable: true
     control_kinds:
     - object-topology
@@ -366,7 +366,7 @@ entry_points:
     caller_must_enforce: none — deep-pages-no-crash
     provenance:
       kind: documented
-      source: lib/src/extract.dart _walk doc comment "deeply nested pages cannot overflow the stack"
+      source: README.md "Web pages are untrusted input too"
 - id: makeDraft
   component: draft
   parameters:
@@ -604,11 +604,12 @@ contract_dimensions:
 - component: extract
   dimension: numeric-domain
   status: claimed
-  conditions: passages cut near 420 characters at sentence ends; a short closing piece may be joined
+  conditions: passages cut near 420 characters at sentence ends; short pieces after it under the same heading are joined to
+    it, up to about twice that length; a heading is cut at 200 characters and the rest is text under it
   property_id: deep-pages-no-crash
   provenance:
     kind: documented
-    source: lib/src/extract.dart header comment
+    source: lib/src/extract.dart passages doc comment "which can make it about twice as long as"
 - component: extract
   dimension: failure-atomicity
   status: not-applicable
@@ -642,30 +643,34 @@ contract_dimensions:
     date: 2026-12
 - component: extract
   dimension: reference-lifecycle
-  status: not-applicable
-  conditions: no state kept between pages
-  provenance:
-    kind: maintainer
-    date: 2026-12
-- component: extract
-  dimension: concurrency-reentrancy
-  status: not-applicable
-  conditions: no shared state
-  provenance:
-    kind: maintainer
-    date: 2026-12
-- component: extract
-  dimension: resource-complexity
   status: claimed
-  conditions: long lines are cut in one pass; text sizes counted once
+  conditions: one isolate per web page, stopped after the answer or at a limit; no state kept between pages
   property_id: deep-pages-no-crash
   provenance:
     kind: documented
-    source: lib/src/extract.dart _pieces comment "only the window is read"
+    source: README.md "each is read in an isolate of its own"
+- component: extract
+  dimension: concurrency-reentrancy
+  status: not-applicable
+  conditions: pages are read one after another; the isolate shares no memory with the rest and sends one answer
+  provenance:
+    kind: documented
+    source: README.md "each is read in an isolate of its own"
+- component: extract
+  dimension: resource-complexity
+  status: claimed
+  conditions: long lines are cut in one pass and text sizes counted once; the html package can need far more time and memory
+    than the size of a page suggests, so reading stops after 30 s or 1 GB more memory; cutting the text into passages comes
+    after that, outside these limits, in time that grows with the size of the page
+  property_id: deep-pages-no-crash
+  provenance:
+    kind: documented
+    source: README.md "Web pages are untrusted input too"
 - component: extract
   dimension: x-untrusted-html
   status: claimed
-  conditions: elements marked hidden, scripts, menus, ruby and struck text are dropped; other hidden text is kept
+  conditions: elements marked hidden, scripts, menus, ruby and struck text are dropped; other hidden text is kept, and so
+    is a page marked hidden as a whole, which draft names; draft says how much text was left out as hidden when that is much
   property_id: marked-hidden-dropped
   provenance:
     kind: documented
@@ -961,7 +966,7 @@ properties_claimed:
   - draft
   tier: security-critical
   conditions: an address given with a user name or password is written as the source without them, and a saved file's local
-    path is never written as an address; its url stays empty for the publisher to fill in (lib/src/fetch.dart:24, lib/src/draft.dart:145)
+    path is never written as an address; its url stays empty for the publisher to fill in (lib/src/fetch.dart:24, lib/src/draft.dart:148)
   violation_symptoms:
   - info-leak
   provenance:
@@ -986,11 +991,12 @@ properties_claimed:
   - fetch
   tier: correctness-only
   conditions: a page is read only from an http or https address or a saved .html, .htm, .txt or .pdf file; at most 5 MB is
-    read, by Content-Length and while it arrives; getting the page has one 30 s deadline (reading a PDF after that has its
-    own, pdf-limits); a status other than 200, a type other than HTML, XHTML, plain text or PDF when the server sends a type
-    (application/octet-stream is read only when it starts like a PDF; a response without a type is read as a PDF when it starts
-    like one, else as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes that do not fit the charset, a redirect
-    to anything but http or https, one from https to http (https-certificates-checked) and more than 5 redirects are refused
+    read, by Content-Length and while it arrives; getting the page has one 30 s deadline (reading the page or PDF after that
+    has its own, deep-pages-no-crash and pdf-limits); a status other than 200, a type other than HTML, XHTML, plain text or
+    PDF when the server sends a type (application/octet-stream is read only when it starts like a PDF; a response without
+    a type is read as a PDF when it starts like one, else as HTML), a charset other than UTF-8, Shift_JIS or EUC-JP, bytes
+    that do not fit the charset, a redirect to anything but http or https, one from https to http (https-certificates-checked)
+    and more than 5 redirects are refused
   violation_symptoms:
   - hang
   - unbounded-allocation
@@ -1007,8 +1013,8 @@ properties_claimed:
     are never unpacked), when the memory of the program grows by more than 1 GB, or after 60 s; a page with more than 3,000,000
     commands, 200,000 characters or 20,000 ruled lines, or with drawings nested more than 12 deep, is refused too. The limits
     for unpacked size are a first look that a tricky file can get around (packed twice, LZW, encrypted); then the limits for
-    memory and time stop it. Memory is looked at every 20 ms (lib/src/pdf.dart:98), so it can go over the limit for a moment
-    (§1.12 pdf-hard-memory-limit)
+    memory and time stop it. Memory is looked at every 20 ms (lib/src/limited.dart:54), so it can go over the limit for a
+    moment (§1.12 pdf-hard-memory-limit)
   violation_symptoms:
   - hang
   - crash
@@ -1072,8 +1078,12 @@ properties_claimed:
   - extract
   tier: correctness-only
   conditions: text inside script, style, noscript, template, svg, nav, ruby text (rt, rp), struck text (del, s), select, button,
-    iframe and object, and inside any element with the hidden attribute or aria-hidden="true", never reaches a passage or
-    the list of left-out text; the page header and footer are left out of the passages when no main part is read on its own
+    iframe and object, and inside any element with the hidden attribute or aria-hidden="true" other than the page's own <html>
+    or <body>, never reaches a passage or the list of left-out text; a page marked hidden as a whole is read like any other,
+    because some sites mark it so while a dialog is open, and draft names it; for marks on parts of a page, draft says how
+    many characters were left out when no passage was found, or when more hidden text, without links, was left out than text
+    was read (from 25 characters on); the page header and footer are left out of the passages when no main part is read on
+    its own
   violation_symptoms:
   - wrong-output
   provenance:
@@ -1084,14 +1094,24 @@ properties_claimed:
   components:
   - extract
   tier: correctness-only
-  conditions: 'deeply nested pages and very long lines do not overflow the stack or take time that grows faster than the page:
-    the tree is walked in loops, text sizes are counted once, and a long line is cut in one pass'
+  conditions: 'deeply nested pages and very long lines do not overflow the stack, and in the studio''s own code they do not
+    take time that grows faster than the page: the tree is walked in loops, text sizes are counted once, a long line is cut
+    in one pass, short pieces are joined only up to a limit, and the heading that every passage carries is cut at 200 characters
+    (headings of text outside the main part are not). The html package, which reads the page first, can need far more time
+    and memory than the size of a page suggests, so each web page is read in an isolate of its own, and the tool stops it
+    and refuses the page after 30 s or when the memory of the program grows by more than 1 GB. A page that cannot be read
+    in the isolate is refused too. These limits cover turning the HTML into text; decoding the bytes comes before that, and
+    cutting the text into passages (lib/src/draft.dart:155) and listing on the screen what was left out come after it, all
+    outside the isolate. Memory is looked at every 20 ms (lib/src/limited.dart:54), so it can go over the limit for a moment
+    (§1.12 page-hard-memory-limit)'
   violation_symptoms:
   - crash
   - hang
+  - unbounded-allocation
   provenance:
     kind: documented
-    source: lib/src/extract.dart _walk doc comment "deeply nested pages cannot overflow the stack"
+    source: README.md "Web pages are untrusted input too"; lib/src/extract.dart _walk doc comment "deeply nested pages cannot
+      overflow the stack"
 - id: draft-defaults
   kind: correctness
   components:
@@ -1231,8 +1251,9 @@ outputs:
     date: 2026-12
   invariants:
   - id: inv-marked-hidden-dropped
-    statement: Exactly as untrusted as the pages they come from; no sanitization. Text marked hidden, scripts and menus are
-      left out (marked-hidden-dropped), and so is hidden text of a PDF as far as pdf-hidden-dropped goes
+    statement: Exactly as untrusted as the pages they come from; no sanitization. Text marked hidden (except on the page as
+      a whole), scripts and menus are left out (marked-hidden-dropped), and so is hidden text of a PDF as far as pdf-hidden-dropped
+      goes
     property_id: marked-hidden-dropped
     provenance: *id001
   downstream_must_not_assume:
@@ -1318,7 +1339,7 @@ adversaries:
   - reaching the key
   goals:
   - Put false or steering text into a signed guide
-  - hang or crash the tool
+  - hang or crash the tool, or use up the computer's memory
   provenance:
     kind: maintainer
     date: 2026-12
@@ -1514,7 +1535,8 @@ build_flags:
   provenance:
     kind: maintainer
     date: 2026-12
-- name: Calling the Dart library with other parameters (readPage(timeout:, pdfLimits:), readPdf(limits:), makeDraft(read:))
+- name: Calling the Dart library with other parameters (readPage(timeout:, pdfLimits:), readPdf(limits:), readPageText(limits:),
+    makeDraft(read:, pageLimits:))
   default: not used by the command line
   security_relevant: true
   maintainer_stance: unsupported
@@ -1522,6 +1544,8 @@ build_flags:
   - property_id: fetch-limits
     effect: voids
   - property_id: pdf-limits
+    effect: voids
+  - property_id: deep-pages-no-crash
     effect: voids
   provenance:
     kind: maintainer
@@ -1573,7 +1597,7 @@ properties_disclaimed:
   components:
   - extract
   statement: 'Removal of text people do not see: text hidden by CSS or placed off screen, form fields, zero-width and direction-changing
-    characters'
+    characters; nor the text of a page marked hidden as a whole, which draft names'
   conditions: 'extract: everything not covered by marked-hidden-dropped; the pageText doc comment now says so'
   tier: security-critical
   false_friend: true
@@ -1619,7 +1643,7 @@ properties_disclaimed:
   false_friend: false
   provenance:
     kind: documented
-    source: lib/src/pdf.dart comment "Dart cannot limit the memory of an isolate, so this looks at it"
+    source: lib/src/limited.dart comment "Dart cannot limit the memory of an isolate, so this looks at it"
 - id: pdf-tables-and-order
   components:
   - pdf
@@ -1651,6 +1675,17 @@ properties_disclaimed:
   provenance:
     kind: documented
     source: docs/publishing.md "cannot be read for certain"
+- id: page-hard-memory-limit
+  components:
+  - extract
+  statement: 'A hard wall for the memory of reading a web page: memory is looked at every 20 ms and can go over 1 GB for a
+    moment'
+  conditions: 'extract: Dart cannot limit the memory of an isolate; a computer with little free memory can feel it'
+  tier: correctness-only
+  false_friend: false
+  provenance:
+    kind: documented
+    source: lib/src/limited.dart comment "Dart cannot limit the memory of an isolate, so this looks at it"
 - id: fetched-page-integrity
   components:
   - fetch
@@ -1747,10 +1782,11 @@ properties_disclaimed:
   conditions: 'extract: left out of the passages and listed under dropped are short pieces such as menus and captions, what
     the publisher''s rules name, and the text around the largest marked main part (<main>, <article> or role="main") when
     that part holds at least a fifth of the page''s text, else that of the page''s headers and footers; only some of it is
-    shown on screen; not listed are what is never read (marked-hidden-dropped), text in attributes such as the description
-    of a picture, pages made of frames, headings without text in the part that is read, six fixed lines that web sites repeat,
-    and around the main part a block that was the same on an earlier page after the same block; nothing is listed for a PDF;
-    headings are flattened; a stated limit'
+    shown on screen; not listed are what is never read (marked-hidden-dropped; of text marked hidden draft gives only the
+    number of characters, and only when it is much), text in attributes such as the description of a picture, pages made of
+    frames, headings without text in the part that is read, six fixed lines that web sites repeat, and around the main part
+    a block that was the same on an earlier page after the same block; nothing is listed for a PDF; headings are flattened;
+    a stated limit'
   tier: correctness-only
   false_friend: false
   provenance:
