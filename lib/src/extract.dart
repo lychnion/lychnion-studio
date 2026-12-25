@@ -195,8 +195,12 @@ Map<Element, int> _textSizes(Element? root) {
 /// Never read, with everything inside it. The page itself is, also when it is
 /// marked hidden ([PageText.markedHidden]).
 bool _pruned(Element e) =>
-    _skip.contains(e.localName) ||
-    _hidden(e) && e.localName != 'html' && e.localName != 'body';
+    _skip.contains(e.localName) || _hidden(e) && !_isPage(e);
+
+/// Whether [e] is the page's own `<html>` or `<body>`.
+bool _isPage(Element e) =>
+    e.parentNode is Document ||
+    e.localName == 'body' && e.parentNode?.parentNode is Document;
 
 /// The elements under [root] (and [root]) that [test] picks, in page
 /// order, not inside skipped or hidden parts unless [all]. A loop, not

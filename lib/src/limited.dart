@@ -26,7 +26,7 @@ class WorkStopped implements Exception {
 /// What [work], a top-level function, makes of [job], in an isolate of its
 /// own. Throws [WorkStopped] when it takes longer than [time], when the
 /// program's memory grows by more than [memoryBytes] meanwhile, or when it
-/// fails.
+/// fails. The memory is that of the whole program: do not run two at once.
 Future<R> runLimited<J, R>(
   R Function(J) work,
   J job, {

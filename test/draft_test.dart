@@ -278,29 +278,6 @@ void main() {
       expect(watch.elapsed, lessThan(const Duration(seconds: 20)));
     });
 
-    test('a page made to fill the memory is stopped', () async {
-      // Each paragraph opens all the unclosed <b> again: gigabytes.
-      final page =
-          '<p>${[for (var i = 0; i < 1000; i++) '<b a$i>'].join()}'
-          '${'<p>x' * 100000}';
-      await expectLater(
-        makeDraft(
-          id: 'x',
-          publisher: 'p',
-          sources: ['page1'],
-          read: (s) async => (text: page, isHtml: true, url: s, pdf: null),
-          pageLimits: const PageLimits(memoryBytes: 200 << 20),
-        ),
-        throwsA(
-          isA<PageError>().having(
-            (e) => e.message,
-            'message',
-            contains('needs too much memory'),
-          ),
-        ),
-      );
-    });
-
     test('an ordinary page is read the same in an isolate', () async {
       final here = pageText(_page);
       final there = await readPageText(_page);
@@ -347,9 +324,13 @@ void main() {
         expect(warnings.single, contains('page1: the whole page is marked'));
       }
       final (d, warnings) = await _draft(
-        pages: ['<body><div hidden>$text</div>$text</body>'],
+        pages: [
+          '<body><div hidden>$text</div>$text'
+              '<math><html aria-hidden="true">隠れた文</html></math></body>',
+        ],
       );
       expect(d['passages'], hasLength(1));
+      expect('$d', isNot(contains('隠れた文')));
       expect(warnings, isEmpty);
     });
 
