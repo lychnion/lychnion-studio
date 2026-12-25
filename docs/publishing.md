@@ -452,13 +452,14 @@ they keep trusting a revoked key. Ask people to update.
   (Settings → "Offline data" → "Download settings" →
   "Copy to a USB stick") and load it on another base.
 
-See [`docs/distribution.md`](https://github.com/lychnion/lychnion/blob/main/docs/distribution.md)
-in the app repository for how signing, versions and nodes work.
+How signing, versions and nodes work:
+[how apps and data are distributed](https://github.com/lychnion/lychnion/blob/main/docs/distribution.md).
 
 ## Not yet
 
-Heading levels (a guide has one heading for each passage, so a smaller
-heading does not show the one above it), text in pictures (scanned PDFs),
-translation with a larger model, a
-desktop window for the whole studio, and publishing to your node from the
-studio.
+- Heading levels (a guide has one heading for each passage, so a smaller
+  heading does not show the one above it)
+- Text in pictures (scanned PDFs)
+- Translation with a larger model
+- A desktop window for the whole studio
+- Publishing to your node from the studio

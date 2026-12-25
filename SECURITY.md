@@ -30,7 +30,8 @@ public.
   user name or password from an address written into a draft.
 - **Building:** `build` or `check` using other code than the pinned
   `lychnion_guide` commit.
-- **The key guide:** a step in `docs/publishing.md` that would expose the
+- **The key guide:** a step in `docs/publishing.md` or its Japanese
+  version, `docs/publishing.ja.md`, that would expose the
   key or leave phones trusting a key you meant to revoke.
 - **Supply path:** a pull request whose CI run can reach a secret or
   write to the repository; a change that reaches `main` without a pull
