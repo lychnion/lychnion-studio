@@ -45,9 +45,14 @@ const _dropLines = {
 
 /// A web page: its title and its text, headings marked with `## `.
 class PageText {
-  const PageText(this.title, this.text);
+  const PageText(this.title, this.text, {this.outside = ''});
   final String title;
   final String text;
+
+  /// The text around the main part, which is not in [text], headings marked
+  /// the same way: a warning can stand there. When [text] is the whole page,
+  /// that of its headers and footers.
+  final String outside;
 }
 
 /// The text of an HTML page: its main part when it marks one (`<main>`,
@@ -55,6 +60,7 @@ class PageText {
 /// the page's text, else the whole page; without menus, scripts and
 /// text marked hidden (the `hidden` attribute or `aria-hidden="true"`).
 /// Text hidden only by CSS, form fields and invisible characters stay.
+/// The text around the main part comes separately ([PageText.outside]).
 PageText pageText(String source) {
   final doc = html.parse(source);
   final body = doc.body;
@@ -76,6 +82,17 @@ PageText pageText(String source) {
   if (size < all * 0.2) root = body;
   final out = StringBuffer();
   if (root != null) _walk(root, out, page: identical(root, body));
+  final outside = StringBuffer();
+  if (body != null && !identical(root, body)) {
+    // The page's header too: sites put urgent notices there.
+    _walk(body, outside, page: false, except: root);
+  } else {
+    for (final e in _all(body, (e) => _pageFrame.contains(e.localName))) {
+      outside.write('\n');
+      _walk(e, outside, page: false);
+      outside.write('\n');
+    }
+  }
   final title = _shortText(
     _all(
       doc.documentElement,
@@ -84,7 +101,11 @@ PageText pageText(String source) {
     ).firstOrNull,
   );
   final h1 = _shortText(_all(root, (e) => e.localName == 'h1').firstOrNull);
-  return PageText(title.isNotEmpty ? title : h1, out.toString());
+  return PageText(
+    title.isNotEmpty ? title : h1,
+    out.toString(),
+    outside: outside.toString(),
+  );
 }
 
 /// How much text [e] holds, without spaces. A loop, not recursion (the
@@ -166,9 +187,14 @@ String _shortText(Element? e) {
 bool _hidden(Element e) =>
     e.attributes.containsKey('hidden') || e.attributes['aria-hidden'] == 'true';
 
-/// Writes the text of [root]; a loop, not recursion, so deeply nested
-/// pages cannot overflow the stack.
-void _walk(Element root, StringBuffer out, {required bool page}) {
+/// Writes the text of [root], without the element [except]; a loop, not
+/// recursion, so deeply nested pages cannot overflow the stack.
+void _walk(
+  Element root,
+  StringBuffer out, {
+  required bool page,
+  Element? except,
+}) {
   // Work items: a node to visit, or text to write after an element.
   final stack = <Object>[...root.nodes.reversed];
   var pre = 0;
@@ -189,6 +215,10 @@ void _walk(Element root, StringBuffer out, {required bool page}) {
       continue;
     }
     if (item is! Element) continue;
+    if (identical(item, except)) {
+      out.write('\n');
+      continue;
+    }
     final tag = item.localName ?? '';
     if (_skip.contains(tag) || _hidden(item)) continue;
     if (page && _pageFrame.contains(tag)) continue;

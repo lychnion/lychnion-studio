@@ -91,8 +91,11 @@ class SiteRules {
 /// Why something is not in the passages, as written in the draft.
 const tooShort = 'short';
 
-/// Something left out of the passages of a page. [why] is [tooShort] or the
-/// rule: `skip_headings "…"`, `drop_lines`, `end_marker "…"`.
+/// The same, for the text around the part a page marks as its main one.
+const outsideMain = 'outside the main part';
+
+/// Something left out of the passages of a page. [why] is [tooShort],
+/// [outsideMain] or the rule: `skip_headings "…"`, `drop_lines`, `end_marker "…"`.
 typedef Dropped = ({String why, String heading, String text});
 
 /// The passages of one page, what was left out, and which rules were used.

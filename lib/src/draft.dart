@@ -76,8 +76,9 @@ Map<String, List<String>> defaultNotice(
 /// The passages of a PDF have its page number as their heading. [onNote] is
 /// told what the publisher should compare with the PDF.
 ///
-/// What is left out of the other pages, for being short or by one of the
-/// [rules] of the site, is in `dropped`: `build` does not read it.
+/// What is left out of the other pages, for being short, by one of the
+/// [rules] of the site or for standing outside a page's main part, is in
+/// `dropped`: `build` does not read it.
 /// [onWarning] is told of rules that match nothing and pages without
 /// passages. [area] is the places the guide is for (region codes, none:
 /// anywhere), [suggestions] first questions in [language].
@@ -120,6 +121,7 @@ Future<Map<String, Object?>> makeDraft({
   }
   final warn = onWarning ?? (_) {};
   final dropped = <Map<String, Object?>>[];
+  final outsideSeen = <String>{};
   final ruled = <(String, RuledPage)>[];
   final srcs = <Map<String, Object?>>[];
   final rows = <Map<String, Object?>>[];
@@ -158,6 +160,14 @@ Future<Map<String, Object?>> makeDraft({
           'text': d.text,
         });
       }
+      for (final p in _outside(text.outside, outsideSeen)) {
+        dropped.add({
+          'source': sid,
+          'why': outsideMain,
+          'heading': p.heading,
+          'text': p.text,
+        });
+      }
     } else {
       found = _pdfPassages(pdf, s, language, onNote ?? (_) {});
     }
@@ -183,6 +193,38 @@ Future<Map<String, Object?>> makeDraft({
     'passages': rows,
     if (dropped.isNotEmpty) 'dropped': dropped,
   };
+}
+
+/// The [text] outside a page's main part, under its headings. Menus stand on
+/// every page of a site, so a line in [seen] (from this page or one before)
+/// is not listed again. A heading without text of its own is listed as text:
+/// a notice can be only a heading.
+List<Passage> _outside(String text, Set<String> seen) {
+  final out = <Passage>[];
+  var heading = '';
+  var alone = false; // no line under [heading] yet
+  final buf = <String>[];
+  void flush() {
+    if (buf.isNotEmpty) {
+      out.add((heading: heading, text: buf.join('\n')));
+      buf.clear();
+    } else if (alone && seen.add(oneLine(heading))) {
+      out.add((heading: '', text: heading));
+    }
+  }
+
+  for (final line in cleanLines(text)) {
+    if (line.startsWith(headingMark)) {
+      flush();
+      heading = line.substring(headingMark.length).trim();
+      alone = heading.isNotEmpty;
+    } else {
+      alone = false;
+      if (seen.add(oneLine(line))) buf.add(line);
+    }
+  }
+  flush();
+  return out;
 }
 
 /// The [rules] that matched nothing on [pages] (each with its source): a
@@ -211,7 +253,9 @@ List<String> _unusedRules(SiteRules rules, List<(String, RuledPage)> pages) {
 }
 
 /// Lines that say what [draft] left out: one for each reason, then up to
-/// [max] of the texts, shortened. Empty when nothing was.
+/// [max] of the texts, shortened; of the text outside a page's main part up
+/// to [max] / 2 lines, the longest ones (menus are short). Empty when
+/// nothing was left out.
 List<String> droppedSummary(Map<String, Object?> draft, {int max = 20}) {
   final all = ((draft['dropped'] as List?) ?? const []).cast<Map>();
   final reasons = <String, List<Map>>{};
@@ -234,14 +278,36 @@ List<String> droppedSummary(Map<String, Object?> draft, {int max = 20}) {
       ),
     );
   }
-  for (final d in all.take(max)) {
+  String said(Map d, String text) {
     final heading = d['heading'] as String;
-    out.add(
-      '  ${d['source']}: ${heading.isEmpty ? '' : '[${_short(heading, 30)}] '}'
-      '${_short(d['text'] as String, 60)}',
-    );
+    return '  ${d['source']}: '
+        '${heading.isEmpty ? '' : '[${_short(heading, 30)}] '}'
+        '${_short(text, 60)}';
   }
-  if (all.length > max) out.add('  … and ${all.length - max} more');
+
+  final inside = [
+    for (final d in all)
+      if (d['why'] != outsideMain) d,
+  ];
+  for (final d in inside.take(max)) {
+    out.add(said(d, d['text'] as String));
+  }
+  if (inside.length > max) out.add('  … and ${inside.length - max} more');
+  final around = [
+    for (final d in all)
+      if (d['why'] == outsideMain)
+        for (final l in (d['text'] as String).split('\n')) (d, l),
+  ];
+  if (around.isNotEmpty) {
+    final some = [...around]
+      ..sort((a, b) => b.$2.runes.length.compareTo(a.$2.runes.length));
+    final n = max ~/ 2;
+    out.add('  $outsideMain${around.length > n ? ', the longest lines' : ''}:');
+    for (final (d, l) in some.take(n)) {
+      out.add(said(d, l));
+    }
+    if (around.length > n) out.add('  … and ${around.length - n} more');
+  }
   return out;
 }
 

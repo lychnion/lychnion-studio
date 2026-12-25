@@ -197,6 +197,52 @@ void main() {
       expect(checkGuide(buildGuide(d, tmp).path).passages, 6);
     });
 
+    test('text around the main part is listed, once for all pages', () async {
+      final main =
+          '<main><h1>避難所</h1><p>市内の小学校と中学校が指定避難所です。場所は防災マップで確認できます。</p></main>';
+      final (d, _) = await _draft(
+        pages: [
+          '<body><header><p>海辺市</p><nav>メニュー</nav></header>'
+              '<div><h2>避難指示を発令中</h2></div>$main'
+              '<aside><h2>お知らせ</h2><p>川沿いの地区の人は、今すぐ高い所へ避難してください。</p>'
+              '<p hidden>隠れた文</p></aside><footer>海辺市役所</footer></body>',
+          '<body><header><p>海辺市</p></header>$main'
+              '<aside><h2>お知らせ</h2><p>北小学校は使えません。</p></aside>'
+              '<footer>海辺市役所</footer></body>',
+        ],
+      );
+      expect(_headings(d), ['避難所', '避難所']);
+      Map<String, Object?> around(int page, String heading, String text) => {
+        'source': 'x/s$page',
+        'why': 'outside the main part',
+        'heading': heading,
+        'text': text,
+      };
+      expect(_dropped(d), [
+        around(1, '', '海辺市'),
+        around(1, '', '避難指示を発令中'),
+        around(1, 'お知らせ', '川沿いの地区の人は、今すぐ高い所へ避難してください。\n海辺市役所'),
+        around(2, 'お知らせ', '北小学校は使えません。'),
+      ]);
+      expect(droppedSummary(d, max: 4), [
+        'outside the main part: 5 lines on 2 pages',
+        '  outside the main part, the longest lines:',
+        '  x/s1: [お知らせ] 川沿いの地区の人は、今すぐ高い所へ避難してください。',
+        '  x/s2: [お知らせ] 北小学校は使えません。',
+        '  … and 3 more',
+      ]);
+      expect(droppedSummary(d), contains('  outside the main part:'));
+    });
+
+    test('without a main part, its header and footer are listed', () {
+      final t = pageText(
+        '<body><header><p>避難指示を発令中</p></header><p>本文</p>'
+        '<footer>海辺市役所</footer></body>',
+      );
+      expect(cleanLines(t.text), ['本文']);
+      expect(cleanLines(t.outside), ['避難指示を発令中', '海辺市役所']);
+    });
+
     test('rules drop, and say what', () async {
       final (d, warnings) = await _draft(
         rules: SiteRules.parse(
